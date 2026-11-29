@@ -344,6 +344,15 @@
   .sched-range-item.sched-dirty { background:#fff8e1; border-radius:6px; }
   .sched-range-item.sched-dirty::after { content:'還沒儲存'; font-size:0.72rem; color:#b35c00; margin-left:4px; }
   /* 11-23 出單簡稱（菜單管理 → 出單簡稱） */
+  /* 11-28 (12h-5) 套用行業範本 */
+  .it-step { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; margin:10px 0; }
+  .it-step h4 { margin:0 0 8px; font-size:0.92rem; }
+  .it-types { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:0.88rem; margin:4px 0 8px; }
+  .it-types label { display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .it-sub { font-size:0.8rem; color:var(--muted); margin:6px 0 2px; }
+  .it-res { font-size:0.86rem; line-height:1.6; }
+  .it-res ul { margin:4px 0 8px; padding-left:20px; }
+  .it-warn { color:#a32d2d; }
   .pl-live { display:inline-block; background:#e8f6ec; color:#1f7a3a; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:700; margin:0 0 10px; }
   .pl-tbl { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
   .pl-row { display:grid; grid-template-columns:minmax(150px,1.3fr) 64px 110px 150px minmax(180px,2fr); gap:10px; align-items:center; padding:9px 12px; border-top:1px solid #f3ebe4; font-size:0.86rem; }
@@ -471,6 +480,7 @@
     <button class="sub-item" id="mc-sub-btn-categories" onclick="switchMcSubview('categories')">品項分類</button>
     <button class="sub-item" id="mc-sub-btn-options" onclick="switchMcSubview('options')">客製化選項庫</button>
     <button class="sub-item" id="mc-sub-btn-printlabels" onclick="switchMcSubview('printlabels')">出單簡稱</button>
+    <button class="sub-item" id="mc-sub-btn-industry" style="display:none;" onclick="switchMcSubview('industry')">套用行業範本</button><!-- 11-28 (12h-5)：只在品牌範本出現 -->
   </div>
   <button id="mb-sub-btn-points" onclick="switchMemberSubview('points')">集點禮</button>
   <button id="mb-sub-btn-promo" onclick="switchMemberSubview('promo')">優惠券</button>
@@ -793,6 +803,7 @@
       <button type="button" class="pmg-tile" onclick="switchMcSubview('categories')"><span class="ic">📂</span>品項分類</button>
       <button type="button" class="pmg-tile" onclick="switchMcSubview('options')"><span class="ic">🧩</span>客製化選項庫</button>
       <button type="button" class="pmg-tile" onclick="switchMcSubview('printlabels')"><span class="ic">🏷</span>出單簡稱</button>
+      <button type="button" class="pmg-tile" id="mc-tile-industry" style="display:none;" onclick="switchMcSubview('industry')"><span class="ic">🏭</span>套用行業範本</button>
     </div>
   </div>
   <div id="mc-subview-categories" style="display:block;">
@@ -819,6 +830,20 @@
     </div></details>
     <div id="pl-table" class="pl-tbl"><div class="empty-hint">載入中...</div></div>
     <div class="pl-bar"><button type="button" class="mc-save-btn" id="pl-save-btn" onclick="savePrintLabels_()">儲存</button><button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;" onclick="loadPrintLabels_()">放棄修改</button><span id="pl-msg" style="font-size:0.85rem;"></span></div>
+  </div>
+  <!-- 11-28 (12h-5) 套用行業範本：選行業 → 勾品項類型 → 預覽 → 套用（只寫品牌範本草稿；設計 11_行業選項庫/16） -->
+  <div id="mc-subview-industry" style="display:none;">
+    <div class="pmg-crumb"><a onclick="switchMcSubview('home')">← 菜單管理</a> ／ 套用行業範本</div>
+    <p class="bo-lead">選你的行業，系統把這個行業常用的客製化選項（醬料、加料、甜度冰塊…）一次建好，不用一個一個自己打。</p>
+    <details class="bo-help"><summary>說明</summary><div>
+      ・只會<b>新增</b>選項群組到<b>品牌範本的草稿</b>，不會改到你已經有的群組（同代碼的會略過），也不會動到門市、顧客看到的菜單。<br>
+      ・加價一律先填 0，套用後到「客製化選項庫」把要收錢的選項填上價格。<br>
+      ・「附餐選擇」「換飲料」「配料」是空的，要自己加上你店裡的內容。<br>
+      ・可以重複套用：之後多賣別類商品（例如早餐店加賣咖啡），再來勾那一類就好，已經有的會略過。<br>
+      ・套錯了：到「品項分類」的「📜 版本回溯」可以回到套用前，或在「客製化選項庫」直接刪群組。<br>
+      ・改好後照平常一樣「同步到分店」，各店再發布才會上線。
+    </div></details>
+    <div id="it-body"><div class="empty-hint">載入中...</div></div>
   </div>
   <div id="mc-subview-options" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchMcSubview('home')">← 菜單管理</a> ／ 客製化選項庫</div>
@@ -1039,6 +1064,7 @@
     <div class="pmg-grid">
       <button type="button" class="pmg-tile" onclick="switchPosManageSubview('log')"><span class="ic">📋</span>開關帳記錄</button>
       <button type="button" class="pmg-tile" disabled><span class="ic">💵</span>現金收支<br><span class="pmg-soon">準備中</span></button>
+      <button type="button" class="pmg-tile" onclick="switchPosManageSubview('aftercare')"><span class="ic">📞</span>售後服務</button>   <!-- 11-29 (9m) -->
     </div>
     <div class="pmg-grp">帳號與權限</div>
     <div class="pmg-grid">
@@ -1076,6 +1102,42 @@
   <div id="pmg-subview-printer" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchPosManageSubview('home')">← POS管理</a> ／ 門市平板（出單方式） <span class="ops-refresh" onclick="loadBoPrinterModes_()">重新整理</span></div>
     <div id="bo-pmg-printer"><div class="empty-hint">載入中...</div></div>
+  </div>
+  <!-- 11-29 (9m) 售後服務（規格 售後服務設計_2026-11-28.md）：同一頁由上往下＝今日名單、紀錄、設定（設定只限老闆） -->
+  <div id="pmg-subview-aftercare" style="display:none;">
+    <style>
+      .ac-card{border:1px solid var(--line,#e5d6c8);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff;}
+      .ac-tag{font-size:0.72rem;padding:1px 7px;border-radius:10px;margin-left:6px;white-space:nowrap;}
+      .ac-t-wait{background:#fff3cd;color:#8a6100}.ac-t-ok{background:#e3f4e5;color:#2e7d32}.ac-t-msg{background:#e7f0fb;color:#1f5fa8}.ac-t-bad{background:#fde8e8;color:#b02a2a}
+      .ac-meta{font-size:0.8rem;color:var(--muted);margin:2px 0 4px;}
+      .ac-btns{display:flex;gap:6px;flex-wrap:wrap;}
+      .ac-btns button{padding:4px 10px;font-size:0.8rem;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff;cursor:pointer;}
+      .ac-btns button.on{background:var(--brand,#e8632c);color:#fff;border-color:var(--brand,#e8632c);}
+      .ac-grp{border:1px solid var(--line,#e5d6c8);border-radius:10px;padding:12px;margin-bottom:12px;background:#fff;}
+      .ac-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:0.88rem;}
+      .ac-lb{font-weight:700;font-size:0.86rem;margin:12px 0 4px;}
+      .ac-calh{display:flex;align-items:center;gap:6px;margin:4px 0;}
+      .ac-calh button,.ac-quick button{padding:2px 9px;font-size:0.8rem;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff;cursor:pointer;}
+      .ac-cal{display:grid;grid-template-columns:repeat(7,34px);gap:3px;text-align:center;font-size:0.8rem;}
+      .ac-cal .h{color:var(--muted);font-size:0.72rem;}
+      .ac-cal .c{height:30px;line-height:30px;border-radius:50%;cursor:pointer;}
+      .ac-cal .c:hover{background:#f3ece6}.ac-cal .c.w{background:#fde4d6;color:#b4471a;font-weight:700}.ac-cal .c.s{background:#e3f4e5;color:#2e7d32;font-weight:700;box-shadow:inset 0 0 0 2px #2e7d32}
+      .ac-cal .c.past{opacity:.4}
+      .ac-pv{background:#faf6f2;border-radius:6px;padding:6px 10px;font-size:0.85rem;}
+      .ac-stat{display:flex;gap:16px;flex-wrap:wrap;font-size:0.85rem;margin:6px 0;}
+      .ac-log-row{display:grid;grid-template-columns:80px 1fr;gap:6px;border-bottom:1px solid #f0e6dc;padding:6px 0;font-size:0.82rem;}
+    </style>
+    <div class="pmg-crumb"><a onclick="switchPosManageSubview('home')">← POS管理</a> ／ 售後服務 <span class="ops-refresh" onclick="loadBoAftercare_()">重新整理</span></div>
+    <div id="bo-ac-today"><div class="empty-hint">載入中...</div></div>
+    <div style="font-weight:700;margin:18px 0 6px;">紀錄</div>
+    <div class="ac-row">
+      <input type="date" id="bo-ac-from"> ～ <input type="date" id="bo-ac-to">
+      <select id="bo-ac-kind"><option value="">全部方式</option><option value="call">門市（打電話）</option><option value="msg">訊息</option></select>
+      <button type="button" class="mc-save-btn" style="padding:4px 12px;" onclick="loadBoAcLog_()">查詢</button>
+    </div>
+    <div id="bo-ac-log"></div>
+    <div style="font-weight:700;margin:18px 0 6px;">設定</div>
+    <div id="bo-ac-set"><div class="empty-hint">載入中...</div></div>
   </div>
   <div id="pmg-subview-ver" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchPosManageSubview('home')">← POS管理</a> ／ 資料版本／備份 <span class="ops-refresh" onclick="loadBoCfgStatus_()">重新整理</span></div>
@@ -1295,7 +1357,7 @@ document.addEventListener('click', e => {
 function boFeedbackStart_(payload) {
   const c = boLastClick_;
   // 按鈕：中間可能先跳確認框(顧客看完才按確定)，給 60 秒；勾選框這類點了馬上送，給 3 秒
-  if (!payload || BO_FEEDBACK_SKIP_.includes(payload.action) || !c || Date.now() - c.at > (c.btn ? 60000 : 3000)) return null;
+  if (!payload || BO_FEEDBACK_SKIP_.includes(payload.action) || payload.preview === true || !c || Date.now() - c.at > (c.btn ? 60000 : 3000)) return null;   // 11-28 preview＝只預覽（套用行業範本），沒存東西不跳「已儲存」
   boLastClick_ = null;   // 一次點擊只算一次(同一下連送好幾筆的，第一筆跳提示)
   const fb = { action: String(payload.action || '') };
   const b = c.btn;
@@ -1345,7 +1407,7 @@ setInterval(() => {
 
 // 11-23 UX ④：改的是草稿（要發布才上線）的動作
 const BO_DRAFT_ACTIONS_ = ['upsertMenuItem', 'deleteMenuItem', 'upsertOptionGroup', 'deleteOptionGroup', 'upsertOptionValue', 'deleteOptionValue',
-  'setItemGroupLinks', 'copyItemGroupLinks', 'bulkAttachGroupToCategory', 'setItemComboGroupLinks', 'copyItemComboGroupLinks', 'reorderMenuCategories', 'reorderMenuItems', 'setCategoryDrink',
+  'setItemGroupLinks', 'copyItemGroupLinks', 'bulkAttachGroupToCategory', 'setItemComboGroupLinks', 'copyItemComboGroupLinks', 'reorderMenuCategories', 'reorderMenuItems', 'setCategoryDrink', 'applyIndustryTemplate',
   'upsertPromo', 'deletePromo', 'reorderPromos', 'upsertPointGift', 'deletePointGift', 'upsertAddon', 'deleteAddon', 'reorderAddons',
   'upsertHomeCard', 'deleteHomeCard', 'reorderHomeCards', 'upsertHomeAct', 'deleteHomeAct', 'reorderHomeActs', 'seedHomeActs'];
 function boToast_(text, ok, ms) {
@@ -1535,6 +1597,126 @@ function switchMcSubview(name) {
   switchBackofficeTab('menucms');
 }
 
+// ---- 11-28 (12h-5) 套用行業範本（後端 GET industryTemplates／POST applyIndustryTemplate；SQL 在 11_行業選項庫/SQL草稿/）----
+// 只在品牌範本：選行業 → 勾品項類型（預設勾這個行業常見的，也能加選別的行業的）→ 預覽（不寫）→ 套用（只寫品牌範本草稿、同代碼略過）
+// 套用只限老闆（後端 BO_OWNER_ONLY；預覽也是同一個接口，所以店長兩個都不能按）
+let itState_ = null;   // { industry, industries, types:[{code,name,major,inIndustry,defaultOn}], checked:Set, preview, showAll }
+function itSyncChrome_() {
+  const brand = MC_STORE_ID === '__brand__';
+  ['mc-tile-industry', 'mc-sub-btn-industry'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = brand ? '' : 'none'; });
+  const sb = document.getElementById('mc-sub-btn-industry');
+  if (sb) sb.classList.toggle('active', boCurrentTab_ === 'menucms' && currentMcSubview === 'industry');
+  const v = document.getElementById('mc-subview-industry');
+  if (v) v.style.display = (boCurrentTab_ === 'menucms' && currentMcSubview === 'industry') ? 'block' : 'none';
+}
+function loadIndustryTpl_(industry) {
+  const el = document.getElementById('it-body');
+  if (!el) return Promise.resolve();
+  if (MC_STORE_ID !== '__brand__') {
+    el.innerHTML = '<div class="empty-hint">行業範本只能套用到品牌範本。請在上面「正在改：」切到品牌範本。</div>';
+    itState_ = null;
+    return Promise.resolve();
+  }
+  const ind = industry != null ? industry : (itState_ ? itState_.industry : '');
+  el.innerHTML = '<div class="empty-hint">載入中...</div>';
+  return apiGet({ action: 'industryTemplates', storeId: '__brand__', industry: ind }).then(d => {
+    if (MC_STORE_ID !== '__brand__') return;
+    if (!d || d.status !== 'ok') { el.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗，請重新整理') + '</div>'; itState_ = null; return; }
+    itState_ = {
+      industry: d.industry || '', industries: d.industries || [], types: d.itemTypes || [],
+      checked: new Set((d.itemTypes || []).filter(t => t.defaultOn).map(t => t.code)), preview: null, showAll: false,
+    };
+    renderIndustryTpl_();
+  }).catch(() => { el.innerHTML = '<div class="empty-hint">讀取失敗，請確認網路連線後重試</div>'; });
+}
+function itToggle_(code, on) {
+  if (!itState_) return;
+  if (on) itState_.checked.add(code); else itState_.checked.delete(code);
+  itState_.preview = null;   // 勾選變了，預覽要重做
+  renderIndustryTpl_();
+}
+function itShowAll_(on) { if (itState_) { itState_.showAll = !!on; renderIndustryTpl_(); } }
+function itTypeBoxes_(list) {
+  const box = t => `<label><input type="checkbox" ${itState_.checked.has(t.code) ? 'checked' : ''} onchange="itToggle_('${escapeHtml(t.code)}', this.checked)">${escapeHtml(t.name)}</label>`;
+  const food = list.filter(t => t.major !== 'drink'), drink = list.filter(t => t.major === 'drink');
+  return (food.length ? '<div class="it-sub">餐點</div><div class="it-types">' + food.map(box).join('') + '</div>' : '')
+    + (drink.length ? '<div class="it-sub">飲料</div><div class="it-types">' + drink.map(box).join('') + '</div>' : '');
+}
+function itResultHtml_(r, done) {
+  const li = a => '<ul>' + a.map(g => '<li>' + escapeHtml(g.label) + '</li>').join('') + '</ul>';
+  let h = '<div class="it-res">';
+  if (r.added.length) {
+    h += `<b>${done ? '已新增' : '會新增'} ${r.added.length} 個選項群組、${r.values} 個選項</b>`
+      + (r.priceTodo ? `（其中 ${r.priceTodo} 個是加價類的，先填 0，${done ? '請' : '套用後要'}到「客製化選項庫」填價格）` : '') + '：' + li(r.added);
+  } else {
+    h += '<b>沒有要新增的群組</b>（勾的品項類型用到的群組，品牌範本都已經有了）。';
+  }
+  if (r.skipped.length) h += '<div>品牌範本已經有、' + (done ? '已略過' : '會略過') + '（不會改到你原本的）：' + r.skipped.map(g => escapeHtml(g.label)).join('、') + '</div>';
+  if (r.noTemplate.length) h += '<div class="it-warn">這些品項類型範本裡還沒有選項可以套：' + r.noTemplate.map(c => escapeHtml(itTypeName_(c))).join('、') + '</div>';
+  if (done) {
+    h += '<div style="margin-top:8px;"><b>接下來：</b><br>① 到「客製化選項庫」把要收錢的選項填上價格；「附餐選擇」「換飲料」「配料」是空的，要加上你店裡的內容。<br>'
+      + '② 到「品項分類」把選項群組掛到品項上。<br>③ 都好了照平常「同步到分店」，各店發布後才會上線。<br>'
+      + '套錯了：「品項分類」頁的「📜 版本回溯」有一份套用前的自動備份。</div>';
+  }
+  return h + '</div>';
+}
+function itTypeName_(code) { const t = itState_ && itState_.types.find(x => x.code === code); return t ? t.name : code; }
+function renderIndustryTpl_() {
+  const el = document.getElementById('it-body');
+  if (!el || !itState_) return;
+  const s = itState_, owner = isBoOwner_();
+  let h = '<div class="it-step"><h4>① 選行業</h4><select onchange="loadIndustryTpl_(this.value)"><option value="">請選行業</option>'
+    + s.industries.map(x => `<option value="${escapeHtml(x.code)}" ${x.code === s.industry ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('') + '</select></div>';
+  if (s.industry) {
+    const mine = s.types.filter(t => t.inIndustry), others = s.types.filter(t => !t.inIndustry);
+    h += '<div class="it-step"><h4>② 勾你有賣的品項類型</h4>'
+      + (mine.length ? itTypeBoxes_(mine) : '<div class="empty-hint">這個行業的範本還沒做好，可以從下面加選別的行業的品項類型。</div>')
+      + (others.length ? `<label style="font-size:0.84rem;display:block;margin-top:6px;"><input type="checkbox" ${s.showAll ? 'checked' : ''} onchange="itShowAll_(this.checked)"> 還有賣別類的（加選其他行業的品項類型）</label>`
+        + (s.showAll ? itTypeBoxes_(others) : '') : '')
+      + '</div>';
+    const n = s.checked.size;
+    h += '<div class="it-step"><h4>③ 預覽、套用</h4>'
+      + (owner ? '' : '<div class="it-warn" style="margin-bottom:6px;">套用行業範本只有老闆可以操作。</div>')
+      + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">`
+      + `<button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;" ${owner && n ? '' : 'disabled'} onclick="previewIndustryTpl_()">先預覽會新增什麼</button>`
+      + `<button type="button" class="mc-save-btn" ${owner && n && s.preview ? '' : 'disabled'} onclick="applyIndustryTpl_(this)">套用到品牌範本草稿</button></div>`
+      + (n ? '' : '<div class="empty-hint">至少勾一個品項類型。</div>')
+      + (n && !s.preview ? '<div class="it-sub">先按「預覽」看會新增哪些，確認後才能套用。</div>' : '')
+      + (s.preview ? itResultHtml_(s.preview, false) : '')
+      + '<div id="it-done"></div></div>';
+  }
+  el.innerHTML = h;
+}
+function previewIndustryTpl_() {
+  const s = itState_;
+  if (!s || !s.industry || !s.checked.size) return;
+  const types = s.types.filter(t => s.checked.has(t.code)).map(t => t.code);
+  apiPost({ action: 'applyIndustryTemplate', storeId: '__brand__', industry: s.industry, itemTypes: types, preview: true }).then(d => {
+    if (itState_ !== s) return;
+    if (!d || d.status !== 'ok') { alert('預覽失敗：' + ((d && d.message) || '請重新整理')); return; }
+    s.preview = d;
+    renderIndustryTpl_();
+  }).catch(() => alert('預覽失敗，請確認網路連線後重試'));
+}
+function applyIndustryTpl_(btn) {
+  const s = itState_;
+  if (!s || !s.preview) return;
+  const p = s.preview;
+  if (!p.added.length) { alert('沒有要新增的群組，不用套用。'); return; }
+  const indName = (s.industries.find(x => x.code === s.industry) || {}).name || s.industry;
+  if (!confirm('確定要把「' + indName + '」的行業範本套用到品牌範本草稿嗎？\n\n・會新增 ' + p.added.length + ' 個選項群組、' + p.values + ' 個選項\n・品牌範本已經有的群組不會被改\n・只改品牌範本的草稿，門市和顧客看到的菜單不會變\n・套用前會自動存一份備份，可以在「📜 版本回溯」回到套用前')) return;
+  const types = s.types.filter(t => s.checked.has(t.code)).map(t => t.code);
+  if (btn) btn.disabled = true;
+  apiPost({ action: 'applyIndustryTemplate', storeId: '__brand__', industry: s.industry, itemTypes: types }).then(d => {
+    if (!d || d.status !== 'ok') throw new Error((d && d.message) || '套用失敗');
+    s.preview = null;
+    renderIndustryTpl_();
+    const done = document.getElementById('it-done');
+    if (done) done.innerHTML = '<div class="pl-live">✅ 已套用到品牌範本草稿</div>' + itResultHtml_(d, true);
+    mcLoaded = false;   // 選項庫、分類頁下次進去重新讀
+  }).catch(err => { alert('套用失敗：' + err.message); if (btn) btn.disabled = false; });
+}
+
 // ---- 11-23 出單簡稱（SQL 54；後端 GET printLabels／POST savePrintLabels）----
 // 一頁列出這份菜單的全部分類：開關＋簡稱（最多 6 字）＋放前面／放後面＋「印出來的樣子」（這個分類前 3 項）。
 // 品牌範本＝所有門市預設；門市那份＝自己改過的才存（蓋過品牌），「改回品牌設定」＝刪掉門市那列。存檔馬上生效，不用發布
@@ -1543,7 +1725,7 @@ const PL_MAX_ = 6;
 function plSyncChrome_() {
   const onPl = currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms';
   const tools = document.getElementById('mc-draft-tools');
-  if (tools) tools.style.display = (onPl || currentMcSubview === 'home') ? 'none' : '';   // 11-25 格子頁不顯示發布／同步那塊
+  if (tools) tools.style.display = (onPl || currentMcSubview === 'home' || currentMcSubview === 'industry') ? 'none' : '';   // 11-25 格子頁不顯示發布／同步那塊；11-28 套用行業範本頁也不顯示
   const hint = document.getElementById('mc-target-hint');
   if (hint) hint.textContent = onPl ? (MC_STORE_ID === '__brand__' ? '所有門市的預設；存檔馬上生效' : '只影響這間店；存檔馬上生效')
     : (MC_STORE_ID === '__brand__' ? '改好按下面「同步到分店」，各店再各自發布' : '這間店的草稿，按「發布到正式版」才生效');
@@ -2354,6 +2536,199 @@ const PAY_ALERT_KIND_ = {
   line_quota_low: 'LINE 免費訊息快用完', sms_fallback_on: 'LINE 用完、已改發簡訊', sms_fallback_cap: '轉發簡訊達每月上限', sms_fallback_fail: '轉簡訊發不出去',   // 11-26 (9j)
   manual_refund: '店長人工處理完成（沒打藍新）'   // 11-27 沒有藍新交易序號的線上單
 };
+// ---- 11-29 (9m) 售後服務（POS管理 → 售後服務；規格 售後服務設計_2026-11-28.md）----
+// 今日名單（門市的可以按結果、訊息的只看）＋紀錄（日期區間、統計）＋設定（門市、訊息各一組：人數、哪幾天＝快速選＋星期幾＋日曆、幾點；只限老闆）
+let boAc_ = null;
+const AC_W_ = ['日', '一', '二', '三', '四', '五', '六'];
+const acYmd_ = ms => new Date(ms).toISOString().slice(0, 10);
+const acLabel_ = ymd => { const d = new Date(ymd + 'T00:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '（' + AC_W_[d.getUTCDay()] + '）'; };
+const acPhone_ = ph => { const s = String(ph || '').replace(/\D/g, ''); if (/^09\d{8}$/.test(s)) return s.slice(0, 4) + '-' + s.slice(4);
+  const m = /^(0836|0826|089|082|049|037|0[2-8])(\d{5,8})$/.exec(s); if (!m) return s; const n = m[2]; return m[1] + '-' + (n.length >= 7 ? n.slice(0, -4) + '-' + n.slice(-4) : n); };
+const AC_TAG_ = { '待打': 'wait', '已打電話': 'ok', '沒接': 'wait', '不用打': 'msg', '待傳': 'wait', '已傳LINE': 'ok', '已傳簡訊': 'ok', '傳失敗': 'bad', '沒傳': 'bad' };
+function loadBoAftercare_() {
+  const t = document.getElementById('bo-ac-today'), s = document.getElementById('bo-ac-set');
+  if (!NEW_API_) { t.innerHTML = '<div class="empty-hint">目前的後端沒有這個功能</div>'; s.innerHTML = ''; return; }
+  t.innerHTML = s.innerHTML = '<div class="empty-hint">載入中...</div>';
+  Promise.all([apiGet({ action: 'aftercareList', storeId: SCHED_STORE_ID }), apiGet({ action: 'aftercareSettings', storeId: SCHED_STORE_ID })]).then(([l, st]) => {
+    if (l.status !== 'ok') { t.innerHTML = '<div class="empty-hint">' + escapeHtml(l.message || '讀取失敗') + '</div>'; s.innerHTML = ''; return; }
+    if (st.status !== 'ok') { s.innerHTML = '<div class="empty-hint">' + escapeHtml(st.message || '讀取失敗') + '</div>'; st = null; }
+    const today = l.today, set = (st && st.settings) || l.settings || {};
+    boAc_ = { today, list: l, st, saved: set.saved === true, draft: boAcDraftOf_(set, today) };
+    const f = document.getElementById('bo-ac-from'), to = document.getElementById('bo-ac-to');
+    if (!f.value) { f.value = today.slice(0, 8) + '01'; to.value = today; }
+    renderBoAcToday_();
+    if (st) renderBoAcSet_();
+    loadBoAcLog_();
+  }).catch(() => { t.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
+}
+function boAcDraftOf_(s, today) {
+  const g = (k, defCount) => ({ count: s.saved ? Number(s[k + 'Count']) || 0 : defCount, days: new Set((s[k + 'Days'] || [0, 1, 2, 3, 4, 5, 6]).map(Number)),
+    dates: new Set(s[k + 'Dates'] || []), time: s[k + 'Time'] || '', month: today.slice(0, 7) });
+  return { call: g('call', 2), msg: g('msg', 5), earlyPick: s.earlyPick !== false, earlyHours: Number(s.earlyHours) || 1, repeatDays: Number(s.repeatDays) || 30,
+    msgEnabled: s.msgEnabled === true, msgVia: s.msgVia || 'sms', endTimeToday: s.endTimeToday || '' };
+}
+function boAcCard_(r, canMark) {
+  const tag = r.kind === 'call' ? '門市・' + r.status : '訊息・' + r.status;
+  const how = r.kind === 'msg' ? '線上點餐' : r.phoneOrder ? '電話訂餐' : '現場' + (r.member ? '會員' : '');
+  const btns = canMark && r.kind === 'call' ? '<div class="ac-btns">' + ['已打電話', '沒接', '不用打'].map(x =>
+    `<button type="button" class="${r.status === x ? 'on' : ''}" onclick="boAcMark_(${r.id}, '${x}')">${x}</button>`).join('') + `<button type="button" onclick="boAcNote_(${r.id})">備註</button></div>` : '';
+  return `<div class="ac-card"><div><b>${escapeHtml(r.name || '（沒有名字）')}</b><span class="ac-tag ac-t-${AC_TAG_[r.status] || 'msg'}">${escapeHtml(tag)}</span></div>
+    <div class="ac-meta">${escapeHtml(acPhone_(r.phone))} · ${how} · ${escapeHtml(r.orderNo || '')} · ${escapeHtml(r.items || '')}</div>
+    ${r.note ? `<div class="ac-meta">備註：${escapeHtml(r.note)}${r.by ? '（' + escapeHtml(r.by) + '）' : ''}</div>` : ''}
+    ${r.detail ? `<div class="ac-meta" style="color:#b02a2a;">${escapeHtml(r.detail)}</div>` : ''}${btns}</div>`;
+}
+function renderBoAcToday_() {
+  const el = document.getElementById('bo-ac-today'), l = boAc_.list, rows = l.rows || [];
+  const call = rows.filter(r => r.kind === 'call'), msg = rows.filter(r => r.kind === 'msg');
+  const s = l.settings || {};
+  let head = `<div style="font-weight:700;">今日名單 · ${acLabel_(boAc_.today)}　門市 ${call.length} 位 · 訊息 ${msg.length} 位</div>`;
+  const note = [];
+  if (!s.saved) note.push('還沒設定：到下面「設定」填好按「儲存設定」才會開始。');
+  else {
+    if (!l.callDayToday) note.push('門市售後：今天不用打電話。');
+    else if (!call.length) note.push('門市售後：名單在' + (s.callTime ? ' ' + s.callTime : '營業結束後' + (s.endTimeToday ? '（' + s.endTimeToday + '）' : '')) + '產生' + (s.earlyPick ? '，平板也可以先按「現在先挑名單」' : '') + '。');
+    if (!s.msgEnabled) note.push('訊息售後：還沒打開（商家管理 → 訂單通知設定「售後服務通知」）。');
+    else if (!l.msgDayToday) note.push('訊息售後：今天不傳。');
+  }
+  el.innerHTML = head + (note.length ? `<div class="ac-meta">${note.map(escapeHtml).join('<br>')}</div>` : '')
+    + (rows.length ? rows.map(r => boAcCard_(r, true)).join('') : '<div class="empty-hint">今天還沒有名單</div>');
+}
+function boAcMark_(id, result, note) {
+  const r = (boAc_.list.rows || []).find(x => x.id === id);
+  apiPost({ action: 'aftercareMark', storeId: SCHED_STORE_ID, id, result, note: note !== undefined ? note : (r && r.note) || '', staffName: '後台・' + ((boSession && boSession.name) || '') }).then(d => {
+    if (d.status !== 'ok') { alert(d.message || '沒有存到'); return; }
+    if (r) { r.status = result; if (note !== undefined) r.note = note; r.by = '後台・' + ((boSession && boSession.name) || ''); }
+    renderBoAcToday_();
+  }).catch(() => alert('網路異常，沒有存到'));
+}
+function boAcNote_(id) {
+  const r = (boAc_.list.rows || []).find(x => x.id === id);
+  const v = prompt('顧客說了什麼？（例如：說蛋餅太鹹）', (r && r.note) || '');
+  if (v === null) return;
+  boAcMark_(id, r && r.status !== '待打' ? r.status : '已打電話', v.slice(0, 200));
+}
+function loadBoAcLog_() {
+  const el = document.getElementById('bo-ac-log'), from = document.getElementById('bo-ac-from').value, to = document.getElementById('bo-ac-to').value, kind = document.getElementById('bo-ac-kind').value;
+  if (!from || !to || to < from) { el.innerHTML = '<div class="empty-hint">請選日期區間</div>'; return; }
+  el.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'aftercareList', storeId: SCHED_STORE_ID, from, to }).then(d => {
+    if (d.status !== 'ok') { el.innerHTML = '<div class="empty-hint">' + escapeHtml(d.message || '讀取失敗') + '</div>'; return; }
+    const rows = (d.rows || []).filter(r => !kind || r.kind === kind);
+    const n = st => rows.filter(r => st.includes(r.status)).length;
+    const stat = `<div class="ac-stat"><span>關心 <b>${rows.length}</b> 位</span><span>電話打通 <b>${n(['已打電話'])}</b>／沒接 <b>${n(['沒接'])}</b>／不用打 <b>${n(['不用打'])}</b>／還沒打 <b>${n(['待打'])}</b></span>
+      <span>訊息已傳 <b>${n(['已傳LINE', '已傳簡訊'])}</b>／失敗 <b>${n(['傳失敗'])}</b>／沒傳 <b>${n(['沒傳'])}</b></span><span>顧客意見 <b>${rows.filter(r => r.note).length}</b> 則</span></div>`;
+    el.innerHTML = stat + (rows.length ? rows.map(r => `<div class="ac-log-row"><div>${acLabel_(r.day)}</div><div>${boAcCard_(r, false)}</div></div>`).join('') : '<div class="empty-hint">這段期間沒有紀錄</div>');
+  }).catch(() => { el.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
+}
+// ---- 設定（只限老闆）----
+function boAcNext_(k) {
+  const g = boAc_.draft[k];
+  if (!g.count) return '每次 0 位＝關著';
+  if (k === 'msg' && !boAc_.draft.msgEnabled) return '還沒打開「售後服務通知」（商家管理 → 訂單通知設定），不會傳';
+  const out = [], t0 = Date.parse(boAc_.today + 'T00:00:00Z');
+  for (let i = 0; i < 180 && out.length < 6; i++) { const ymd = acYmd_(t0 + i * 864e5), dow = new Date(t0 + i * 864e5).getUTCDay(); if (g.days.has(dow) || g.dates.has(ymd)) out.push(acLabel_(ymd)); }
+  return out.length ? out.join('、') : '沒有設定任何日子，不會做';
+}
+function boAcCal_(k) {
+  const g = boAc_.draft[k], [y, m] = g.month.split('-').map(Number), dow0 = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let h = `<div class="ac-calh"><button type="button" onclick="boAcMonth_('${k}',-1)">‹</button><b>${y} 年 ${m} 月</b><button type="button" onclick="boAcMonth_('${k}',1)">›</button>
+    <span style="flex:1"></span><button type="button" onclick="boAcMonthAll_('${k}')">整個月</button><button type="button" onclick="boAcDatesClear_('${k}')">清除指定</button></div><div class="ac-cal">`;
+  AC_W_.forEach(w => { h += `<div class="h">${w}</div>`; });
+  for (let i = 0; i < dow0; i++) h += '<div></div>';
+  for (let d = 1; d <= nd; d++) {
+    const ymd = g.month + '-' + String(d).padStart(2, '0'), dow = (dow0 + d - 1) % 7;
+    h += `<div class="c${g.days.has(dow) ? ' w' : ''}${g.dates.has(ymd) ? ' s' : ''}${ymd < boAc_.today ? ' past' : ''}" onclick="boAcDate_('${k}','${ymd}')">${d}</div>`;
+  }
+  return h + '</div><div class="ac-meta">橘色＝每週固定、綠框＝另外指定（點日子加入、再點取消）</div>';
+}
+function boAcGroupHtml_(k, owner) {
+  const g = boAc_.draft[k], dis = owner ? '' : 'disabled', isCall = k === 'call', custom = g.time !== '';
+  const end = boAc_.draft.endTimeToday ? '（今天 ' + boAc_.draft.endTimeToday + '）' : '';
+  return `<div class="ac-grp"><div style="font-weight:700;font-size:0.95rem;">${isCall ? '門市售後（夥伴打電話）' : '訊息售後（線上點餐）'}</div>
+    <div class="ac-row">每次挑 <input type="number" min="0" max="${isCall ? 20 : 50}" value="${g.count}" style="width:60px;" ${dis} onchange="boAc_.draft.${k}.count=Math.max(0,parseInt(this.value)||0);renderBoAcSet_()"> 位
+      <span class="ac-meta">設 0＝${isCall ? '門市售後' : '訊息售後'}關掉</span></div>
+    <div class="ac-lb">哪幾天${isCall ? '打電話' : '傳'}</div>
+    <div class="ac-quick ac-row">${[['all', '每天'], ['wk', '平日（一～五）'], ['we', '週末（六、日）'], ['none', '清除星期']].map(([q, t]) => `<button type="button" ${dis} onclick="boAcQuick_('${k}','${q}')">${t}</button>`).join('')}</div>
+    <div class="ac-row">每星期幾：${[1, 2, 3, 4, 5, 6, 0].map(d => `<label style="display:flex;align-items:center;gap:2px;"><input type="checkbox" ${g.days.has(d) ? 'checked' : ''} ${dis} onchange="boAcDay_('${k}',${d},this.checked)">${AC_W_[d]}</label>`).join('')}</div>
+    <div class="ac-meta">另外指定日期</div>${boAcCal_(k)}
+    <div class="ac-lb">${isCall ? '名單什麼時候出現在平板' : '幾點傳'}</div>
+    <div class="ac-row"><select ${dis} onchange="boAc_.draft.${k}.time=this.value==='end'?'':'${isCall ? '13:30' : '14:00'}';renderBoAcSet_()">
+      <option value="end" ${custom ? '' : 'selected'}>營業結束後${end}</option><option value="t" ${custom ? 'selected' : ''}>指定時間</option></select>
+      ${custom ? `<input type="time" value="${g.time}" ${isCall ? '' : 'min="09:00" max="20:00"'} ${dis} onchange="boAc_.draft.${k}.time=this.value;renderBoAcSet_()">${isCall ? '' : '<span class="ac-meta">只能選 09:00～20:00</span>'}` : ''}</div>
+    ${isCall ? `<div class="ac-lb">營業中可以先打</div>
+    <div class="ac-row"><label style="display:flex;align-items:center;gap:4px;"><input type="checkbox" ${boAc_.draft.earlyPick ? 'checked' : ''} ${dis} onchange="boAc_.draft.earlyPick=this.checked;renderBoAcSet_()">平板顯示「現在先挑名單」</label>
+      只挑取餐超過 <input type="number" min="1" max="4" value="${boAc_.draft.earlyHours}" style="width:50px;" ${dis} onchange="boAc_.draft.earlyHours=Math.min(4,Math.max(1,parseInt(this.value)||1))"> 小時的單</div>` : ''}
+    <div class="ac-lb">接下來${isCall ? '要打電話' : '會傳'}的日子</div><div class="ac-pv">${escapeHtml(boAcNext_(k))}</div>
+    ${isCall ? '' : `<div class="ac-lb">訊息範例</div><div class="ac-pv">${escapeHtml(boAcSample_())}</div>`}</div>`;
+}
+function boAcSample_() {
+  const brand = (typeof BO_STORE_PROFILE_ !== 'undefined' && BO_STORE_PROFILE_ && BO_STORE_PROFILE_.brandName) || '品牌';
+  return boAc_.draft.msgVia === 'line' ? '（LINE）【' + brand + '】王小明您好，謝謝今天點了 美1 套餐、阿薩姆紅茶，合您的胃口嗎？歡迎回覆告訴我們。推薦新品「○○」，期待再見！'
+    : '（簡訊，70 字內）【' + brand + '】王小明您好，謝謝今天點阿薩姆紅茶，還合胃口嗎？推薦新品「○○」，期待再見！';
+}
+function renderBoAcSet_() {
+  const el = document.getElementById('bo-ac-set'), owner = isBoOwner_(), st = boAc_.st || {};
+  const sms = st.sms || {};
+  const warn = [];
+  if (!owner) warn.push('只有老闆可以修改');
+  if (!boAc_.saved) warn.push('還沒存過：門市售後、訊息售後都還沒開始（下面是建議值），按「儲存設定」才開始');
+  if (boAc_.draft.msgEnabled && boAc_.draft.msgVia === 'sms' && !sms.live) warn.push('簡訊還沒開通（' + (sms.providerReady ? '目前是測試金鑰' : '還沒選簡訊商') + '）：訊息售後只產生名單、不會傳');
+  el.innerHTML = (warn.length ? `<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ ${warn.map(escapeHtml).join('<br>⚠ ')}</div>` : '')
+    + boAcGroupHtml_('call', owner) + boAcGroupHtml_('msg', owner)
+    + `<div class="ac-grp"><div class="ac-row">同一位顧客 <input type="number" min="1" max="365" value="${boAc_.draft.repeatDays}" style="width:60px;" ${owner ? '' : 'disabled'} onchange="boAc_.draft.repeatDays=Math.min(365,Math.max(1,parseInt(this.value)||30))"> 天內只挑一次（電話、訊息一起算）</div>
+      <div class="ac-meta">挑人範圍：上次做完之後到這次的單，最多往回 3 天；作廢、退款、外送平台、示範門市的單不挑。</div></div>
+      <button type="button" class="mc-save-btn" style="padding:8px 20px;" ${owner ? '' : 'disabled'} onclick="boAcSave_(this)">儲存設定</button>`;
+}
+function boAcMonth_(k, n) { const g = boAc_.draft[k]; const [y, m] = g.month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); g.month = d.toISOString().slice(0, 7); renderBoAcSet_(); }
+function boAcMonthAll_(k) { if (!isBoOwner_()) return; const g = boAc_.draft[k], [y, m] = g.month.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate(); for (let d = 1; d <= nd; d++) g.dates.add(g.month + '-' + String(d).padStart(2, '0')); renderBoAcSet_(); }
+function boAcDatesClear_(k) { if (!isBoOwner_()) return; boAc_.draft[k].dates.clear(); renderBoAcSet_(); }
+function boAcDate_(k, ymd) { if (!isBoOwner_()) return; const s = boAc_.draft[k].dates; s.has(ymd) ? s.delete(ymd) : s.add(ymd); renderBoAcSet_(); }
+function boAcDay_(k, d, on) { const s = boAc_.draft[k].days; on ? s.add(d) : s.delete(d); renderBoAcSet_(); }
+function boAcQuick_(k, q) { boAc_.draft[k].days = new Set({ all: [0, 1, 2, 3, 4, 5, 6], wk: [1, 2, 3, 4, 5], we: [0, 6], none: [] }[q]); renderBoAcSet_(); }
+function boAcSave_(btn) {
+  const D = boAc_.draft;
+  if (D.msg.time && (D.msg.time < '09:00' || D.msg.time > '20:00')) { alert('訊息只能在 09:00～20:00 之間傳'); return; }
+  const settings = { callCount: D.call.count, callDays: [...D.call.days], callDates: [...D.call.dates].sort(), callTime: D.call.time,
+    msgCount: D.msg.count, msgDays: [...D.msg.days], msgDates: [...D.msg.dates].sort(), msgTime: D.msg.time,
+    earlyPick: D.earlyPick, earlyHours: D.earlyHours, repeatDays: D.repeatDays };
+  btn.disabled = true;
+  apiPost({ action: 'updateAftercareSettings', storeId: SCHED_STORE_ID, settings }).then(d => {
+    btn.disabled = false;
+    if (d.status !== 'ok') { alert('儲存失敗：' + (d.message || '')); return; }
+    boAc_.saved = true;
+    const keep = { call: D.call.month, msg: D.msg.month };
+    boAc_.draft = boAcDraftOf_(d.settings || {}, boAc_.today); boAc_.draft.call.month = keep.call; boAc_.draft.msg.month = keep.msg;
+    if (boAc_.st) boAc_.st.settings = d.settings;
+    boAc_.list.settings = d.settings;
+    renderBoAcSet_();
+    alert('✅ 已儲存');
+  }).catch(() => { btn.disabled = false; alert('網路異常，沒有儲存'); });
+}
+// 商家管理 → 訂單通知設定「售後服務通知」一列：啟用＋傳送方式（只傳簡訊／LINE 優先）；人數、日期在 POS管理 → 售後服務
+let acNotify_ = null;
+function acNotifyRowHtml_(owner) {
+  const a = acNotify_;
+  if (!a) return '';
+  if (a.status !== 'ok') return `<div class="sched-special-row"><b>售後服務通知</b><div style="flex-basis:100%;font-size:0.76rem;color:#c0392b;">${escapeHtml(a.message || '讀取失敗')}</div></div>`;
+  const s = a.settings || {}, on = s.msgEnabled === true, via = s.msgVia || 'sms', lock = !owner, sms = a.sms || {};
+  const warn = on && via === 'sms' && !sms.live ? `<div style="flex-basis:100%;font-size:0.76rem;color:#c0392b;">⚠ 簡訊還沒開通（${sms.providerReady ? '目前是測試金鑰' : '還沒到「簡訊驗證碼」選簡訊商'}）：先只產生名單、不會傳</div>` : '';
+  return `<div class="sched-special-row">
+    <b>售後服務通知</b>
+    <label style="display:flex;align-items:center;gap:4px;cursor:${lock ? 'not-allowed' : 'pointer'};${lock ? 'opacity:.45;' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgEnabled:this.checked}, this)">${on ? '🟢 啟用' : '🔴 停用'}</label>
+    <label style="display:flex;align-items:center;gap:4px;margin-left:10px;padding-left:10px;border-left:1px solid var(--line, #ddd);${lock ? 'opacity:.45;' : ''}">傳送方式
+      <select ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgVia:this.value}, null)"><option value="sms" ${via === 'sms' ? 'selected' : ''}>只傳簡訊</option><option value="line" ${via === 'line' ? 'selected' : ''} ${a.lineReady ? '' : 'disabled'}>LINE 優先</option></select></label>
+    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口，並推薦新品。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完或顧客沒綁 LINE，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
+  </div>`;
+}
+function acNotifySave_(patch, el) {
+  if (el) el.disabled = true;
+  apiPost({ action: 'updateAftercareSettings', storeId: BO_HOME_STORE_, settings: patch }).then(d => {
+    if (d.status !== 'ok') { alert('儲存失敗：' + (d.message || '')); if (el) { el.checked = !el.checked; el.disabled = false; } return; }
+    acNotify_.settings = d.settings;
+    renderNotifySettings_();
+  }).catch(() => { alert('網路異常，沒有儲存'); if (el) { el.checked = !el.checked; el.disabled = false; } });
+}
+
 // ---- 11-20 (9g) 訂單通知設定 ----
 let notifyData_ = null;
 const NOTIFY_ROWS_ = [
@@ -2363,6 +2738,7 @@ const NOTIFY_ROWS_ = [
   { key: 'lineVoid', name: 'LINE 作廢退款通知', line: true, sms: 'smsVoid', short: '線上單退款／作廢時 LINE 通知顧客，很少發生。', desc: '平板或後台把已付款的線上單退款／作廢時，LINE 通知顧客「訂單已取消、款項已退回」。很少發生，費用很少。' },
   // 11-21 老闆：先做、預設關（SQL 50）
   { key: 'lineReady', name: 'LINE 取餐通知', line: true, sms: 'smsReady', short: '店家按「取餐通知」時 LINE 告訴顧客餐點好了，每次扣 1 則官方帳號額度。', desc: '店家按「取餐通知」時，用官方帳號 LINE 通知顧客餐點好了。每次扣 1 則官方帳號訊息額度（免費方案每月 200 則）；顧客要先加官方帳號好友才收得到。打開後平板「待取餐訂單」每張單會多一顆「取餐通知」按鈕（顧客沒綁 LINE 的單按鈕是灰的）；「畫面即時更新」開著時，顧客的「我的訂單」也會顯示「🍳 餐點好了，可以來拿」。' },
+  { aftercare: true },   // 11-29 (9m) 售後服務通知（放在 LINE 取餐通知下面；啟用＋傳送方式，資料在 acNotify_）
   { sec: '店內提醒' },
   { key: 'tabletAlert', name: '平板全螢幕提醒', short: '線上單太久沒確認，平板跳出全螢幕紅色提醒。', desc: '線上單太久沒確認：現在下的單 10 分鐘、預訂單取餐前 15 分鐘 → 平板跳出全螢幕紅色視窗擋住收銀畫面，按確認接單才消失（購物車有東西、結帳中先不跳）。' },
   { key: 'ownerLine', name: 'LINE 通知老闆', short: '線上單一直沒確認、或電子發票出問題時，LINE 通知下面「接收提醒的手機」。', desc: '還是沒確認：現在下的單 20 分鐘、預訂單到了取餐時間 → 金流告警記一筆，並 LINE 通知下面「接收提醒的手機」（附訂單號、取餐時間、顧客電話）。每張單只通知一次。電子發票開不出來、一直連不上 ezPay、開立失敗、快到作廢期限還沒作廢、要人工處理、證明聯印不出來時也會通知（同一種問題在後台按「標記已處理」之前只通知一次）。' },
@@ -2375,9 +2751,12 @@ function loadNotifySettings_() {
   if (!el) return;
   if (!NEW_API_) { el.innerHTML = '<div class="empty-hint">目前的後端沒有這個功能</div>'; return; }
   document.getElementById('bo-owner-only-notify').style.display = isBoOwner_() ? 'none' : 'block';
-  apiGet({ action: 'notifySettings', storeId: BO_HOME_STORE_ }).then(d => {
+  // 11-29 (9m) 售後服務通知那一列的資料一起讀（讀不到不影響其他列）
+  Promise.all([apiGet({ action: 'notifySettings', storeId: BO_HOME_STORE_ }),
+    apiGet({ action: 'aftercareSettings', storeId: BO_HOME_STORE_ }).catch(() => ({ status: 'error', message: '網路異常，售後服務設定讀不到' }))]).then(([d, ac]) => {
     if (d.status !== 'ok') { el.innerHTML = '<div class="empty-hint">讀取失敗：' + escapeHtml(d.message || '') + '</div>'; return; }
     notifyData_ = d;
+    acNotify_ = ac;
     renderNotifySettings_();
   }).catch(() => { el.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
 }
@@ -2389,6 +2768,7 @@ function renderNotifySettings_() {
     + (!d.lineReady ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 還沒接上 LINE 官方帳號（要請系統廠商設定）：LINE 接單通知、LINE 作廢退款通知、LINE 取餐通知不能打開；「LINE 通知老闆」只會記在金流告警、不會發 LINE。</div>' : '');
   const rows = NOTIFY_ROWS_.map(r => {
     if (r.sec) return `<div style="font-weight:700;margin:14px 0 4px;">${r.sec}</div>`;
+    if (r.aftercare) return acNotifyRowHtml_(owner);
     const on = !!s[r.key], lock = !owner || d.sqlReady === false || (r.line && !d.lineReady && !on);
     return `<div class="sched-special-row">
       <b>${r.name}</b>
@@ -3032,6 +3412,8 @@ function switchBackofficeTab(name) {
   document.getElementById('pmg-subview-report').style.display = (name === 'posmanage' && currentPosManageSubview === 'report') ? 'block' : 'none';
   if (name === 'posmanage' && currentPosManageSubview === 'report' && !rptLoadedOnce_) { rptLoadedOnce_ = true; rptPreset_('today'); }
   if (name === 'posmanage' && currentPosManageSubview === 'printer') loadBoPrinterModes_();
+  document.getElementById('pmg-subview-aftercare').style.display = (name === 'posmanage' && currentPosManageSubview === 'aftercare') ? 'block' : 'none';   // 11-29 (9m)
+  if (name === 'posmanage' && currentPosManageSubview === 'aftercare') loadBoAftercare_();
   document.getElementById('pmg-subview-linebind').style.display = (name === 'posmanage' && currentPosManageSubview === 'linebind') ? 'block' : 'none';
   if (name === 'posmanage' && currentPosManageSubview === 'linebind') loadBoLineBind_();
   if (name === 'posmanage' && currentPosManageSubview === 'home') loadBoPmgToday_();
@@ -3079,6 +3461,8 @@ function switchBackofficeTab(name) {
   document.getElementById('mc-subview-printlabels').style.display = (name === 'menucms' && currentMcSubview === 'printlabels') ? 'block' : 'none';
   plSyncChrome_();
   if (name === 'menucms' && currentMcSubview === 'printlabels') loadPrintLabels_();
+  itSyncChrome_();   // 11-28 (12h-5) 套用行業範本
+  if (name === 'menucms' && currentMcSubview === 'industry') loadIndustryTpl_();
   if (name === 'menucms') {
     document.getElementById('menucms-sublist').classList.add('open');
     document.getElementById('menucms-caret').classList.add('open');
@@ -4332,6 +4716,8 @@ function mcSwitchStore(storeId) {
   else if (currentMemberSubview === 'blocks') { mbLoaded.blocks = true; loadHomeBlocks(); }
   plSyncChrome_();
   if (currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms') loadPrintLabels_();
+  itSyncChrome_();   // 11-28 (12h-5)：格子、側欄的「套用行業範本」只在品牌範本出現
+  if (currentMcSubview === 'industry' && boCurrentTab_ === 'menucms') loadIndustryTpl_();
 }
 
 // ---- 版本回溯(2026-09-15新增) ----

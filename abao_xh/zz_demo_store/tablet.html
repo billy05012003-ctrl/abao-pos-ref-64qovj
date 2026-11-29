@@ -560,6 +560,7 @@
         <button type="button" class="pmg-tile" onclick="pmgOpen_('log')"><span class="ic">📋</span>開關帳記錄</button>
         <!-- 11-25 老闆：跟後台一樣，現金收支併進「每日」（開帳、關帳、現金收支是同一件事的前中後） -->
         <button type="button" class="pmg-tile" disabled><span class="ic">💵</span>現金收支<br><span class="pmg-soon">準備中</span></button>
+        <button type="button" class="pmg-tile" onclick="pmgOpen_('aftercare')"><span class="ic">📞</span>售後服務</button>   <!-- 11-29 (9m) -->
       </div>
       <div class="pmg-grp">帳務</div>
       <div class="pmg-grid">
@@ -590,6 +591,12 @@
     <section class="pmg-sub" id="pmg-sub-log">
       <div style="text-align:right;margin-bottom:6px;"><span class="refresh-link" onclick="loadRegisterLog()">重新整理</span></div>
       <div id="register-log-list"><div class="empty-hint">載入中...</div></div>
+    </section>
+
+    <!-- 11-29 (9m) 售後服務：今天要打電話的名單（夥伴按已打電話／沒接／不用打＋備註）；紀錄、設定在後台 -->
+    <section class="pmg-sub" id="pmg-sub-aftercare">
+      <div style="text-align:right;margin-bottom:6px;"><span class="refresh-link" onclick="loadAftercare_()">重新整理</span></div>
+      <div id="aftercare-box"><div class="empty-hint">載入中...</div></div>
     </section>
 
     <!-- 11-20 (3e) 電子發票：今天的發票（補印證明聯、待補開的馬上重送）；設定在後台 POS管理 → 電子發票設定 -->
@@ -712,6 +719,17 @@
     <div style="font-size:0.78rem;color:var(--muted);margin-top:8px;">有扣款但還沒退的，請先在藍新後台退款再來按。按了只改這張單（已退款、扣回點數、退回兌換券），會通知老闆核對。</div>
     <button class="btn btn-danger" style="width:100%;padding:10px;margin-top:12px;" onclick="confirmManualRefund_()">確認人工處理完成</button>
     <button class="btn btn-secondary" style="width:100%;padding:10px;margin-top:6px;" onclick="closeManualRefund_()">取消</button>
+  </div>
+</div>
+<!-- 11-29 (9m) 結帳後補電話／會員（待取餐卡片、收款視窗、補印清單共用） -->
+<div class="pos-overlay" id="pos-contact-overlay" style="z-index:29;">
+  <div class="pos-sheet" style="max-width:400px;">
+    <h2 style="margin:0 0 6px;font-size:1rem;">補電話／會員 <span id="pos-contact-order-id"></span></h2>
+    <input type="tel" id="pos-contact-phone" inputmode="numeric" autocomplete="off" placeholder="例 0909504662 或 8852662" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:1.1rem;letter-spacing:1px;" onkeydown="if(event.key==='Enter')confirmContactSet_()">
+    <div id="pos-contact-hint" style="font-size:0.8rem;color:var(--muted);margin-top:6px;"></div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:6px;line-height:1.5;">是會員：掛到這張單、補點數（會員折扣不會補）。不是會員或市話：記成聯絡電話，售後服務用。一張單只能補一次。</div>
+    <button class="btn btn-primary" style="width:100%;padding:10px;margin-top:12px;" onclick="confirmContactSet_()">確認</button>
+    <button class="btn btn-secondary" style="width:100%;padding:10px;margin-top:6px;" onclick="closeContactSet_(true)">取消</button>
   </div>
 </div>
 <div class="pos-overlay" id="pos-void-overlay" style="z-index:29;">
@@ -976,7 +994,7 @@ function loadOrders() {
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${readyBtn_(data.readyNotify, o)}${o.unpaid
           ? `<button class="btn btn-primary" onclick="markCollected('${o.orderId}', ${Number(o.totalAmount) || 0})">💵 收款 $${o.totalAmount}</button><button class="btn btn-secondary" onclick="openVoidOrder('${o.orderId}')">作廢</button>`
-          : `<button class="btn btn-primary" onclick="markReady('${o.orderId}')">已取餐</button>`}<button class="btn btn-secondary" onclick="reprintKitchen_('${o.orderId}')">🖨 補印廚房單</button></div>
+          : `<button class="btn btn-primary" onclick="markReady('${o.orderId}')">已取餐</button>`}<button class="btn btn-secondary" onclick="reprintKitchen_('${o.orderId}')">🖨 補印廚房單</button><button class="btn btn-secondary" onclick="openContactSet_('${o.orderId}')">📞 補電話／會員</button></div>
       </div>
     `).join('');
   });
@@ -1049,7 +1067,8 @@ function renderLabelOrders_() {
     const names = hasCup ? o.labels.map(l => l.name).join('、') : (o.names || []).join('、');
     const kitchen = isLocal
       ? '<div class="meta" style="margin-top:8px">廚房單：離線單請點上方紅條→離線單→「重印這張離線單」</div>'
-      : `<button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="reprintKitchen_('${escapeHtml_(o.orderId)}')">🖨 補印廚房單</button>`;
+      : `<button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="reprintKitchen_('${escapeHtml_(o.orderId)}')">🖨 補印廚房單</button>`
+        + `<button type="button" class="btn btn-secondary" style="width:100%;margin-top:6px" onclick="openContactSet_('${escapeHtml_(o.orderId)}')">📞 補電話／會員</button>`;   // 11-29 (9m) 現場結完帳才說是會員
     const cups = !open ? '' : kitchen + (!hasCup ? '' : `<div style="margin-top:8px">${o.labels.map((l, i) => `
         <label style="display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px dashed var(--border)">
           <input type="checkbox" class="lbl-cup" data-i="${i}" checked style="width:20px;height:20px">
@@ -1295,7 +1314,7 @@ function markCollected(orderId, amount) {
       loadRevenue();
       askPickedUp_(orderId);   // 11-21 老闆：收完款馬上問顧客拿走了沒
     });
-  }), { einv: true });
+  }), { einv: true, contact: () => openContactSet_(orderId, () => markCollected(orderId, amount)) });   // 11-29 (9m) 顧客在現場：先補電話／會員，補完回到收款
 }
 
 // ---- 11-21 老闆：取餐付款的單「已收款」後馬上問「顧客拿走了嗎？」----
@@ -1392,7 +1411,7 @@ function closePosManageOverlay() {
   document.getElementById('pos-manage-overlay').classList.remove('open');
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
-const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '今日報表', einv: '電子發票' };   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
+const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '今日報表', einv: '電子發票', aftercare: '售後服務' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
 let pmgCurrent_ = null;
 function pmgOpen_(name) {
   pmgCurrent_ = name;
@@ -1404,6 +1423,118 @@ function pmgOpen_(name) {
   if (name === 'printer') prnLoad_();
   if (name === 'report') loadTabReport_();
   if (name === 'einv') loadPmgEinv_();
+  if (name === 'aftercare') loadAftercare_();
+}
+// ---------- 11-29 (9m) 售後服務（規格 售後服務設計_2026-11-28.md）----------
+// 今天的門市售後名單：顧客、完整電話、怎麼點的、點了什麼；夥伴打完按結果（不用 PIN，記是誰按的）；
+// 營業中可按「現在先挑名單」（只挑取餐超過 N 小時的單，到點只補不足）；最下面一行看今天訊息售後傳了幾則
+let aftercare_ = null;
+const AC_WK_ = ['日', '一', '二', '三', '四', '五', '六'];
+function acPhoneShow_(ph) {
+  const s = String(ph || '').replace(/\D/g, '');
+  if (/^09\d{8}$/.test(s)) return s.slice(0, 4) + '-' + s.slice(4);
+  const a = TW_AREA_.find(x => s.startsWith(x)); if (!a) return s;
+  const n = s.slice(a.length); return a + '-' + (n.length >= 7 ? n.slice(0, -4) + '-' + n.slice(-4) : n);
+}
+function loadAftercare_() {
+  const box = document.getElementById('aftercare-box');
+  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">現在斷網，網路恢復後再看售後名單</div>'; return; }
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'aftercareList', storeId: STORE_ID }).then(d => {
+    if (d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml_(d.message || '讀取失敗') + '</div>'; return; }
+    aftercare_ = d; renderAftercare_();
+  }).catch(() => { box.innerHTML = '<div class="empty-hint">網路異常，請稍後再按重新整理</div>'; });
+}
+function renderAftercare_() {
+  const box = document.getElementById('aftercare-box'), d = aftercare_, s = d.settings || {};
+  const t = new Date(d.today + 'T00:00:00Z');
+  const call = (d.rows || []).filter(r => r.kind === 'call'), msg = (d.rows || []).filter(r => r.kind === 'msg');
+  const head = `<div style="font-weight:700;margin-bottom:6px;">${t.getUTCMonth() + 1}/${t.getUTCDate()}（${AC_WK_[t.getUTCDay()]}）今日名單 · ${call.length} 位</div>`;
+  let body = '';
+  if (!s.saved || !(Number(s.callCount) > 0)) body = '<div class="empty-hint">門市售後還沒開（老闆到後台「POS管理 → 售後服務」設定）</div>';
+  else if (!d.callDayToday && !call.length) body = '<div class="empty-hint" style="border:1px dashed var(--border);border-radius:8px;padding:18px;">今天不用打電話</div>';
+  else {
+    const need = Number(s.callCount) - call.length;
+    const when = s.callTime ? s.callTime : '營業結束後' + (s.endTimeToday ? '（' + s.endTimeToday + '）' : '');
+    if (need > 0 && d.callDayToday) body += `<div class="meta" style="margin-bottom:6px;">${when}會挑好 ${s.callCount} 位${call.length ? '（已經先挑 ' + call.length + ' 位，到時候只補不足）' : ''}</div>`
+      + (s.earlyPick ? `<button type="button" class="btn btn-secondary" style="width:100%;margin-bottom:8px;" onclick="aftercarePickNow_(this)">現在先挑名單（取餐超過 ${Number(s.earlyHours) || 1} 小時的單）</button>` : '');
+    body += call.map(r => {
+      const how = r.phoneOrder ? '電話訂餐' : '現場' + (r.member ? '會員' : '');
+      const tagCls = r.status === '待打' ? 'background:#fff3cd;color:#8a6100' : r.status === '已打電話' ? 'background:#e3f4e5;color:#2e7d32' : 'background:#eee;color:#555';
+      return `<div class="order-card" style="display:block;">
+        <div><strong>${escapeHtml_(r.name || '（沒有名字）')}</strong> <span style="font-size:0.75rem;padding:1px 7px;border-radius:10px;${tagCls}">${escapeHtml_(r.status)}</span></div>
+        <div class="meta" style="font-size:0.95rem;color:#222;margin:2px 0;">📞 <b>${escapeHtml_(acPhoneShow_(r.phone))}</b></div>
+        <div class="meta">${how} · ${escapeHtml_(r.orderNo || '')} · ${escapeHtml_(r.items || '')}</div>
+        ${r.note ? `<div class="meta">備註：${escapeHtml_(r.note)}${r.by ? '（' + escapeHtml_(r.by) + '）' : ''}</div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${['已打電話', '沒接', '不用打'].map(x =>
+          `<button type="button" class="pos-pay-btn${r.status === x ? ' active' : ''}" style="flex:1;" onclick="aftercareMark_(${r.id}, '${x}')">${x}</button>`).join('')}
+          <button type="button" class="pos-pay-btn" onclick="aftercareNote_(${r.id})">備註</button></div>
+      </div>`;
+    }).join('') || '';
+  }
+  const sent = msg.filter(r => r.status === '已傳LINE' || r.status === '已傳簡訊').length, bad = msg.filter(r => r.status === '傳失敗').length, not = msg.filter(r => r.status === '沒傳').length;
+  const foot = `<div class="meta" style="margin-top:10px;border-top:1px solid var(--border);padding-top:6px;">💬 訊息售後：今天已傳 ${sent} 則 · 失敗 ${bad}${not ? ' · 沒傳 ' + not + '（簡訊還沒開通）' : ''}</div>`;
+  box.innerHTML = head + body + foot;
+}
+function aftercareMark_(id, result, note) {
+  if (posOffline_()) { alert('現在斷網，網路恢復後再按'); return; }
+  const r = (aftercare_.rows || []).find(x => x.id === id);
+  const staff = acStaff_();
+  apiPost({ action: 'aftercareMark', storeId: STORE_ID, id, result, note: note !== undefined ? note : (r && r.note) || '', staffName: staff || '平板' }).then(d => {
+    if (d.status !== 'ok') { alert(d.message || '沒有存到'); return; }
+    if (r) { r.status = result; if (note !== undefined) r.note = note; r.by = staff || '平板'; }
+    renderAftercare_();
+  }).catch(() => alert('網路異常，沒有存到，請再按一次'));
+}
+function aftercareNote_(id) {
+  const r = (aftercare_.rows || []).find(x => x.id === id);
+  const v = prompt('顧客說了什麼？（例如：說蛋餅太鹹）', (r && r.note) || '');
+  if (v === null) return;
+  aftercareMark_(id, r && r.status !== '待打' ? r.status : '已打電話', v.slice(0, 200));
+}
+function aftercarePickNow_(btn) {
+  if (posOffline_()) { alert('現在斷網，網路恢復後再按'); return; }
+  btn.disabled = true;
+  const staff = acStaff_();
+  apiPost({ action: 'aftercarePickNow', storeId: STORE_ID, staffName: staff || '平板' }).then(d => {
+    btn.disabled = false;
+    if (d.status !== 'ok') { alert(d.message || '挑不到'); return; }
+    if (!d.picked) alert('現在沒有符合的顧客（要已取餐超過設定的小時、有會員或留電話、30 天內沒被挑過）');
+    loadAftercare_();
+  }).catch(() => { btn.disabled = false; alert('網路異常，請再按一次'); });
+}
+
+// ---------- 11-29 (9m) 結帳後補電話／會員（待取餐卡片、補印清單；規格 10-1）----------
+// 手機：是會員→掛會員＋補點數（不補折扣；待收款的單收款時入帳）；不是會員→記聯絡電話。市話→記聯絡電話（沒打區碼自動補門市區碼）
+let contactOrder_ = null, contactAfter_ = null;   // contactAfter_：補完（或取消）之後要做的事（收款視窗用來回到收款）
+function openContactSet_(orderId, after) {
+  if (posOffline_()) { alert('現在斷網，網路恢復後再補'); if (after) after(); return; }
+  contactOrder_ = orderId; contactAfter_ = after || null;
+  document.getElementById('pos-contact-order-id').textContent = orderId;
+  const inp = document.getElementById('pos-contact-phone'); inp.value = '';
+  document.getElementById('pos-contact-hint').textContent = '手機會查會員；市話可以只打號碼（自動補區碼 ' + storeAreaCode_() + '）';
+  document.getElementById('pos-contact-overlay').classList.add('open');
+  setTimeout(() => inp.focus(), 50);
+}
+function closeContactSet_(cancel) {
+  document.getElementById('pos-contact-overlay').classList.remove('open'); contactOrder_ = null;
+  const after = contactAfter_; contactAfter_ = null;
+  if (cancel && after) after();
+}
+function confirmContactSet_() {
+  const orderId = contactOrder_, cp = custPhone_(document.getElementById('pos-contact-phone').value), after = contactAfter_;
+  if (!orderId) return;
+  if (!cp) { document.getElementById('pos-contact-hint').textContent = '⚠ 電話格式不對：手機 09 開頭 10 碼；市話要 7～8 碼號碼（可含區碼）'; return; }
+  contactAfter_ = null; closeContactSet_();
+  const done = () => { if (after) after(); };
+  withPosPerm_('contactSet', '補電話／會員', (staffName, staffPin) => {
+    apiPost({ action: 'orderContactSet', storeId: STORE_ID, orderId, phone: cp.digits, staffName: staffName || acStaff_(), staffPin }).then(d => {
+      if (d.status !== 'ok') { alert(d.message || '沒有補到'); done(); return; }
+      if (d.kind === 'member') alert('✅ 已掛會員：' + (d.name || cp.display) + (d.later ? '\n收款後會自動補點數' : '\n補了 ' + (Number(d.pointsEarned) || 0) + ' 點（會員折扣不會補）'));
+      else alert('✅ 已記下聯絡電話 ' + cp.display + (cp.mobile ? '（不是會員）' : ''));
+      done();
+    }).catch(() => { alert('網路異常，不確定有沒有補到，請重新整理再看'); done(); });
+  }, done);
 }
 // ---------- 11-13 今日報表(規格 報表設計_2026-11-13.md)：要「查看報表」權限(reportView，預設店長，純畫面控制)；只看今天、不匯出 ----------
 // 跟後台報表同一支 GET reportRows／reportItems；營業日＝取餐日，待付款、待收款、沒付成就作廢的單不算進營收
@@ -2194,6 +2325,23 @@ let pendingDirectDiscount = null; // item模式折抵選好後、等待店員點
 function isValidPhone_(phone) {
   return /^09\d{8}$/.test(phone);
 }
+// 11-29 (9m) 會員欄也收市話（老闆選 B）：手機照舊查會員；市話不查會員、記成這張單的聯絡電話（售後服務用），沒打區碼自動補門市區碼
+let posContactPhone_ = '';   // 只存數字；選到會員時不用
+const TW_AREA_ = ['0836', '0826', '089', '082', '049', '037', '02', '03', '04', '05', '06', '07', '08'];
+function storeAreaCode_() { const m = /^(0[2-8]\d{0,2})-/.exec(String((STORE_PROFILE_ && STORE_PROFILE_.storePhone) || '')); return m ? m[1] : '04'; }
+// 回 { digits, display, mobile } 或 null（格式跟後台店家電話一樣：0909-504662、04-885-2662）
+function custPhone_(raw) {
+  let s = String(raw || '').replace(/\D/g, '');
+  if (/^09\d{8}$/.test(s)) return { digits: s, display: s.slice(0, 4) + '-' + s.slice(4), mobile: true };
+  if (/^[1-9]\d{4,7}$/.test(s)) s = storeAreaCode_() + s;
+  const a = TW_AREA_.find(x => s.startsWith(x));
+  if (!a) return null;
+  const n = s.slice(a.length);
+  if (!/^\d{5,8}$/.test(n) || s.length < 9 || s.length > 10) return null;
+  return { digits: s, display: a + '-' + (n.length >= 7 ? n.slice(0, -4) + '-' + n.slice(-4) : n), mobile: false };
+}
+// 誰按的：5 分鐘內輸過 PIN 的夥伴；沒有就記「平板」
+function acStaff_() { const s = posPermSession_; return s && Date.now() < s.until ? s.name : ''; }
 
 // 輸滿10碼合法格式自動查詢(2026-09-17新增)，不用店員自己再點一次查詢鈕
 function onMemberPhoneInput_() {
@@ -2225,7 +2373,7 @@ function posNumpadKey_(k) {
   else if (inp.value.length < 10) inp.value += k;
   else inp.value = k;   // 已經滿 10 碼(上一位的電話)再打／再掃＝換一支新號碼，從頭開始
   inp.focus();
-  if (k === 'clear' || k === 'back') { document.getElementById('member-info').innerHTML = ''; return; }
+  if (k === 'clear' || k === 'back') { document.getElementById('member-info').innerHTML = ''; if (posContactPhone_) { posContactPhone_ = ''; try { refreshPosCheckoutInfo_(); } catch (e) {} } return; }
   onMemberPhoneInput_();
 }
 // 點電話格／大數字鍵以外的地方就收起來
@@ -2239,13 +2387,23 @@ function lookupMember() {
   const phone = document.getElementById('member-phone-input').value.trim();
   if (!phone) return;
   if (!isValidPhone_(phone)) {
-    document.getElementById('member-info').innerHTML = '<div style="color:#a30000;font-size:0.85rem;">手機號碼格式不正確，請輸入09開頭的10碼數字</div>';
+    // 11-29 (9m) 市話：不查會員，記成這張單的聯絡電話（沒打區碼自動補門市區碼）
+    const cp = custPhone_(phone);
+    if (!cp || cp.mobile) {
+      document.getElementById('member-info').innerHTML = '<div style="color:#a30000;font-size:0.85rem;">電話格式不正確：手機 09 開頭 10 碼；市話可以只打號碼（自動補區碼 ' + storeAreaCode_() + '）</div>';
+      return;
+    }
+    selectedMember = null; posContactPhone_ = cp.digits; renderPosCart();
+    document.getElementById('member-info').innerHTML = `<div class="member-card">📞 已記下聯絡電話 <b>${escapeHtml_(cp.display)}</b><br><span style="font-size:0.8rem;color:var(--muted);">市話不查會員；售後服務會用這支電話</span></div>`;
+    try { refreshPosCheckoutInfo_(); } catch (e) {}
     return;
   }
+  posContactPhone_ = '';
   if (posOffline_()) { offlineMember_(phone); return; }   // 10-13 離線收銀：記下電話就好
   const el = document.getElementById('member-info');
   el.textContent = '查詢中...';
   apiGet({ action: 'getMember', phone: phone }).then(data => {
+    if (data.status === 'not_found') { posContactPhone_ = phone; try { refreshPosCheckoutInfo_(); } catch (e) {} }   // 11-29 (9m) 不是會員的手機也記成聯絡電話
     if (data.status === 'ok') {
       selectedMember = data.member;
       memberPanelOpen_ = false;
@@ -2257,6 +2415,7 @@ function lookupMember() {
       renderPosCart();
       el.innerHTML = `
         <div>查無此會員。請顧客用手機掃下面的 QR，用 <b>LINE</b> 註冊會員（免費），註冊好再重新查詢。</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">📞 這支手機已先記成這張單的聯絡電話（售後服務用）</div>
         <div id="member-line-qr" style="margin-top:8px;display:inline-block;padding:8px;background:#fff;border:1px solid #ddd;border-radius:8px;"></div>`;
       showLineRegisterQr_();
     } else if (data.status === 'not_found') {
@@ -4214,6 +4373,7 @@ function refreshPosCheckoutInfo_() {
     ? `已記下會員電話 ${selectedMember.phone}（離線，網路恢復上傳時補點數）`
     : selectedMember
     ? `已選會員：${selectedMember.name}（${selectedMember.tier}，本次預估可得 ${Math.floor(total / 100) * (MEMBER_TIER_MULTIPLIER[selectedMember.tier] || 1)} 點）`
+    : posContactPhone_ ? `未選會員（聯絡電話 ${(custPhone_(posContactPhone_) || {}).display || posContactPhone_}，不累計點數）`   // 11-29 (9m)
     : '未選會員（不累計點數）';
   try { einvMemberSync_(); } catch (e) {}   // 11-21 (3f) 會員上次用的手機條碼
   try { posPhoneTailSync_(); } catch (e) {}   // 11-21 電話預約末三碼跟著會員
@@ -4247,6 +4407,7 @@ function closePosCartAll() {
   document.getElementById('member-phone-input').value = '';
   document.getElementById('member-info').innerHTML = '';
   selectedMember = null;
+  posContactPhone_ = '';   // 11-29 (9m)
   document.getElementById('pos-confirm-panel').style.display = 'none';
   document.getElementById('pos-offline-reprint-btn').style.display = 'none';
   document.getElementById('pos-checkout-btn').style.display = 'block';
@@ -4385,7 +4546,7 @@ function setPosDineMode_(m) {
 function posPhoneTailSync_() {
   const el = document.getElementById('pos-phone-tail');
   if (!el || (el.value && !el.dataset.auto)) return;
-  const p = selectedMember ? String(selectedMember.phone || '').replace(/\D/g, '') : '';
+  const p = selectedMember ? String(selectedMember.phone || '').replace(/\D/g, '') : posContactPhone_;   // 11-29 (9m) 市話、不是會員的手機也自動帶末三碼
   el.value = p.length >= 3 ? p.slice(-3) : '';
   el.dataset.auto = el.value ? '1' : '';
 }
@@ -4482,6 +4643,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     pickupDate: pickupDate,
     pickupTime: pickupTime,
     memberPhone: selectedMember ? selectedMember.phone : '',
+    contactPhone: !selectedMember && posContactPhone_ ? posContactPhone_ : '',   // 11-29 (9m) 市話／不是會員的手機：記成聯絡電話（售後服務用）
     voucherIds: appliedVouchers.map(v => v.voucherId),
     // 折扣明細＋會員等級(2026-09-26)：出單在合計上面逐行印，訂單表也存一份供報表
     discounts: posDiscountLines_(),
@@ -5072,7 +5234,9 @@ function pickCollectMethod_(title, cb, opt) {
     <div class="cm-einv" style="margin-bottom:12px;"></div>
     <div style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">顧客怎麼付的？${opt && opt.einv && einvCfg_ ? '（先選好發票，再按付款方式）' : ''}</div>
     <div class="cm-opts" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+    ${opt && opt.contact ? '<button type="button" class="btn btn-secondary cm-contact" style="width:100%;margin-top:12px;padding:10px;">📞 先補這位顧客的電話／會員</button>' : ''}
     <button type="button" class="btn btn-secondary cm-cancel" style="width:100%;margin-top:12px;padding:10px;">取消</button></div>`;
+  if (opt && opt.contact) ov.querySelector('.cm-contact').onclick = () => { ov.remove(); opt.contact(); };   // 11-29 (9m)
   // 11-21 取餐付款收款時可以改發票（電子發票開著才出現；這種付款方式設成不開發票就不帶）
   const readEinv = opt && opt.einv && einvCfg_ ? einvChoiceMount_(ov.querySelector('.cm-einv'), true) : null;
   opts.forEach(n => {
