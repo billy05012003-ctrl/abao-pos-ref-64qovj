@@ -494,6 +494,11 @@
 
     <section style="margin:0 0 12px;">
       <h2>當日營收 <span class="refresh-link" onclick="loadRevenue()">重新整理</span></h2>
+      <!-- 11-30 (9k) 可以選日期看前幾天（今天照舊；其他日期照報表算：取餐日、已付款、不含外送平台） -->
+      <div style="display:flex;gap:6px;align-items:center;margin:0 0 4px;">
+        <input type="date" id="revenue-date" data-auto="1" onchange="this.dataset.auto='0';loadRevenue()" style="padding:4px 6px;font-size:0.85rem;border:1px solid var(--line, #ddd);border-radius:6px;">
+        <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:0.8rem;" onclick="revenueToday_()">今天</button>
+      </div>
       <div class="revenue-num"><span id="revenue-total">$0</span></div>
       <div class="meta" id="revenue-count">今日 0 筆已付款訂單</div>
     </section>
@@ -774,7 +779,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.2.0","b":5};
+const POS_VERSION_ = {"v":"1.2.1","b":6};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -997,12 +1002,38 @@ function loadRevenue() {
     document.getElementById('revenue-count').textContent = '需要' + posPermRole_('revenue') + '以上權限';
     return;
   }
-  apiGet({ action: 'todayRevenue', storeId: STORE_ID }).then(data => {
-    if (data.status !== 'ok') return;
-    document.getElementById('revenue-total').textContent = `$${data.total}`;
-    document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單`;
-  });
+  // 11-30 (9k) 選日期：沒動過（或按「今天」）＝跟著今天走（跨午夜自動換日）；可選上個月 1 號～今天
+  const today = todayYmd_(), inp = document.getElementById('revenue-date');
+  if (inp) {
+    const m = new Date(today + 'T00:00:00'); m.setMonth(m.getMonth() - 1, 1);
+    inp.max = today;
+    inp.min = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-01';
+    if (inp.dataset.auto !== '0' || !inp.value) { inp.value = today; inp.dataset.auto = '1'; }
+    if (inp.value > today) inp.value = today;
+  }
+  const day = inp ? inp.value : today;
+  if (day === today) {
+    apiGet({ action: 'todayRevenue', storeId: STORE_ID }).then(data => {
+      if (data.status !== 'ok') return;
+      document.getElementById('revenue-total').textContent = `$${data.total}`;
+      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單`;
+    });
+    return;
+  }
+  // 其他日期：跟後台報表同一支 reportRows（營業日＝取餐日；已付款＝sale；外送平台另外算，不含）
+  const dt = new Date(day + 'T00:00:00'), md = (dt.getMonth() + 1) + '/' + dt.getDate() + '（' + '日一二三四五六'[dt.getDay()] + '）';
+  document.getElementById('revenue-total').textContent = '…';
+  document.getElementById('revenue-count').textContent = md + ' 讀取中';
+  apiGet({ action: 'reportRows', storeId: STORE_ID, from: day, to: day }).then(data => {
+    if ((inp ? inp.value : today) !== day) return;   // 讀的時候又換了日期
+    if (!data || data.status !== 'ok') { document.getElementById('revenue-total').textContent = '—'; document.getElementById('revenue-count').textContent = (data && data.message) || '讀取失敗'; return; }
+    let total = 0, n = 0;
+    (data.rows || []).forEach(r => { if (r.k === 'sale' && r.src !== '外送平台') { total += Number(r.total) || 0; n += Number(r.n) || 0; } });
+    document.getElementById('revenue-total').textContent = `$${total}`;
+    document.getElementById('revenue-count').textContent = `${md} ${n} 筆已付款訂單（不含外送平台）`;
+  }).catch(() => { document.getElementById('revenue-total').textContent = '—'; document.getElementById('revenue-count').textContent = '連線失敗，請稍後再試'; });
 }
+function revenueToday_() { const inp = document.getElementById('revenue-date'); if (inp) { inp.value = todayYmd_(); inp.dataset.auto = '1'; } loadRevenue(); }
 
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
