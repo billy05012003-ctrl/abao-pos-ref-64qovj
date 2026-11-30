@@ -772,7 +772,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.1.0","b":4};
+const POS_VERSION_ = {"v":"1.2.0","b":5};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1848,7 +1848,11 @@ function renderPmgToday_(logs) {
   const head = '📅 今天 ' + (now.getMonth() + 1) + '/' + now.getDate() + '（星期' + '日一二三四五六'[now.getDay()] + '）';
   // 11-30 上一個營業日忘了關帳：下面多一行紅字（posMissedCloseCheck_ 算的）
   const x = posMissedClose_;
-  const warn = x ? '<div style="color:#c0392b;font-weight:bold;margin-top:4px;">⚠️ ' + escapeHtml_(x.md) + ' 沒有關帳' + (x.voided ? '（系統凌晨已自動作廢 ' + x.voided + ' 張沒收款的單）' : '') + '，今天打烊後記得關帳</div>' : '';
+  let warn = x ? '<div style="color:#c0392b;font-weight:bold;margin-top:4px;">⚠️ ' + escapeHtml_(x.md) + ' 沒有關帳' + (x.voided ? '（系統凌晨已自動作廢 ' + x.voided + ' 張沒收款的單）' : '') + '，今天打烊後記得關帳</div>' : '';
+  // 11-30 永久下架的品項（不會自己恢復）一直列在這裡
+  let off = [];
+  try { off = posPermOffList_(currentStoreStatus && currentStoreStatus.items, posItemStatusMap); } catch (e) { off = []; }
+  if (off.length) warn += '<div style="color:#9a5b00;margin-top:4px;">📦 永久下架 ' + off.length + ' 項：' + escapeHtml_(off.slice(0, 6).map(o => o.name).join('、') + (off.length > 6 ? '…' : '')) + '（不會自己恢復，到上下架管理改）</div>';
   if (logs === null) { box.innerHTML = escapeHtml_(head + '｜開帳狀態請到「開關帳記錄」查看') + warn; return; }
   const sameDay = t => { const d = new Date(t); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate(); };
   const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -1941,7 +1945,32 @@ function doOpenRegister() {
       document.getElementById('pos-manage-result').textContent = '已開帳（' + new Date().toLocaleTimeString('zh-TW', { hour12: false }) + '）';
       posRegOpenedDay_ = todayYmd_();
       loadRegisterLog();
+      posPermOffRemind_();   // 11-30 開帳後提醒「永久下架」的品項
     });
+  });
+}
+
+// ---- 11-30 老闆（品項本日售完／永久下架隔天沒發現怎麼辦）：本日售完隔天自動恢復；永久下架不會 → 開帳時列出來提醒 ----
+//   線上（storeStatus items：名稱→狀態，「分類｜」是分類顯示開關不算、「加價購｜」標加價購）＋門市（posItemStatus：分類||名稱→狀態）
+function posPermOffList_(onItems, posItems) {
+  const map = new Map();
+  const put = (name, side) => { const s = map.get(name) || new Set(); s.add(side); map.set(name, s); };
+  Object.entries(onItems || {}).forEach(([k, v]) => {
+    if (v !== '永久下架' || k.indexOf('分類｜') === 0) return;
+    put(k.indexOf('加價購｜') === 0 ? k.slice('加價購｜'.length) + '（加價購）' : k, '線上');
+  });
+  Object.entries(posItems || {}).forEach(([k, v]) => { if (v === '永久下架') put(k.split('||').slice(1).join('||') || k, '門市'); });
+  return [...map.entries()].map(([name, s]) => ({ name, where: s.size > 1 ? '線上＋門市' : [...s][0] }));
+}
+function posPermOffRemind_() {
+  if (posOffline_()) return;
+  Promise.all([loadStoreStatus().catch(() => {}), loadPosItemStatus()]).then(() => {
+    const list = posPermOffList_(currentStoreStatus && currentStoreStatus.items, posItemStatusMap);
+    try { if (document.getElementById('pmg-today')) loadRegisterLog(); } catch (e) {}   // POS管理最上面那行跟著更新
+    if (!list.length) return;
+    alert('📦 目前「永久下架」的品項（共 ' + list.length + ' 項）\n\n'
+      + list.slice(0, 15).map(x => '・' + x.name + '（' + x.where + '）').join('\n') + (list.length > 15 ? '\n…還有 ' + (list.length - 15) + ' 項' : '')
+      + '\n\n永久下架不會自己恢復。不是故意的，請到「⚙ 上下架管理」改回「供應中」。\n（本日售完隔天會自動恢復，不用管）');
   });
 }
 
