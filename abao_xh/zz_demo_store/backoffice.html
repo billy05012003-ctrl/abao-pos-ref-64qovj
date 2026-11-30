@@ -448,7 +448,7 @@
   <button id="tab-btn-report" onclick="switchPosManageSubview('report')">📊 報表</button>
   <!-- 11-25 老闆（15k 選單點法統一）：商家管理改成跟 POS管理一樣「點開一頁格子」；子選單 DOM 保留隱藏（切換程式沿用） -->
   <button id="tab-btn-merchant" onclick="switchMerchantSubview('home')">
-    <span class="group-toggle">🏪 商家管理 <span id="bo-merchant-badge" title="金流告警還沒處理" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;margin-left:4px;"></span> <span class="group-caret" id="merchant-caret" style="display:none;">▶</span></span>
+    <span class="group-toggle">🏪 商家管理 <span id="bo-merchant-badge" title="系統告警還沒處理" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;margin-left:4px;"></span> <span class="group-caret" id="merchant-caret" style="display:none;">▶</span></span>
   </button>
   <div class="sub-list" id="merchant-sublist" style="display:none;">
     <button class="sub-item" id="mch-sub-btn-storeinfo" onclick="switchMerchantSubview('storeinfo')">店家資訊</button>
@@ -456,7 +456,7 @@
     <button class="sub-item" id="mch-sub-btn-payment" onclick="switchMerchantSubview('payment')">付款方式設定</button>
     <button class="sub-item" id="mch-sub-btn-notify" onclick="switchMerchantSubview('notify')">訂單通知設定</button>
     <button class="sub-item" id="mch-sub-btn-sms" style="display:none;" onclick="switchMerchantSubview('sms')">簡訊驗證碼</button>
-    <button class="sub-item" id="mch-sub-btn-payalert" style="display:none;" onclick="switchMerchantSubview('payalert')">金流告警 <span id="bo-payalert-badge" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;margin-left:4px;"></span></button>
+    <button class="sub-item" id="mch-sub-btn-payalert" style="display:none;" onclick="switchMerchantSubview('payalert')">系統告警 <span id="bo-payalert-badge" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;margin-left:4px;"></span></button>
   </div>
   <!-- 飲品升級：規則存在各店(drink_upgrade_rules.store_id)，11-14 從「會員相關」移到「這間店」並顯示出來(優惠券清單裡的捷徑列照留) -->
   <!-- 11-25 飲品升級、團購模組改進「商家管理」格子頁；側欄按鈕留著隱藏（切換、授權程式沿用 id） -->
@@ -619,7 +619,7 @@
   <div class="pmg-grid">
     <button type="button" class="pmg-tile" onclick="switchMerchantSubview('payment')"><span class="ic">💳</span>付款方式設定</button>
     <button type="button" class="pmg-tile" id="pmg-einv-tile" disabled onclick="switchPosManageSubview('einv')"><span class="ic">🧾</span>電子發票<br><span class="pmg-soon" id="pmg-einv-soon">準備中</span></button>
-    <button type="button" class="pmg-tile" onclick="switchMerchantSubview('payalert')"><span class="ic">🚨</span>金流告警<br><span id="mch-tile-payalert-badge" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;"></span></button>
+    <button type="button" class="pmg-tile" onclick="switchMerchantSubview('payalert')"><span class="ic">🚨</span>系統告警<br><span id="mch-tile-payalert-badge" style="display:none;background:#c0392b;color:#fff;border-radius:999px;padding:0 7px;font-size:0.72rem;"></span></button>
   </div>
   <div class="pmg-grp">通知</div>
   <div class="pmg-grid">
@@ -758,9 +758,9 @@
   <div id="sms-form"><div class="empty-hint">載入中...</div></div>
 </div>
 <div id="view-payalert" class="view" style="display:none;">
-  <div class="pmg-crumb"><a onclick="switchMerchantSubview('home')">← 商家管理</a> ／ 金流告警</div>
-  <p class="bo-lead">系統自己處理不了、要人工看的金流狀況；處理好按「標記已處理」。</p>
-  <details class="bo-help"><summary>說明</summary><div>線上刷卡、LINE Pay、退款過程中系統自己處理不了、需要人工看一下的狀況，例如付款金額不符、訂單作廢後顧客才付款、同一張單付了兩次、店員人工標記已付款、退款帳務沒寫成功。看完、到藍新／LINE Pay 商家後台核對處理好之後，按「標記已處理」收起來。</div></details>
+  <div class="pmg-crumb"><a onclick="switchMerchantSubview('home')">← 商家管理</a> ／ 系統告警</div>
+  <p class="bo-lead">系統自己處理不了、要人工看的狀況（💳 金流、💬 LINE／簡訊、📋 訂單）；處理好按「標記已處理」。</p>
+  <details class="bo-help"><summary>說明</summary><div>系統自己處理不了、需要人工看一下的狀況都放這裡，每張左上角標分類：<br><b>💳 金流</b>：線上刷卡、LINE Pay、TWQR、退款的問題，例如付款金額不符、訂單作廢後顧客才付款、同一張單付了兩次、夥伴人工標記已付款、退款帳務沒寫成功 → 到藍新／LINE Pay 商家後台核對處理。<br><b>💬 LINE／簡訊</b>：LINE 免費訊息快用完、簡訊餘額快用完、驗證簡訊達每日上限、簡訊發不出去 → 到 LINE 官方帳號或簡訊商後台加購／儲值。<br><b>📋 訂單</b>：線上單太久沒確認接單 → 聯絡門市。<br>處理好之後按「標記已處理」收起來；同一種問題處理好之前不會重複傳 LINE 通知。</div></details>
   <div id="bo-owner-only-payalert" style="display:none;font-size:0.85rem;color:#a32d2d;margin-bottom:8px;">只有老闆可以標記已處理，目前是唯讀。</div>
   <div style="margin-bottom:10px;"><button type="button" class="mc-add-btn" style="width:auto;padding:6px 16px;" onclick="loadPayAlerts_()">重新整理</button></div>
   <div id="payalert-list"><div class="empty-hint">載入中...</div></div>
@@ -2529,7 +2529,7 @@ function checkBackupWarn_() {
 const PAY_ALERT_KIND_ = {
   amount_mismatch: '付款金額不符', late_payment: '訂單作廢後才付款', duplicate_payment: '同一張單付了兩次', store_mismatch: '付款通知的門市不符',
   not_found: '付款通知找不到訂單', voucher_failed: '兌換券核銷失敗', points_failed: '給點失敗', refund_book_failed: '退款成功但帳務沒寫成功',
-  refund_retry_failed: '退款重試到上限仍失敗', sha_mismatch: '付款通知簽章不對', decrypt_failed: '付款通知解不開', manual_confirm: '店員人工標記已付款',
+  refund_retry_failed: '退款重試到上限仍失敗', sha_mismatch: '付款通知簽章不對', decrypt_failed: '付款通知解不開', manual_confirm: '夥伴人工標記已付款',
   twqr_refund_pending: 'TWQR 退款處理中', twqr_refund_failed: 'TWQR 退款失敗',
   online_unconfirmed: '線上單太久沒確認接單', line_quota: 'LINE 免費訊息用完',   // 11-20 (9g)
   sms_balance_low: '簡訊餘額快用完', sms_balance_empty: '簡訊餘額用完', sms_store_daily: '驗證簡訊達每日上限', sms_provider_error: '驗證簡訊發不出去',   // 11-25 (S7)
@@ -3138,9 +3138,17 @@ function checkPayAlertWarn_() {
     const n = d && d.status === 'ok' ? (d.alerts || []).length : 0;
     setPayAlertBadge_(n);
     if (!n) { box.style.display = 'none'; return; }   // 11-23 UX ①：店長也看得到紅條（「標記已處理」還是只有老闆能按）
-    box.innerHTML = `⚠ 有 ${n} 筆金流告警還沒處理（付款或退款需要人工核對）${isBoOwner_() ? '' : '，請通知老闆處理'}。<button type="button" onclick="switchMerchantSubview('payalert')">去看</button>`;
+    box.innerHTML = `⚠ 有 ${n} 筆系統告警還沒處理（金流、LINE／簡訊或訂單需要人工看）${isBoOwner_() ? '' : '，請通知老闆處理'}。<button type="button" onclick="switchMerchantSubview('payalert')">去看</button>`;
     box.style.display = 'block';
   }).catch(() => {});
+}
+// 11-30 老闆：「金流告警」改「系統告警」，每張卡片標分類（只看 kind 前綴，新種類沒列到就算金流）
+function payAlertCat_(k) {
+  k = String(k || '');
+  if (k.indexOf('sms_') === 0) return { t: '💬 簡訊', bg: '#e8f1fb', c: '#1f5f99' };
+  if (k.indexOf('line_') === 0) return { t: '💬 LINE', bg: '#e7f6ec', c: '#1e7a3c' };
+  if (k === 'online_unconfirmed') return { t: '📋 訂單', bg: '#fff4e0', c: '#9a5b00' };
+  return { t: '💳 金流', bg: '#fdeceb', c: '#a32d2d' };
 }
 function loadPayAlerts_() {
   const box = document.getElementById('payalert-list');
@@ -3152,13 +3160,13 @@ function loadPayAlerts_() {
     const list = d.alerts || [];
     setPayAlertBadge_(list.length);
     if (isBoOwner_() && !list.length) document.getElementById('backup-warn').style.display = 'none';
-    if (!list.length) { box.innerHTML = '<div class="empty-hint">✅ 目前沒有需要處理的金流告警</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="empty-hint">✅ 目前沒有需要處理的系統告警</div>'; return; }
     const owner = isBoOwner_();
     box.innerHTML = list.map(a => {
       const det = a.detail && typeof a.detail === 'object' ? Object.keys(a.detail) : [];
       const detHtml = det.length ? `<details style="margin-top:4px;"><summary class="ops-meta" style="cursor:pointer;">明細</summary><div class="ops-meta" style="word-break:break-all;">${det.map(k => escapeHtml(k) + '：' + escapeHtml(typeof a.detail[k] === 'object' ? JSON.stringify(a.detail[k]) : String(a.detail[k]))).join('<br>')}</div></details>` : '';
       return `<div class="ops-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
-          <div style="min-width:0;"><b style="color:#a32d2d;">${escapeHtml(PAY_ALERT_KIND_[a.kind] || a.kind || '告警')}</b>
+          <div style="min-width:0;">${(cat => `<span style="display:inline-block;font-size:0.75rem;padding:1px 8px;border-radius:999px;margin-right:6px;vertical-align:2px;background:${cat.bg};color:${cat.c};">${cat.t}</span>`)(payAlertCat_(a.kind))}<b style="color:#a32d2d;">${escapeHtml(PAY_ALERT_KIND_[a.kind] || a.kind || '告警')}</b>
             <div class="ops-meta">${payAlertTime_(a.createdAt)}${a.orderId ? '　訂單 ' + escapeHtml(a.orderId) : ''}</div>
             <div style="font-size:0.85rem;margin-top:4px;">${escapeHtml(a.message || '')}</div>${detHtml}</div>
           <button type="button" class="mc-save-btn" style="padding:6px 12px;flex:0 0 auto;" ${owner ? '' : 'disabled title="只有老闆可以標記已處理"'} onclick="resolvePayAlert_(${Number(a.id)})">標記已處理</button>
