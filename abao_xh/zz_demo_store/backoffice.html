@@ -721,7 +721,7 @@
       <div id="lp-scan-form"><div class="empty-hint">載入中...</div></div>
     </div>
     <p class="bo-lead">平板上的付款按鈕，<b>啟用</b>的才會出現；「現金」永遠都在。</p>
-    <details class="bo-help"><summary>說明</summary><div>門市平板的付款按鈕：這裡<b>啟用</b>的才會出現在平板上，<b>停用</b>就藏起來（改完 5 分鐘內平板會跟上，斷網時平板沿用上次的設定）。「現金」永遠都在，不用設定。內建的 LINEPay mini／其他／取餐付款不能改名或刪除，不用就改成停用（<b>LINEPay mini 是備援：停用時平板上變灰色、不能按</b>；<b>取餐付款停用時，線上點餐的取餐付款也跟著關</b>）；自己新增的（例如全支付）啟用後平板會多一顆按鈕，跟 LINEPay mini 一樣只做記錄，店員用那家的 App 收款。</div></details>
+    <details class="bo-help"><summary>說明</summary><div>門市平板的付款按鈕：這裡<b>啟用</b>的才會出現在平板上，<b>停用</b>就藏起來（改完 5 分鐘內平板會跟上，斷網時平板沿用上次的設定）。「現金」永遠都在，不用設定。內建的 LINEPay mini／其他／取餐付款不能改名或刪除，不用就改成停用（<b>LINEPay mini 是備援：停用時平板上變灰色、不能按</b>；<b>取餐付款停用時，線上點餐的取餐付款也跟著關</b>）；自己新增的（例如全支付）啟用後平板會多一顆按鈕，跟 LINEPay mini 一樣只做記錄，夥伴用那家的 App 收款。</div></details>
     <div id="offline-payment-list"><div class="empty-hint">載入中...</div></div>
     <button type="button" class="mc-add-btn" onclick="offlinePmAdd()">+ 新增線下收款方式</button>
     <div id="offline-pm-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;">
@@ -754,7 +754,7 @@
   <div class="pmg-crumb"><a onclick="switchMerchantSubview('home')">← 商家管理</a> ／ 簡訊驗證碼</div>
   <div id="bo-owner-only-sms" style="display:none;font-size:0.85rem;color:#a32d2d;margin-bottom:8px;">簡訊驗證碼設定只有老闆可以修改，目前是唯讀。</div>
   <p class="bo-lead">打開後，顧客第一次用 LINE 註冊要先收簡訊驗證碼。</p>
-  <details class="bo-help"><summary>說明</summary><div>打開後，顧客第一次用 LINE 註冊會員時，要先收手機簡訊驗證碼才能完成註冊。可以擋住「有人用自己的 LINE 填別人的手機號碼註冊，或綁走在門市辦的會員」。店員在平板幫顧客建會員不受影響。關著＝跟以前一樣，不用驗證碼。</div></details>
+  <details class="bo-help"><summary>說明</summary><div>打開後，顧客第一次用 LINE 註冊會員時，要先收手機簡訊驗證碼才能完成註冊。可以擋住「有人用自己的 LINE 填別人的手機號碼註冊，或綁走在門市辦的會員」。夥伴在平板幫顧客建會員不受影響。關著＝跟以前一樣，不用驗證碼。</div></details>
   <div id="sms-form"><div class="empty-hint">載入中...</div></div>
 </div>
 <div id="view-payalert" class="view" style="display:none;">
@@ -981,8 +981,8 @@
     </p>
     <details class="hb-rule" style="margin:-6px 0 10px;"><summary>規則說明</summary><ul>
       <li>效果：固定金額折抵，或依購買品項打折／免費／加一元多一件。</li>
-      <li>勾「顯示為 POS 按鈕」＝出現在門市平板「優惠券」分類讓店員點，而且只在券的生效日～到期日之間出現。</li>
-      <li>沒勾＝只能透過集點兌換、生日禮、註冊禮、店員贈送取得。</li>
+      <li>勾「顯示為 POS 按鈕」＝出現在門市平板「優惠券」分類讓夥伴點，而且只在券的生效日～到期日之間出現。</li>
+      <li>沒勾＝只能透過集點兌換、生日禮、註冊禮、夥伴贈送取得。</li>
       <li>線上要自動套用，要綁在「新品／好康 → 會員好康」的活動上。</li>
     </ul></details>
     <div id="pm-domain-controls"></div>
@@ -1270,7 +1270,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.0.0","b":1,"at":"2026-11-30","tablet":{"v":"1.0.0","b":1},"history":[{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.0.1","b":2,"at":"2026-11-30","tablet":{"v":"1.0.1","b":2},"history":[{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2771,7 +2771,7 @@ const NOTIFY_ROWS_ = [
   { sec: '店內提醒' },
   { key: 'tabletAlert', name: '平板全螢幕提醒', short: '線上單太久沒確認，平板跳出全螢幕紅色提醒。', desc: '線上單太久沒確認：現在下的單 10 分鐘、預訂單取餐前 15 分鐘 → 平板跳出全螢幕紅色視窗擋住收銀畫面，按確認接單才消失（購物車有東西、結帳中先不跳）。' },
   { key: 'ownerLine', name: 'LINE 通知老闆', short: '線上單一直沒確認、或電子發票出問題時，LINE 通知下面「接收提醒的手機」。', desc: '還是沒確認：現在下的單 20 分鐘、預訂單到了取餐時間 → 系統告警記一筆，並 LINE 通知下面「接收提醒的手機」（附訂單號、取餐時間、顧客電話）。每張單只通知一次。電子發票開不出來、一直連不上 ezPay、開立失敗、快到作廢期限還沒作廢、要人工處理、證明聯印不出來時也會通知（同一種問題在後台按「標記已處理」之前只通知一次）。' },
-  { key: 'voidPhone', name: '作廢線上單跳顧客電話', desc: '平板退款／作廢線上單後，提醒店員「請打電話通知顧客：09xx-xxx-xxx」。' },
+  { key: 'voidPhone', name: '作廢線上單跳顧客電話', desc: '平板退款／作廢線上單後，提醒夥伴「請打電話通知顧客：09xx-xxx-xxx」。' },
 ];
 // 11-21 老闆：說明收進「說明 ▸」（寫字不用符號，預設收起）；html 由呼叫的人負責跳脫
 function boHelp_(html) { return '<details class="bo-help" style="margin:2px 0 0;"><summary>說明</summary><div>' + html + '</div></details>'; }
@@ -3621,11 +3621,11 @@ function osCheckLine_(list) {
       const ok = !!d.profile.lineLiffId;
       osLineOk_[s.storeId] = ok;
       const el = document.getElementById('os-line-' + s.storeId);
-      if (el && !ok) el.innerHTML = ' <span class="os-badge new" title="這間店沒設 LINE 登入：顧客不能線上點餐，平板會退回店員打手機建會員（沒綁 LINE 的會員可能被冒綁）。設定方式：請系統廠商設定這間店的 LIFF 編號和官方帳號">還沒設 LINE 登入</span>';
+      if (el && !ok) el.innerHTML = ' <span class="os-badge new" title="這間店沒設 LINE 登入：顧客不能線上點餐，平板會退回夥伴打手機建會員（沒綁 LINE 的會員可能被冒綁）。設定方式：請系統廠商設定這間店的 LIFF 編號和官方帳號">還沒設 LINE 登入</span>';
     }).catch(() => {});
   });
 }
-const OS_LINE_WARN_ = '⚠ 這間店還沒設 LINE 登入：\n・顧客不能用 LINE 登入，所以不能線上點餐、不能開揪團\n・平板查不到會員時會改成「店員打手機建會員」，這些會員在顧客自己用 LINE 登入前，知道手機號碼的人就能把會員綁走\n設定方式：請系統廠商設定這間店的 LIFF 編號和 LINE 官方帳號。\n\n';
+const OS_LINE_WARN_ = '⚠ 這間店還沒設 LINE 登入：\n・顧客不能用 LINE 登入，所以不能線上點餐、不能開揪團\n・平板查不到會員時會改成「夥伴打手機建會員」，這些會員在顧客自己用 LINE 登入前，知道手機號碼的人就能把會員綁走\n設定方式：請系統廠商設定這間店的 LIFF 編號和 LINE 官方帳號。\n\n';
 function osOpenForm_(id) {
   const s = osStores_.find(x => x.storeId === id); if (!s) return;
   document.getElementById('os-result').innerHTML = '';
@@ -3677,7 +3677,7 @@ function osSubmit_(id) {
       <ol style="margin:4px 0 0 18px;padding:0;"><li>網頁要部署到 <code>/abao_xh/${escapeHtml(d.urlPath)}/</code>（請系統廠商部署）</li>
       <li>老闆用老闆帳號登入新店後台：${escapeHtml(osPageUrl_(ns, 'backoffice.html'))}，建店長／夥伴帳號、檢查付款方式</li>
       <li>新店平板開 ${escapeHtml(osPageUrl_(ns, 'tablet.html'))}，用老闆或店長 PIN 啟用，接出單機</li>
-      <li>設定 LINE 登入（LIFF 編號、官方帳號；請系統廠商設定）：沒設的話顧客不能線上點餐，平板會改成店員打手機建會員</li>
+      <li>設定 LINE 登入（LIFF 編號、官方帳號；請系統廠商設定）：沒設的話顧客不能線上點餐，平板會改成夥伴打手機建會員</li>
       <li>內部測試好了，回這頁按「✅ 正式開放」</li></ol></div></div>`;
     osLoad_();
   }).catch(() => { osBusy_ = false; if (go) { go.disabled = false; go.textContent = prep ? '🔁 重新抓' : '🏪 開新店'; } alert('網路異常，請稍後再試（可以再按一次）'); });
@@ -4135,7 +4135,7 @@ function loadLinePayScanSettings() {
     const noLp = data.linePayAccountOk === false;
     el.innerHTML =
       pmSettingRow_('linePayScan', '線下LINEPay', data.linePayScanEnabled, noLp,
-        (noLp ? PM_NO_LP_ : '') + '平板會多一顆「線下LINEPay」，掃顧客的 LINE Pay 付款碼收款。' + lpEnvNote_(data) + boHelp_('開啟後門市平板付款方式會多一顆「線下LINEPay」：店員用掃碼器掃顧客手機上的 LINE Pay 付款碼收款，收款成功才出單。斷網時不能用（按鈕會反灰）。「LINEPay mini」（人工收款）在下方清單另外開關，是備援。改完門市平板 5 分鐘內會跟上（要馬上生效可在平板重新整理）。'), noLp) +
+        (noLp ? PM_NO_LP_ : '') + '平板會多一顆「線下LINEPay」，掃顧客的 LINE Pay 付款碼收款。' + lpEnvNote_(data) + boHelp_('開啟後門市平板付款方式會多一顆「線下LINEPay」：夥伴用掃碼器掃顧客手機上的 LINE Pay 付款碼收款，收款成功才出單。斷網時不能用（按鈕會反灰）。「LINEPay mini」（人工收款）在下方清單另外開關，是備援。改完門市平板 5 分鐘內會跟上（要馬上生效可在平板重新整理）。'), noLp) +
       (NEW_API_ ? `<div class="sched-special-row"><b>LINE Pay 支付載具</b><span style="font-size:0.85rem;">${data.linePayCarrierEnabled ? '🟢 啟用' : '🔴 停用'}</span>
         <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">11-20 起改到 <a style="cursor:pointer;color:var(--brand);text-decoration:underline;" onclick="switchPosManageSubview('einv')">商家管理 → 電子發票</a> 的「載具」那區開關。</div></div>`
       : pmSettingRow_('linePayCarrier', 'LINE Pay 支付載具', data.linePayCarrierEnabled, !data.linePayScanEnabled,
@@ -4398,7 +4398,7 @@ function mcSelloutWarnings_(g) {
   Object.keys(mcCatalog || {}).forEach(c => (mcCatalog[c] || []).forEach(it => items.add(it.name)));
   const same = opts.filter(n => items.has(n));
   if (same.length) out.push('「' + same.slice(0, 3).join('、') + '」' + (same.length > 3 ? '等 ' + same.length + ' 個' : '') + '跟菜單品項同名：線上點餐標售完會連品項一起售完（POS 功能那邊是分開的）');
-  if (opts.length > 8) out.push('這組有 ' + opts.length + ' 個選項，開放後平板的「加購品項/配料選擇」清單會變長，店員比較難找');
+  if (opts.length > 8) out.push('這組有 ' + opts.length + ' 個選項，開放後平板的「加購品項/配料選擇」清單會變長，夥伴比較難找');
   return out;
 }
 // A-Bao 舊名單裡的群組：(12h-14) 第二步起不再鎖住，只有舊菜單資料（沒有勾選欄位）才固定可標售完、鎖住下拉
@@ -6306,7 +6306,7 @@ function hbLinkCatOptions_(sel, allowVeg) {
 }
 function hbStaffCatWarnHtml_(d) {
   if ((d.linkType !== '品項' && d.linkType !== '分類') || !hbIsStaffCat_(d.linkCat)) return '';
-  return `<div style="font-size:0.78rem;background:#fff6d6;border:1px solid #f0c040;color:#7a5a00;border-radius:6px;padding:6px 8px;margin-top:6px;">⚠ 「${escapeHtml(mcShortCatName(d.linkCat))}」是店員用的分類，線上點餐看不到，顧客按了會找不到。請把品項移到線上看得到的分類，或改選其他分類。</div>`;
+  return `<div style="font-size:0.78rem;background:#fff6d6;border:1px solid #f0c040;color:#7a5a00;border-radius:6px;padding:6px 8px;margin-top:6px;">⚠ 「${escapeHtml(mcShortCatName(d.linkCat))}」是夥伴用的分類，線上點餐看不到，顧客按了會找不到。請把品項移到線上看得到的分類，或改選其他分類。</div>`;
 }
 function hbPeriodTag_(x) { return pmPeriodTag_(x); }
 
@@ -6850,7 +6850,7 @@ function hbPromoPartHtml_(d) {
         <div class="pw-cards">${PW_TYPES_.filter(t => HB_PW_TYPES_.indexOf(t.key) !== -1).map(t => `<button type="button" class="pw-card${s.type === t.key ? ' on' : ''}" onclick="hbPwPickType_('${t.key}')"><span class="pw-ic">${t.icon}</span><b>${t.title}</b><small>例：${escapeHtml(t.eg)}</small></button>`).join('')}</div>
         ${s.type ? `<div class="pw-rule" id="hbpw-rule" style="margin-top:8px;">${pwRuleHtml_(s.type, s.f)}</div>
         <div class="pm-checks" style="margin:8px 0 4px;">
-          <label><input type="checkbox" data-flag="showAsButton" ${s.flags.showAsButton ? 'checked' : ''} onchange="hbPwRefresh_()"> 門市平板也顯示成按鈕（店員手動）</label>
+          <label><input type="checkbox" data-flag="showAsButton" ${s.flags.showAsButton ? 'checked' : ''} onchange="hbPwRefresh_()"> 門市平板也顯示成按鈕（夥伴手動）</label>
           <label><input type="checkbox" data-flag="exclusive" ${s.flags.exclusive ? 'checked' : ''} onchange="hbPwRefresh_()"> 不併用（線上）</label>
         </div>
         <div class="pm-tip">${d.ruleType === '指定日期' ? '券的生效日～到期日會自動設成這一檔的優惠日。' : '券不設期間，哪幾天有優惠由這個活動決定。'}按下面「儲存」時先建券、再自動綁到這個活動。</div>
@@ -7206,7 +7206,7 @@ function renderPmList() {
   const shortcutRow = `<div class="mc-item-row" style="flex-direction:column;gap:2px;" onclick="switchMemberSubview('drinkupgrade')">
       <span>飲品升級</span><span class="mc-item-price" style="font-size:0.75rem;">另有設定頁，點這裡前往</span>
     </div>`;
-  const GROUPS = [['button', 'POS 按鈕', '店員在 POS 直接點'], ['tier', '等級優惠', '達到等級的會員結帳自動套用'], ['voucher', '兌換券', '只能靠贈送、集點、註冊禮、生日禮取得']];
+  const GROUPS = [['button', 'POS 按鈕', '夥伴在 POS 直接點'], ['tier', '等級優惠', '達到等級的會員結帳自動套用'], ['voucher', '兌換券', '只能靠贈送、集點、註冊禮、生日禮取得']];
   const cur = pmEditorMode === 'promo' ? pmPromos.find(p => p.name === pmCurrentName) : null;
   el.innerHTML = GROUPS.map(([key, title, hint]) => {
     const list = pmPromos.filter(p => pmGroupOf_(p) === key);
@@ -7697,12 +7697,12 @@ function pwSentence_(type, P, shortCat) {
   const opts = P.requireOpts ? '，客製化要含：' + P.requireOpts.split('、').join('／') : '';
   if (type === 'cash') return '結帳時折抵 $' + (P.amount || '?');
   if (type === 'orderPct') return '整張訂單打' + (P.amount ? pmPctLabel_(Number(P.amount)) : '?折') + '（只在 POS 用）';
-  if (type === 'freeItem') return P.targetItem ? '免費兌換一份 ' + P.targetItem + sz(P.targetSize) : '店員在 POS 點選的那一項免費';
+  if (type === 'freeItem') return P.targetItem ? '免費兌換一份 ' + P.targetItem + sz(P.targetSize) : '夥伴在 POS 點選的那一項免費';
   if (type === 'second') {
     const eff = P.effect === 'discount60' ? '6折' : '5折';
     if (P.targetCat) return cat(P.targetCat) + sz(P.targetSize) + (P.pairMode === '同款' ? '同一款買兩件' : '任兩件') + '，第二件打' + eff;
     if (P.targetItem) return P.targetItem + sz(P.targetSize) + ' 買兩件，第二件打' + eff;
-    return '店員在 POS 選兩件，第二件打' + eff;
+    return '夥伴在 POS 選兩件，第二件打' + eff;
   }
   if (type === 'bogo') {
     const t = P.targetCat ? cat(P.targetCat) + '的飲品／餐點' : [P.targetItem, P.targetItem2].filter(Boolean).join(' 或 ');
@@ -7726,12 +7726,12 @@ function pwTrial_(type, P, priceOf, firstOf, shortCat) {
   if (type === 'cash') out.push('顧客結帳時少付 ' + money(P.amount || 0));
   else if (type === 'orderPct') { const a = Number(P.amount) || 0; out.push('例：原價 $200 → 打' + (a ? pmPctLabel_(a) : '?折') + '，折 ' + money(200 - Math.round(200 * a / 100))); out.push('用原價算，不受其他折抵影響'); }
   else if (type === 'freeItem') {
-    if (!P.targetItem) out.push('店員在 POS 先點那一項，再按這顆按鈕');
+    if (!P.targetItem) out.push('夥伴在 POS 先點那一項，再按這顆按鈕');
     else { const pr = priceOf(P.targetItem, P.targetSize); if (!pr) noPrice(P.targetItem); else out.push('例：點一份 ' + itemTxt(P.targetItem, pr) + ' → 這份免費，折 ' + money(pr.u)); }
     out.push('只折基本價，加料、升級等加價照收');
   } else if (type === 'second') {
     const x = P.targetItem || (P.targetCat ? firstOf(P.targetCat) : '');
-    if (!x) out.push('店員在 POS 自己選要折哪兩件');
+    if (!x) out.push('夥伴在 POS 自己選要折哪兩件');
     else { const pr = priceOf(x, P.targetSize); if (!pr) noPrice(x); else out.push('例：點 2 份 ' + itemTxt(x, pr).replace('（', '（各 ') + ' → 第二件' + (P.effect === 'discount60' ? '打6折' : '打5折') + '，折 ' + money(off(P.effect, pr.u))); }
     if (P.targetCat && P.pairMode !== '同款') out.push('不同款也可以：同分類由貴到便宜兩兩一組，每組較便宜那件打折');
     if (P.pairMode === '同款') out.push('要同一款才成一組（客製化可以不同），加料照收');
@@ -7748,7 +7748,7 @@ function pwTrial_(type, P, priceOf, firstOf, shortCat) {
     if (P.targetItem && !pb) noPrice(P.targetItem);
     out.push(P.requireCat ? '一張券送一份' : '點幾份送幾份' + (P.targetItem2 ? '，顧客自己二選一' : ''));
     if (P.requireCat && P.requireOpts === '套餐') out.push('只算套餐：這個分類有單點／套餐可選的品項，點單點不算（沒有套餐可選的品項照算）');
-    if (P.requireCat && P.autoAddItem) out.push('店員按 POS 按鈕時，贈品會自動加進訂單');
+    if (P.requireCat && P.autoAddItem) out.push('夥伴按 POS 按鈕時，贈品會自動加進訂單');
   } else if (type === 'spend') {
     const step = Number(P.spendStep) || 0, pr = P.targetItem ? priceOf(P.targetItem, P.targetSize) : null;
     if (step && P.targetItem) {
@@ -7824,9 +7824,9 @@ function pwRuleHtml_(type, f) {
   const L = s => `<div class="pw-line">${s}</div>`;
   if (type === 'cash') return L(`結帳時折抵 $ ${pwNum_('amount', f.amount, 'min="1"')} 元`);
   if (type === 'orderPct') return L(`整張訂單打 ${pwNum_('amount', f.amount, 'min="10" max="99"')} 折`) + '<div class="pm-tip">95＝打95折、9折請填 90；只折基準價，用原價算；只在門市 POS 用</div>';
-  if (type === 'freeItem') return L(`免費兌換一份 ${pwItemSel_('targetItem', f.targetItem, '不指定（店員在 POS 點哪一項就免費）')} ${pwSizeSel_(f.targetSize)}`)
+  if (type === 'freeItem') return L(`免費兌換一份 ${pwItemSel_('targetItem', f.targetItem, '不指定（夥伴在 POS 點哪一項就免費）')} ${pwSizeSel_(f.targetSize)}`)
     + '<div class="pm-tip">兌換券要選品項（線上購物車品名、份量都一樣才能用）；不指定＝只在 POS 用（例：公關費、單品免費）</div>';
-  if (type === 'second') return L(`範圍 ${pwSel_('_scope', f._scope, [['cat', '同一個分類'], ['item', '指定一個品項'], ['none', '不指定（店員在 POS 選）']], true)}
+  if (type === 'second') return L(`範圍 ${pwSel_('_scope', f._scope, [['cat', '同一個分類'], ['item', '指定一個品項'], ['none', '不指定（夥伴在 POS 選）']], true)}
       ${f._scope === 'cat' ? pwCatSel_('targetCat', f.targetCat) : f._scope === 'item' ? pwItemSel_('targetItem', f.targetItem, '請選品項') : ''}
       ${f._scope !== 'none' ? pwSizeSel_(f.targetSize) : ''}`)
     + L(`買兩件，第二件 ${pwSel_('effect', f.effect, [['discount50', '打5折'], ['discount60', '打6折']])}
@@ -7843,7 +7843,7 @@ function pwRuleHtml_(type, f) {
       + (byCat ? '' : pwOptsInput_(f.requireOpts, true))
       + L(`就送一份 ${pwItemSel_('targetItem', f.targetItem, '請選送什麼')} ${byCat ? '' : '或 ' + pwItemSel_('targetItem2', f.targetItem2, '（只送一種）') + '（顧客二選一）'} ${pwSizeSel_(f.targetSize)}`)
       + (byCat ? `<label class="pw-line" style="cursor:pointer;"><input type="checkbox" data-k="setOnly" ${f.setOnly ? 'checked' : ''} onchange="${pwH_.refresh}"> 只算套餐（點單點不送）</label>`
-        + `<label class="pw-line" style="cursor:pointer;"><input type="checkbox" data-k="autoAddItem" ${f.autoAddItem ? 'checked' : ''} onchange="${pwH_.refresh}"> 店員按 POS 按鈕時，自動把贈品加進訂單</label>`
+        + `<label class="pw-line" style="cursor:pointer;"><input type="checkbox" data-k="autoAddItem" ${f.autoAddItem ? 'checked' : ''} onchange="${pwH_.refresh}"> 夥伴按 POS 按鈕時，自動把贈品加進訂單</label>`
         : '<div class="pm-tip">點幾份送幾份。節氣升級加碼：點當月美X＋按「豪華升級」＋送兩種贈品二選一（飲料選份量 M）</div>');
   }
   if (type === 'spend') return L(`${pwItemSel_('targetItem', f.targetItem, '請選品項')} ${pwSizeSel_(f.targetSize)} 以外的餐點，每滿 $ ${pwNum_('spendStep', f.spendStep, 'min="1"')}`)
@@ -7860,7 +7860,7 @@ function pwFlagsHtml_(type, g) {
   const ck = (k, on, label) => `<label><input type="checkbox" data-flag="${k}" ${on ? 'checked' : ''} onchange="pwRerender_()"> ${label}</label>`;
   return `
     ${tier ? '<div class="pm-tip" style="margin-bottom:6px;">等級優惠固定是：POS 按鈕、不能手動贈送（結帳自動套用）</div>' : `
-    <div class="pm-checks">${ck('showAsButton', g.showAsButton, '門市平板顯示成按鈕（店員直接點）')}${ck('manualGrantable', g.manualGrantable, '可手動贈送給會員')}</div>`}
+    <div class="pm-checks">${ck('showAsButton', g.showAsButton, '門市平板顯示成按鈕（夥伴直接點）')}${ck('manualGrantable', g.manualGrantable, '可手動贈送給會員')}</div>`}
     <div class="pm-checks">${ck('exclusive', g.exclusive, '不併用（線上同一張單不能再用其他券）')}
       ${MC_STORE_ID !== '__brand__' ? ck('locked', g.locked, '鎖定，不被品牌同步覆蓋') : ''}</div>
     <div class="pm-grid2">

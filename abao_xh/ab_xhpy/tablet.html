@@ -526,7 +526,7 @@
       <h2>訂單退款 <span class="refresh-link" onclick="loadRefundableOrders()">載入／重新整理</span></h2>
       <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">
         列出近3天已收款、尚未退款的訂單。退款需要<b>店長以上</b>輸入PIN。線上信用卡單會直接向藍新退回顧客的卡（系統先取消授權，已請款則改請退款）；
-        <b>LINE Pay</b>（線上、線下）的單會直接退回顧客的 LINE Pay；其他現場單（現金／LINEPay mini）只記錄「現場退還」，請店員當場退給顧客。退款後會一併<b>扣回點數與消費</b>、<b>退回這張單用掉的兌換券</b>，並取消還沒印出的單。
+        <b>LINE Pay</b>（線上、線下）的單會直接退回顧客的 LINE Pay；其他現場單（現金／LINEPay mini）只記錄「現場退還」，請夥伴當場退給顧客。退款後會一併<b>扣回點數與消費</b>、<b>退回這張單用掉的兌換券</b>，並取消還沒印出的單。
       </div>
       <div id="refund-list"><div class="empty-hint">按上方「載入」查看可退款訂單</div></div>
     </section>
@@ -769,7 +769,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.0.0","b":1};
+const POS_VERSION_ = {"v":"1.0.1","b":2};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1204,7 +1204,7 @@ function refundPtsLine_(data) {
 function doRefund(orderId, amount, viaGateway, negPts) {
   const how = viaGateway === 'linepay' ? '這筆是 LINE Pay 付款，系統會直接退回顧客的 LINE Pay，不用退現金。'   // 10-23 線上LINEPay 也走這裡，不寫線下
     : viaGateway === 'twqr' ? '這筆是 TWQR 付款，系統會直接退回顧客的手機錢包（全支付／台灣Pay…），不用退現金。'   // 11-18 (3d)
-    : viaGateway ? '這筆是線上信用卡付款，系統會向藍新退回顧客的卡。' : '這筆是現場付款，系統只記錄退款，請店員當場把錢退給顧客。';
+    : viaGateway ? '這筆是線上信用卡付款，系統會向藍新退回顧客的卡。' : '這筆是現場付款，系統只記錄退款，請夥伴當場把錢退給顧客。';
   const negNote = typeof negPts === 'number' && negPts < 0 ? '\n\n⚠ 這張單給的點數已經換券用掉，退款後會員點數會變 ' + negPts + '（之後消費先補回）。' : '';
   if (!confirm('確定要退款「' + orderId + '」$' + amount + ' 嗎？\n\n' + how + '\n退款後會扣回點數與消費、退回用掉的兌換券。這個動作無法復原。' + negNote)) return;
   withPosPerm_('refund', '退款', (staffName, staffPin) => {
@@ -2558,7 +2558,7 @@ function renderMemberVoucherPanel() {
   const redeemableCount = POINT_REDEMPTION_CATALOG.filter(e => selectedMember.points >= e.points).length;
   panel.innerHTML = `
     <details class="member-voucher-details" ${memberPanelOpen_ ? 'open' : ''} ontoggle="memberPanelOpen_ = this.open" style="margin-top:8px;">
-    <summary style="cursor:pointer;font-size:0.82rem;font-weight:600;color:var(--brand);padding:6px 8px;border-radius:8px;background:#fff8f2;border:1px solid #ffd699;">兌換券 ${usable.length} 張・可兌換 ${redeemableCount} 項・店員贈送（點開）</summary>
+    <summary style="cursor:pointer;font-size:0.82rem;font-weight:600;color:var(--brand);padding:6px 8px;border-radius:8px;background:#fff8f2;border:1px solid #ffd699;">兌換券 ${usable.length} 張・可兌換 ${redeemableCount} 項・夥伴贈送（點開）</summary>
     <div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#f5f5f5;">
       <div style="font-size:0.8rem;font-weight:600;color:var(--muted);margin-bottom:2px;">目前可用兌換券</div>
       ${usableHtml}
@@ -2568,7 +2568,7 @@ function renderMemberVoucherPanel() {
       ${redeemableHtml}
     </div>
     <div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#fff4e5;">
-      <div style="font-size:0.8rem;font-weight:600;color:#a35b00;margin-bottom:4px;">店員贈送（店家成本，不扣會員點數）</div>
+      <div style="font-size:0.8rem;font-weight:600;color:#a35b00;margin-bottom:4px;">夥伴贈送（店家成本，不扣會員點數）</div>
       ${grantHtml}
       <div class="soon-card" style="margin-top:8px;padding:6px 8px;border-radius:8px;font-size:0.8rem;"><b>＋ 快速發點</b> <span class="pmg-soon">準備中</span><div style="color:var(--muted);font-size:0.74rem;">顧客說剛才沒集到點時，店長以上手動補點數</div></div>
     </div>
