@@ -571,6 +571,8 @@
         <!-- 10-13 出單機設定：這台平板用藍牙或網路出單機(填 IP)，改設定要店長以上 PIN(權限 printSettings) -->
         <button type="button" class="pmg-tile" onclick="pmgOpen_('printer')"><span class="ic">🖨️</span>出單機設定</button>
       </div>
+      <!-- 11-30 (13g) 版本號小字（本機預覽沒有版本＝不顯示） -->
+      <div id="pmg-ver-foot" style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:14px;"></div>
     </div>
 
     <section class="pmg-sub" id="pmg-sub-open">
@@ -766,6 +768,32 @@ const BACKEND_URL_SET_ = "https://abao-api.billy05012003.workers.dev/"; // @@後
 const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) ? new URLSearchParams(location.search) : new URLSearchParams();
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
+// 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
+const POS_VERSION_ = {"v":"1.0.0","b":1};
+// App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
+//   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
+//   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
+function posAppInfo_() {
+  const clean = v => String(v || '').replace(/[^0-9A-Za-z._-]/g, '').slice(0, 20);
+  const F = typeof fully !== 'undefined' ? fully : null;
+  try { if (F && typeof F.getShellVersion === 'function') return { name: 'BZPOS', ver: clean(F.getShellVersion()) }; } catch (e) { /* 讀不到就往下 */ }
+  try { if (F && typeof F.getFullyVersion === 'function') return { name: 'Fully', ver: clean(F.getFullyVersion()) }; } catch (e) { /* 讀不到就往下 */ }
+  const m = /BZPosShell\/([\d.]+)/.exec(navigator.userAgent || '');
+  if (m) return { name: 'BZPOS', ver: clean(m[1]) };
+  return { name: 'Browser', ver: '' };
+}
+// 每分鐘回報出單方式時接在後面：#v=1.0.0.12;a=BZPOS-0.3.0（後端拆開給後台「資料版本」看每台平板的版本）
+function posVerTail_() {
+  if (!POS_VERSION_ || !POS_VERSION_.v) return '';
+  const a = posAppInfo_();
+  return '#v=' + POS_VERSION_.v + '.' + (Number(POS_VERSION_.b) || 0) + ';a=' + a.name + (a.ver ? '-' + a.ver : '');
+}
+function posVerText_() {
+  if (!POS_VERSION_ || !POS_VERSION_.v) return '';
+  const a = posAppInfo_();
+  const app = a.name === 'BZPOS' ? 'BZ POS App' + (a.ver ? ' v' + a.ver : '') : a.name === 'Fully' ? 'Fully' + (a.ver ? ' v' + a.ver : '') : '瀏覽器';
+  return 'POS v' + POS_VERSION_.v + '（Build ' + (Number(POS_VERSION_.b) || 0) + '）・' + app;
+}
 // 多店化第 3 段(2026-10-17)：同一份網頁看網址決定是哪間店(…/abao_xh/<網址路徑>/頁名)；培英網址 ab_xhpy＝歷史店代號 meibao，其他店網址路徑＝店代號；
 // 正式網域對不到就留空(後端記錄／擋)不猜培英，本機預覽才當培英。店名從後端 storeProfile 讀(存在本機)，標 data-store 的地方會換成本店的
 const STORE_PATH_ALIAS_ = { ab_xhpy: 'meibao' };
@@ -1399,6 +1427,7 @@ setInterval(waitPickRefresh_, 60000);
 let posStaffListCache_ = [];
 let closeRegisterStaffConfigured_ = true;
 function openPosManageOverlay() {
+  { const f = document.getElementById('pmg-ver-foot'); if (f) f.textContent = posVerText_(); }   // 11-30 (13g)
   document.getElementById('pos-manage-result').textContent = '';
   pmgOpen_(null);
   document.getElementById('pos-manage-overlay').classList.add('open');
@@ -1803,6 +1832,7 @@ function loadPmgCfgStatus_() {
         <div>菜單</div><div>${d.menuPublishedAt ? pmgFmtTime_(d.menuPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
         <div>優惠／會員相關</div><div>${d.promoPublishedAt ? pmgFmtTime_(d.promoPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
         <div>這台平板</div><div>${mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
+        ${posVerText_() ? `<div>程式版本</div><div>${escapeHtml_(posVerText_())}</div>` : ''}
       </div>
       <div style="font-size:0.76rem;color:var(--muted);margin-top:8px;">後台發布後 1～2 分鐘內，平板閒置時會自動更新；這裡可以確認有沒有更新到。</div>`;
   }).catch(() => { box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
@@ -4738,7 +4768,7 @@ function applyCfgUpdateNow_() {
   softRefreshPosConfig_();
 }
 function checkCfgVersion_() {
-  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
+  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
     if (!d || d.status !== 'ok') return;
     if (cfgBaseVer === null) { cfgBaseVer = d.ver; return; }   // 開機後第一次查：當作目前版本
     if (d.ver !== cfgBaseVer) cfgPendingVer = d.ver;
@@ -5970,7 +6000,7 @@ function netEval_() {
   if (!off) setTimeout(offlineSync_, 0);
 }
 // 成功/失敗由 apiGet 記；帶跟 checkCfgVersion_ 一樣的版本／出單方式，後台「資料版本」才不會被這個探測蓋成錯的
-function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() }).catch(() => {}); }
+function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).catch(() => {}); }
 window.addEventListener('offline', netEval_);
 window.addEventListener('online', netProbe_);
 setInterval(() => { if (netOffline_ || netFails_) netProbe_(); else netEval_(); }, NET_PROBE_MS_);

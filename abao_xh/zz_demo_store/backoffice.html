@@ -1268,6 +1268,35 @@ const BACKEND_URL_SET_ = "https://abao-api.billy05012003.workers.dev/"; // @@後
 const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) ? new URLSearchParams(location.search) : new URLSearchParams();
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
+// 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
+//   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
+const POS_VERSION_ = {"v":"1.0.0","b":1,"at":"2026-11-30","tablet":{"v":"1.0.0","b":1},"history":[{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
+const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
+function boVerCard_() {
+  const V = POS_VERSION_;
+  if (!V || !V.v) return '';
+  const hist = (V.history || []).map(h => `<div style="margin-top:8px;"><b>${boVerLabel_(h.v, h.b)}</b>${h.at ? '<span class="ops-meta">・' + boVerDate_(h.at) + '</span>' : ''}
+      <ul style="margin:4px 0 0 18px;padding:0;font-size:0.85rem;line-height:1.6;">${(h.notes || []).map(n => '<li>' + escapeHtml(n) + '</li>').join('')}</ul></div>`).join('');
+  return `<div class="ops-card"><h3>系統版本</h3>
+      <div class="pmg-kv">
+        <div>POS 版本</div><div><b>${boVerLabel_(V.v, V.b)}</b>${V.at ? '・' + boVerDate_(V.at) + ' 更新' : ''}</div>
+        <div>平板程式</div><div>${V.tablet ? boVerLabel_(V.tablet.v, V.tablet.b) : '—'}</div>
+      </div>
+      ${hist ? `<details style="margin-top:6px;"><summary class="ops-meta" style="cursor:pointer;">更新內容 ▸</summary>${hist}</details>` : ''}
+      <div class="ops-meta" style="margin-top:6px;">主版本＝大改版、次版本＝新功能、最後一碼＝修正；Build 每次更新加 1。只改後台的更新不會動到平板程式。</div></div>`;
+}
+// 每台平板：程式版本跟「平板程式最新版」比；App 殼只顯示（BZ POS App、Fully 會自己更新）
+function boDevVerLine_(v) {
+  const V = POS_VERSION_;
+  if (!v.posVer) return '<br><span style="color:var(--muted);">程式版本：這台平板還是舊版，重新開啟 POS 頁後會顯示</span>';
+  const latest = V && V.tablet ? Number(V.tablet.b) || 0 : 0;
+  const mine = Number(v.posBuild) || 0;
+  const st = !latest ? '' : mine >= latest ? ' <span style="color:#1f7a3d;">✅ 最新</span>'
+    : ' <span style="color:#a32d2d;">⚠️ 有新版 ' + boVerLabel_(V.tablet.v, V.tablet.b) + '，平板重新開啟 POS 頁後會換新</span>';
+  const app = v.app === 'BZPOS' ? 'BZ POS App' + (v.appVer ? ' v' + escapeHtml(v.appVer) : '') : v.app === 'Fully' ? 'Fully' + (v.appVer ? ' v' + escapeHtml(v.appVer) : '') : v.app === 'Browser' ? '瀏覽器' : '';
+  return '<br>程式：POS ' + boVerLabel_(v.posVer, v.posBuild) + st + (app ? '<br>App：' + app : '');
+}
 const APP_KEY = 'bzpos-web-2026';
 // 這份後台所屬的門市(切到品牌範本時各呼叫會明確帶 storeId)。多店化第 3 段(2026-10-17)：看網址決定(…/abao_xh/<網址路徑>/backoffice.html)；
 // 培英網址 ab_xhpy＝歷史店代號 meibao，其他店網址路徑＝店代號；正式網域對不到就留空(後端記錄／擋)不猜培英，本機預覽才當培英
@@ -3203,13 +3232,13 @@ function loadBoCfgStatus_() {
       } else {
         st = '<span style="color:#1f7a3d;">✅ 已是最新版（' + ago(v.seenAt) + '回報）</span>';
       }
-      return `<div class="ops-order"><div><b>門市平板</b><div class="ops-meta">${boFmtMs_(v.created).split(' ')[0]} 由 ${escapeHtml(v.by)} 啟用${detail ? '<br>' + detail : ''}</div></div><div style="font-size:0.85rem;text-align:right;">${st}</div></div>`;
+      return `<div class="ops-order"><div><b>門市平板</b><div class="ops-meta">${boFmtMs_(v.created).split(' ')[0]} 由 ${escapeHtml(v.by)} 啟用${detail ? '<br>' + detail : ''}${boDevVerLine_(v)}</div></div><div style="font-size:0.85rem;text-align:right;">${st}</div></div>`;
     }).join('');
     const notYet = '今天起開始記錄，下次發布後顯示';
     const bk = backupState_(d);
     // 11-08 前端切換準備：新後端的備份改成每晚台北 03:30 自動備份到 GitHub(還原演練＋加密)，失敗 GitHub 會寄信，這裡不顯示時間
     const bkNew = `<div class="ops-card"><h3>自動備份</h3><div class="ops-meta">每晚 03:30 自動備份並演練還原，失敗會寄信通知老闆。</div></div>`;
-    box.innerHTML = (NEW_API_ ? bkNew : '') + `<div class="ops-card" style="${NEW_API_ ? 'display:none;' : ''}"><h3>自動備份</h3>
+    box.innerHTML = boVerCard_() + (NEW_API_ ? bkNew : '') + `<div class="ops-card" style="${NEW_API_ ? 'display:none;' : ''}"><h3>自動備份</h3>
         <div class="pmg-kv">
           <div>上次備份</div><div style="${bk.bad ? 'color:#a32d2d;' : 'color:#1f7a3d;'}">${d.backupAt ? (bk.bad ? '⚠️ ' : '✅ ') + boFmtMs_(d.backupAt) + '（' + ago(d.backupAt) + '）' : '⚠️ 還沒有備份紀錄'}</div>
           <div>檔名</div><div>${escapeHtml(d.backupName || '—')}</div>
@@ -3221,7 +3250,7 @@ function loadBoCfgStatus_() {
           <div>菜單</div><div>${d.menuPublishedAt ? boFmtMs_(d.menuPublishedAt) + ' 發布' : notYet}</div>
           <div>優惠活動</div><div>${d.promoPublishedAt ? boFmtMs_(d.promoPublishedAt) + ' 發布' : notYet}</div>
         </div></div>
-      <div class="ops-card"><h3>門市平板有沒有換成新版</h3>${devs || '<div class="ops-meta" style="padding:6px 0;">最近 7 天沒有平板回報（平板打開 POS 頁後約 1 分鐘會出現在這裡）</div>'}
+      <div class="ops-card"><h3>門市平板有沒有換成新版</h3><div class="ops-meta" style="margin-bottom:4px;">「已是最新版」是菜單／優惠資料；「程式」是 POS 程式版本。</div>${devs || '<div class="ops-meta" style="padding:6px 0;">最近 7 天沒有平板回報（平板打開 POS 頁後約 1 分鐘會出現在這裡）</div>'}
         ${oldCount ? '<div class="ops-meta" style="margin-top:8px;">另有 ' + oldCount + ' 筆舊的平板啟用紀錄（最近 7 天沒有使用，可能是舊測試機、手機，或重新啟用前留下的），不影響運作。</div>' : ''}
         <div class="ops-meta" style="margin-top:6px;">平板每分鐘查一次有沒有新版，閒置時自動更新。</div></div>`;
   }).catch(() => { box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
