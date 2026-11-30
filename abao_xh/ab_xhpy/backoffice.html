@@ -2358,7 +2358,7 @@ function boManualRefund_(orderId, amount, printed) {
     (printed ? '<div class="ops-warn">⚠️ 這張已經出單，廚房可能已經在做。<br>請先打電話通知店裡<b>不要交餐</b>，再按確定。</div>' : '')
     + '<div>這張單沒有藍新交易序號，系統沒辦法自動退款。請先到藍新商店後台「交易查詢」查：<br><b style="font-family:monospace;font-size:1rem;">' + escapeHtml(boMpgOrderNo_(orderId)) + '</b></div>'
     + radio('nopay', '藍新查不到這筆交易（顧客沒付到錢）') + radio('refunded', '有扣款，我已經在藍新後台退款了')
-    + '<div class="ops-meta" style="margin-top:8px;">有扣款但還沒退的，請先在藍新後台退款再來按。按了只改這張單（已退款、扣回點數、退回兌換券），<b>無法復原</b>，紀錄會註明「後台・' + escapeHtml(boSession ? boSession.name : '') + '」並留一筆金流告警。</div>', pin => {
+    + '<div class="ops-meta" style="margin-top:8px;">有扣款但還沒退的，請先在藍新後台退款再來按。按了只改這張單（已退款、扣回點數、退回兌換券），<b>無法復原</b>，紀錄會註明「後台・' + escapeHtml(boSession ? boSession.name : '') + '」並留一筆系統告警。</div>', pin => {
     const picked = document.querySelector('input[name="bo-mr-why"]:checked');
     const why = picked ? picked.value : '';
     if (!why) return;
@@ -2715,7 +2715,7 @@ function acNotifyRowHtml_(owner) {
     <label style="display:flex;align-items:center;gap:4px;cursor:${lock ? 'not-allowed' : 'pointer'};${lock ? 'opacity:.45;' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgEnabled:this.checked}, this)">${on ? '🟢 啟用' : '🔴 停用'}</label>
     <label style="display:flex;align-items:center;gap:4px;margin-left:10px;padding-left:10px;border-left:1px solid var(--line, #ddd);${lock ? 'opacity:.45;' : ''}">傳送方式
       <select ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgVia:this.value}, null)"><option value="sms" ${via === 'sms' ? 'selected' : ''}>只傳簡訊</option><option value="line" ${via === 'line' ? 'selected' : ''} ${a.lineReady ? '' : 'disabled'}>LINE 優先</option></select></label>
-    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口，並推薦新品。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完或顧客沒綁 LINE，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
+    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口，並推薦新品。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完、顧客沒綁 LINE、或沒加官方帳號好友，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
   </div>`;
 }
 function acNotifySave_(patch, el) {
@@ -2739,7 +2739,7 @@ const NOTIFY_ROWS_ = [
   { aftercare: true },   // 11-29 (9m) 售後服務通知（放在 LINE 取餐通知下面；啟用＋傳送方式，資料在 acNotify_）
   { sec: '店內提醒' },
   { key: 'tabletAlert', name: '平板全螢幕提醒', short: '線上單太久沒確認，平板跳出全螢幕紅色提醒。', desc: '線上單太久沒確認：現在下的單 10 分鐘、預訂單取餐前 15 分鐘 → 平板跳出全螢幕紅色視窗擋住收銀畫面，按確認接單才消失（購物車有東西、結帳中先不跳）。' },
-  { key: 'ownerLine', name: 'LINE 通知老闆', short: '線上單一直沒確認、或電子發票出問題時，LINE 通知下面「接收提醒的手機」。', desc: '還是沒確認：現在下的單 20 分鐘、預訂單到了取餐時間 → 金流告警記一筆，並 LINE 通知下面「接收提醒的手機」（附訂單號、取餐時間、顧客電話）。每張單只通知一次。電子發票開不出來、一直連不上 ezPay、開立失敗、快到作廢期限還沒作廢、要人工處理、證明聯印不出來時也會通知（同一種問題在後台按「標記已處理」之前只通知一次）。' },
+  { key: 'ownerLine', name: 'LINE 通知老闆', short: '線上單一直沒確認、或電子發票出問題時，LINE 通知下面「接收提醒的手機」。', desc: '還是沒確認：現在下的單 20 分鐘、預訂單到了取餐時間 → 系統告警記一筆，並 LINE 通知下面「接收提醒的手機」（附訂單號、取餐時間、顧客電話）。每張單只通知一次。電子發票開不出來、一直連不上 ezPay、開立失敗、快到作廢期限還沒作廢、要人工處理、證明聯印不出來時也會通知（同一種問題在後台按「標記已處理」之前只通知一次）。' },
   { key: 'voidPhone', name: '作廢線上單跳顧客電話', desc: '平板退款／作廢線上單後，提醒店員「請打電話通知顧客：09xx-xxx-xxx」。' },
 ];
 // 11-21 老闆：說明收進「說明 ▸」（寫字不用符號，預設收起）；html 由呼叫的人負責跳脫
@@ -2763,7 +2763,7 @@ function renderNotifySettings_() {
   if (!d || !el) return;
   const owner = isBoOwner_(), s = d.settings || {};
   const top = (d.sqlReady === false ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 這個功能系統還沒更新完成，下面是預設值，暫時存不進去，請聯絡系統廠商。</div>' : '')
-    + (!d.lineReady ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 還沒接上 LINE 官方帳號（要請系統廠商設定）：LINE 接單通知、LINE 作廢退款通知、LINE 取餐通知不能打開；「LINE 通知老闆」只會記在金流告警、不會發 LINE。</div>' : '');
+    + (!d.lineReady ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 還沒接上 LINE 官方帳號（要請系統廠商設定）：LINE 接單通知、LINE 作廢退款通知、LINE 取餐通知不能打開；「LINE 通知老闆」只會記在系統告警、不會發 LINE。</div>' : '');
   const rows = NOTIFY_ROWS_.map(r => {
     if (r.sec) return `<div style="font-weight:700;margin:14px 0 4px;">${r.sec}</div>`;
     if (r.aftercare) return acNotifyRowHtml_(owner);
@@ -2847,7 +2847,7 @@ function notifySmsFbHtml_(d, owner) {
     : fb.liveKey === false ? '⚠ 目前是簡訊測試金鑰（發不出簡訊），換成正式金鑰後上面的「轉簡訊」才打得開。' : '';
   return `<div style="font-weight:700;margin:14px 0 4px;">轉簡訊設定（LINE 快用完時）</div>
     ${warn ? `<div style="font-size:0.85rem;color:#c0392b;margin-bottom:6px;">${warn}</div>` : ''}
-    <div style="font-size:0.76rem;color:var(--muted);line-height:1.5;">上面哪一種 LINE 通知勾了「📩 轉簡訊」，LINE 官方帳號免費訊息快用完時，那種通知就改用簡訊發給顧客，每則約 0.78 元。${boHelp_('LINE 剩下面設定的則數時，有勾「轉簡訊」的顧客通知就改發簡訊，剩下的 LINE 留給「LINE 通知老闆」用；LINE 說額度用完時也會當場改發。顧客沒綁 LINE、但有留手機的單也會直接發簡訊。取餐通知可以重按，簡訊每張單只發一次。簡訊開頭是【品牌名】、不放網址，一則 70 字以內。LINE 剩 30 則、第一次改發簡訊、到每月上限時，各在金流告警記一筆並 LINE 通知老闆（每月各一次）。簡訊商和金鑰跟「簡訊驗證碼」共用。左邊的 LINE 通知關著時，「轉簡訊」不能勾。')}</div>
+    <div style="font-size:0.76rem;color:var(--muted);line-height:1.5;">上面哪一種 LINE 通知勾了「📩 轉簡訊」，LINE 官方帳號免費訊息快用完、或顧客沒加官方帳號好友時，那種通知就改用簡訊發給顧客，每則約 0.78 元。${boHelp_('LINE 剩下面設定的則數時，有勾「轉簡訊」的顧客通知就改發簡訊，剩下的 LINE 留給「LINE 通知老闆」用；LINE 說額度用完時也會當場改發。顧客沒綁 LINE、或是會員但沒加官方帳號好友（或封鎖了）、但有留手機的單，也會直接發簡訊（發之前先問 LINE 這位顧客是不是好友，不扣額度；問不到就照常先發 LINE）。取餐通知可以重按，簡訊每張單只發一次。簡訊開頭是【品牌名】、不放網址，一則 70 字以內。LINE 剩 30 則、第一次改發簡訊、到每月上限時，各在系統告警記一筆並 LINE 通知老闆（每月各一次）。簡訊商和金鑰跟「簡訊驗證碼」共用。左邊的 LINE 通知關著時，「轉簡訊」不能勾。')}</div>
     <div style="font-size:0.8rem;line-height:1.7;margin:6px 0;">LINE 官方帳號：${quotaText}<br>本月已轉發簡訊：<b>${Number(fb.sentMonth) || 0}</b> 則${fb.provider ? '（' + escapeHtml(fb.provider) + '）' : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:0.85rem;">
       每月最多轉 <input id="notify-sms-cap" type="number" min="0" max="5000" value="${Number(s.smsMonthlyCap) || 0}" style="width:80px;padding:6px 8px;" ${canEdit ? '' : 'disabled'}> 則，
