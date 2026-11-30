@@ -2911,7 +2911,7 @@ function renderSmsSettings_() {
     <select id="sms-provider" style="padding:6px 8px;min-width:220px;" ${canEdit ? '' : 'disabled'} onchange="smsSave_({ provider: this.value }, null)">${opts}</select>
     ${smsBalanceHtml_(d.balance)}
     <div style="font-weight:700;margin:14px 0 4px;">這間店每天最多發幾則</div>
-    <div style="font-size:0.76rem;color:var(--muted);line-height:1.5;margin-bottom:6px;">防止有人一直按「發送驗證碼」燒簡訊費。到上限當天就不再發，顧客會看到「請找店員協助註冊」。今天已發 <b>${Number(d.sentToday) || 0}</b> 則。</div>
+    <div style="font-size:0.76rem;color:var(--muted);line-height:1.5;margin-bottom:6px;">防止有人一直按「發送驗證碼」燒簡訊費。到上限當天就不再發，顧客會看到「請找夥伴協助註冊」。今天已發 <b>${Number(d.sentToday) || 0}</b> 則。</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="sms-limit" type="number" min="1" max="5000" value="${Number(s.dailyLimit) || 200}" style="width:110px;padding:6px 8px;" ${canEdit ? '' : 'disabled'}>
       <button type="button" class="mc-save-btn" style="padding:6px 14px;" ${canEdit ? '' : 'disabled'} onclick="smsSave_({ dailyLimit: Number(document.getElementById('sms-limit').value) }, null)">儲存上限</button></div>
     <div style="font-weight:700;margin:14px 0 4px;">固定規則</div>

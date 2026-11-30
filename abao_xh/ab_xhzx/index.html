@@ -1143,7 +1143,7 @@ function sendLineSmsCode_() {
   btn.disabled = true; btn.textContent = '發送中…';
   apiPost_({ action: 'lineSmsSend', phone }).then(data => {
     if (data.status === 'ok') {
-      tip.innerHTML = '驗證碼已傳到 ' + escapeHtml_(phone) + '，' + Math.round((data.expiresIn || 300) / 60) + ' 分鐘內有效。收不到？等倒數結束可以重新發送，還是不行請找店員協助。'
+      tip.innerHTML = '驗證碼已傳到 ' + escapeHtml_(phone) + '，' + Math.round((data.expiresIn || 300) / 60) + ' 分鐘內有效。收不到？等倒數結束可以重新發送，還是不行請找夥伴協助。'
         + (data.testCode ? `<div style="margin-top:4px;color:#a3620a;font-weight:700;">🧪 測試模式驗證碼：${escapeHtml_(data.testCode)}</div>` : '');
       smsCountdown_(data.resendAfter || 60);
       const c = document.getElementById('line-sms-code'); if (c) c.focus();
