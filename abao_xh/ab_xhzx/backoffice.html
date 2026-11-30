@@ -758,7 +758,7 @@
 <div id="view-payalert" class="view" style="display:none;">
   <div class="pmg-crumb"><a onclick="switchMerchantSubview('home')">← 商家管理</a> ／ 系統告警</div>
   <p class="bo-lead">系統自己處理不了、要人工看的狀況（💳 金流、💬 LINE／簡訊、📋 訂單）；處理好按「標記已處理」。</p>
-  <details class="bo-help"><summary>說明</summary><div>系統自己處理不了、需要人工看一下的狀況都放這裡，每張左上角標分類：<br><b>💳 金流</b>：線上刷卡、LINE Pay、TWQR、退款的問題，例如付款金額不符、訂單作廢後顧客才付款、同一張單付了兩次、夥伴人工標記已付款、退款帳務沒寫成功 → 到藍新／LINE Pay 商家後台核對處理。<br><b>💬 LINE／簡訊</b>：LINE 免費訊息快用完、簡訊餘額快用完、驗證簡訊達每日上限、簡訊發不出去 → 到 LINE 官方帳號或簡訊商後台加購／儲值。<br><b>📋 訂單</b>：線上單太久沒確認接單 → 聯絡門市。<br>處理好之後按「標記已處理」收起來；同一種問題處理好之前不會重複傳 LINE 通知。</div></details>
+  <details class="bo-help"><summary>說明</summary><div>系統自己處理不了、需要人工看一下的狀況都放這裡，每張左上角標分類：<br><b>💳 金流</b>：線上刷卡、LINE Pay、TWQR、退款的問題，例如付款金額不符、訂單作廢後顧客才付款、同一張單付了兩次、夥伴人工標記已付款、退款帳務沒寫成功 → 到藍新／LINE Pay 商家後台核對處理。<br><b>💬 LINE／簡訊</b>：LINE 免費訊息快用完、簡訊餘額快用完、驗證簡訊達每日上限、簡訊發不出去 → 到 LINE 官方帳號或簡訊商後台加購／儲值。<br><b>📋 訂單</b>：線上單太久沒確認接單 → 聯絡門市；打烊 1 小時後還沒關帳（每天最多一次）→ 請店長在平板關帳。<br>處理好之後按「標記已處理」收起來；同一種問題處理好之前不會重複傳 LINE 通知。</div></details>
   <div id="bo-owner-only-payalert" style="display:none;font-size:0.85rem;color:#a32d2d;margin-bottom:8px;">只有老闆可以標記已處理，目前是唯讀。</div>
   <div style="margin-bottom:10px;"><button type="button" class="mc-add-btn" style="width:auto;padding:6px 16px;" onclick="loadPayAlerts_()">重新整理</button></div>
   <div id="payalert-list"><div class="empty-hint">載入中...</div></div>
@@ -1268,7 +1268,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.0.2","b":3,"at":"2026-11-30","tablet":{"v":"1.0.1","b":2},"history":[{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.1.0","b":4,"at":"2026-11-30","tablet":{"v":"1.1.0","b":4},"history":[{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2559,6 +2559,7 @@ const PAY_ALERT_KIND_ = {
   refund_retry_failed: '退款重試到上限仍失敗', sha_mismatch: '付款通知簽章不對', decrypt_failed: '付款通知解不開', manual_confirm: '夥伴人工標記已付款',
   twqr_refund_pending: 'TWQR 退款處理中', twqr_refund_failed: 'TWQR 退款失敗',
   online_unconfirmed: '線上單太久沒確認接單', line_quota: 'LINE 免費訊息用完',   // 11-20 (9g)
+  register_not_closed: '打烊後還沒關帳',   // 11-30
   sms_balance_low: '簡訊餘額快用完', sms_balance_empty: '簡訊餘額用完', sms_store_daily: '驗證簡訊達每日上限', sms_provider_error: '驗證簡訊發不出去',   // 11-25 (S7)
   line_quota_low: 'LINE 免費訊息快用完', sms_fallback_on: 'LINE 用完、已改發簡訊', sms_fallback_cap: '轉發簡訊達每月上限', sms_fallback_fail: '轉簡訊發不出去',   // 11-26 (9j)
   manual_refund: '店長人工處理完成（沒打藍新）'   // 11-27 沒有藍新交易序號的線上單
@@ -3174,7 +3175,7 @@ function payAlertCat_(k) {
   k = String(k || '');
   if (k.indexOf('sms_') === 0) return { t: '💬 簡訊', bg: '#e8f1fb', c: '#1f5f99' };
   if (k.indexOf('line_') === 0) return { t: '💬 LINE', bg: '#e7f6ec', c: '#1e7a3c' };
-  if (k === 'online_unconfirmed') return { t: '📋 訂單', bg: '#fff4e0', c: '#9a5b00' };
+  if (k === 'online_unconfirmed' || k === 'register_not_closed') return { t: '📋 訂單', bg: '#fff4e0', c: '#9a5b00' };   // 11-30 打烊後沒關帳
   return { t: '💳 金流', bg: '#fdeceb', c: '#a32d2d' };
 }
 function loadPayAlerts_() {
