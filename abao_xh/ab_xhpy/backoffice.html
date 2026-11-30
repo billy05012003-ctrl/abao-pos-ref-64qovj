@@ -1268,7 +1268,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.0.1","b":2,"at":"2026-11-30","tablet":{"v":"1.0.1","b":2},"history":[{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.0.2","b":3,"at":"2026-11-30","tablet":{"v":"1.0.1","b":2},"history":[{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2691,7 +2691,7 @@ function boAcGroupHtml_(k, owner) {
 function boAcSample_() {
   const brand = (typeof BO_STORE_PROFILE_ !== 'undefined' && BO_STORE_PROFILE_ && BO_STORE_PROFILE_.brandName) || '品牌';
   return boAc_.draft.msgVia === 'line' ? '（LINE）【' + brand + '】王小明您好，謝謝今天點了 美1 套餐、阿薩姆紅茶，合您的胃口嗎？歡迎回覆告訴我們。推薦新品「○○」，期待再見！'
-    : '（簡訊，70 字內）【' + brand + '】王小明您好，謝謝今天點阿薩姆紅茶，還合胃口嗎？推薦新品「○○」，期待再見！';
+    : '（簡訊，70 字內）【' + brand + '】王小明您好，謝謝您11/28點的阿薩姆紅茶，還合胃口嗎？期待再見！（簡訊只關心、不推薦新品）';
 }
 function renderBoAcSet_() {
   const el = document.getElementById('bo-ac-set'), owner = isBoOwner_(), st = boAc_.st || {};
@@ -2744,7 +2744,7 @@ function acNotifyRowHtml_(owner) {
     <label style="display:flex;align-items:center;gap:4px;cursor:${lock ? 'not-allowed' : 'pointer'};${lock ? 'opacity:.45;' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgEnabled:this.checked}, this)">${on ? '🟢 啟用' : '🔴 停用'}</label>
     <label style="display:flex;align-items:center;gap:4px;margin-left:10px;padding-left:10px;border-left:1px solid var(--line, #ddd);${lock ? 'opacity:.45;' : ''}">傳送方式
       <select ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgVia:this.value}, null)"><option value="sms" ${via === 'sms' ? 'selected' : ''}>只傳簡訊</option><option value="line" ${via === 'line' ? 'selected' : ''} ${a.lineReady ? '' : 'disabled'}>LINE 優先</option></select></label>
-    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口，並推薦新品。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完、顧客沒綁 LINE、或沒加官方帳號好友，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
+    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口（LINE 版會順便推薦新品；簡訊版固定格式、只關心不推薦，不用加退訂）。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完、顧客沒綁 LINE、或沒加官方帳號好友，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
   </div>`;
 }
 function acNotifySave_(patch, el) {
