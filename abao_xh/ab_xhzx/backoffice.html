@@ -682,6 +682,7 @@
   </div>
   <div id="sched-subview-special" style="display:none;">
     <p style="font-size:0.78rem;color:var(--muted);">指定日期公休（例如國定假日），或當天用不同的營業時間，會蓋過上面每週固定的設定。</p>
+    <div id="sched-day-orders" style="display:none;"></div>
     <div id="sched-special-list"><div class="empty-hint">載入中...</div></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">
       <input type="date" id="sched-special-new-date" onchange="schedSpecialAutoTime_()">
@@ -1273,7 +1274,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.3.7","b":16,"at":"2026-12-01","tablet":{"v":"1.3.4","b":13},"history":[{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.4.0","b":17,"at":"2026-12-01","tablet":{"v":"1.3.4","b":13},"history":[{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2378,7 +2379,7 @@ function boRefund_(orderId, amount, viaGateway, printed, negPts) {
       } else {
         alert('退款完成\n方式：' + d.mode + '\n金額：$' + d.amount + '\n扣回點數：' + (d.pointsReverted || 0) + (typeof d.pointsAfter === 'number' && d.pointsAfter < 0 ? '（會員點數剩 ' + d.pointsAfter + '，之後消費先補回）' : '') + '　退回兌換券：' + (d.vouchersRestored || 0) + ' 張');
       }
-      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_();
+      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-02 (17i) 公休日清單開著就跟著更新
     }).catch(() => alert('網路異常，退款結果不確定，請先按「重新整理」確認這張單的狀態，不要重複退款'));
   });
 }
@@ -2398,7 +2399,7 @@ function boManualRefund_(orderId, amount, printed) {
     boOpsPost_({ action: 'refundOrder', orderId: orderId, staffPin: pin, manual: why }).then(d => {
       if (d.status !== 'ok') { alert('處理失敗：' + (d.message || '')); loadBoRefundable_(); return; }
       alert('已人工處理完成\n方式：' + String(d.mode || '').replace('人工處理：', '') + '\n金額：$' + d.amount + '\n扣回點數：' + (d.pointsReverted || 0) + '　退回兌換券：' + (d.vouchersRestored || 0) + ' 張');
-      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_();
+      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-02 (17i) 公休日清單開著就跟著更新
     }).catch(() => alert('網路異常，結果不確定，請先按「重新整理」確認這張單的狀態，不要重複操作'));
   });
 }
@@ -4005,8 +4006,64 @@ function renderSchedSpecialList() {
         <b>${escapeHtml(s.date)}</b>
         <span>${s.closed ? '🔴 公休' : `🟢 調整營業 ${escapeHtml(s.start)}～${escapeHtml(s.end)}`}</span>
         ${s.note ? `<span style="color:var(--muted);">（${escapeHtml(s.note)}）</span>` : ''}
-        <button type="button" onclick="schedDeleteSpecialDate('${escapeHtml(s.date)}')" style="margin-left:auto;border:none;background:none;color:var(--brand);cursor:pointer;">刪除</button>
+        ${s.closed && s.date >= schedTodayTp_() ? `<button type="button" onclick="schedOpenDayOrders_('${escapeHtml(s.date)}', false)" style="margin-left:auto;border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:6px;padding:2px 8px;cursor:pointer;font-size:0.8rem;">看那天的單</button>` : ''}
+        <button type="button" onclick="schedDeleteSpecialDate('${escapeHtml(s.date)}')" style="${s.closed && s.date >= schedTodayTp_() ? '' : 'margin-left:auto;'}border:none;background:none;color:var(--brand);cursor:pointer;">刪除</button>
       </div>`).join('');
+}
+
+// 12-02 (17i) 臨時休假（老闆選方案 A）：設成公休後，列出那天已經下好、還沒處理的線上單，
+//   已付款 →「退款」（照原本後台退款，輸 PIN）；取餐付款 →「作廢」（原因「其他：門市臨時休息」）；退款／作廢都會照原本設定通知顧客。
+//   還是一張一張按（不做一次全退）；沒處理的單照常有「還沒確認接單」提醒
+const schedTodayTp_ = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+let schedDayOrdersDate_ = '';
+function schedDayMd_(date) { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(date); return m ? Number(m[1]) + '/' + Number(m[2]) : date; }
+function schedCloseDayOrders_() { schedDayOrdersDate_ = ''; const box = document.getElementById('sched-day-orders'); box.style.display = 'none'; box.innerHTML = ''; }
+function schedDayOrdersRefresh_() { if (schedDayOrdersDate_) schedOpenDayOrders_(schedDayOrdersDate_, false); }
+function schedOpenDayOrders_(date, fromSave) {
+  const box = document.getElementById('sched-day-orders');
+  if (!box) return;
+  schedDayOrdersDate_ = date;
+  const md = schedDayMd_(date);
+  const closeBtn = '<button type="button" class="ops-btn" onclick="schedCloseDayOrders_()" style="margin-top:8px;">關掉這個清單</button>';
+  box.style.display = '';
+  if (!box.innerHTML) box.innerHTML = '<div class="ops-card"><div class="empty-hint">查 ' + md + ' 已經下的線上單…</div></div>';
+  apiGet({ action: 'dayOnlineOrders', storeId: SCHED_STORE_ID, date }).then(d => {
+    if (schedDayOrdersDate_ !== date) return;
+    if (!d || d.status !== 'ok') { box.innerHTML = '<div class="ops-card"><div class="ops-meta">查不到 ' + md + ' 的訂單：' + escapeHtml((d && d.message) || '讀取失敗') + '</div>' + closeBtn + '</div>'; return; }
+    const list = d.orders || [];
+    if (!list.length) {
+      box.innerHTML = '<div class="ops-card" style="border:1px solid #b7dfc4;background:#f3fbf5;"><b style="color:#1f7a3d;">✅ ' + md + ' 沒有還沒處理的線上單</b><div class="ops-meta">'
+        + (fromSave ? '那天已經不能再線上下單了，不用另外處理。' : '已付款的都退了、取餐付款的都作廢了（或本來就沒有單）。') + '</div>' + closeBtn + '</div>';
+      return;
+    }
+    const paid = list.filter(o => o.action === 'refund'), unpaid = list.filter(o => o.action === 'void');
+    const sum = a => a.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
+    const rows = list.map(o => {
+      const who = [o.group ? '揪團' : '', o.memberName ? escapeHtml(o.memberName) : '', o.phoneTail ? '末三碼 ' + escapeHtml(o.phoneTail) : ''].filter(Boolean).join('　');
+      const btn = o.action === 'void'
+        ? `<button class="ops-btn danger" onclick="boVoidForClosedDay_('${escapeHtml(o.orderId)}', ${Number(o.totalAmount) || 0})">作廢</button>`
+        : o.needsManual ? `<button class="ops-btn danger" onclick="boManualRefund_('${escapeHtml(o.orderId)}', ${Number(o.totalAmount) || 0}, ${o.printed ? 'true' : 'false'})">人工處理完成</button>`
+        : `<button class="ops-btn danger" onclick="boRefund_('${escapeHtml(o.orderId)}', ${Number(o.totalAmount) || 0}, ${o.linePay ? "'linepay'" : o.gateway ? 'true' : 'false'}, ${o.printed ? 'true' : 'false'}, ${boRefundNegPts_(o)})">退款</button>`;
+      return `<div class="ops-order"><div><b>${escapeHtml(o.orderId)}</b>　${escapeHtml(o.pickupTime)} 取餐${who ? '　' + who : ''}
+        <div class="ops-meta">$${Number(o.totalAmount) || 0}・${escapeHtml(o.payment || '')}${o.printed ? '・<span style="color:#a32d2d;">已出單</span>' : ''}</div></div>${btn}</div>`;
+    }).join('');
+    box.innerHTML = `<div class="ops-card" style="border:1px solid #e0a050;background:#fffaf0;">
+      <h3 style="margin-top:0;">⚠️ ${md} 已經有 ${list.length} 張線上單，要處理嗎？</h3>
+      <div class="ops-meta" style="margin-bottom:6px;">${paid.length ? '已付款 ' + paid.length + ' 張 $' + sum(paid) + '（按「退款」）' : ''}${paid.length && unpaid.length ? '、' : ''}${unpaid.length ? '取餐付款 ' + unpaid.length + ' 張 $' + sum(unpaid) + '（還沒收錢，按「作廢」）' : ''}。
+        按了會通知顧客訂單已取消；刷卡退款約 1～3 個工作天回到卡上。沒處理的單到時候會照常提醒「還沒確認接單」。</div>
+      ${rows}${closeBtn}</div>`;
+  }).catch(() => { if (schedDayOrdersDate_ === date) box.innerHTML = '<div class="ops-card"><div class="ops-meta">網路異常，請稍後再按「看那天的單」</div>' + closeBtn + '</div>'; });
+  box.scrollIntoView({ block: 'nearest' });
+}
+// 取餐付款的單（還沒收錢）：作廢，原因固定「其他：門市臨時休息」；作廢會照原本設定通知顧客
+function boVoidForClosedDay_(orderId, amount) {
+  openBoOpsPinFor_('voidOrder', '確定要作廢「' + orderId + '」$' + amount + ' 嗎？', '<div>這是取餐付款的單（還沒收錢），作廢後不用退款，顧客會收到「訂單已取消」的通知。作廢原因會記「其他：門市臨時休息」，<b>無法復原</b>。</div>', pin => {
+    boOpsPost_({ action: 'voidOrder', orderId, reason: '其他', reasonNote: '門市臨時休息', staffPin: pin }).then(d => {
+      if (d.status !== 'ok') alert('作廢失敗：' + (d.message || ''));
+      else alert('已作廢「' + orderId + '」' + (d.customerPhone ? '\n顧客電話：' + d.customerPhone : ''));
+      schedDayOrdersRefresh_();
+    }).catch(() => alert('網路異常，結果不確定，請先按「看那天的單」確認這張單的狀態，不要重複操作'));
+  });
 }
 
 function schedToggleSpecialClosedFields_() {
@@ -4032,6 +4089,7 @@ function schedAddSpecialDate() {
       document.getElementById('sched-special-new-note').value = '';
       schedToggleSpecialClosedFields_();
       schedReloadKeep_(null);   // 11-23 UX ⑥：每週時段改了還沒存的不要被蓋掉
+      if (closed && date >= schedTodayTp_()) schedOpenDayOrders_(date, true);   // 12-02 (17i) 設成公休：順便列出那天已經下的線上單
     } else alert('新增失敗：' + (data.message || ''));
   });
 }
