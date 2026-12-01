@@ -1274,7 +1274,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.4.0","b":17,"at":"2026-12-01","tablet":{"v":"1.3.4","b":13},"history":[{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.5.0","b":18,"at":"2026-12-01","tablet":{"v":"1.5.0","b":18},"history":[{"v":"1.5.0","b":18,"at":"2026-12-01","notes":["可複選的客製化選項可以設「最多選幾種」（例如加料最多 3 種）：線上點餐和平板選滿後其他選項變灰，線上單超過也會擋（後台設定那格要等資料庫更新後才出現）"]},{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2379,7 +2379,7 @@ function boRefund_(orderId, amount, viaGateway, printed, negPts) {
       } else {
         alert('退款完成\n方式：' + d.mode + '\n金額：$' + d.amount + '\n扣回點數：' + (d.pointsReverted || 0) + (typeof d.pointsAfter === 'number' && d.pointsAfter < 0 ? '（會員點數剩 ' + d.pointsAfter + '，之後消費先補回）' : '') + '　退回兌換券：' + (d.vouchersRestored || 0) + ' 張');
       }
-      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-02 (17i) 公休日清單開著就跟著更新
+      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-01 (17i) 公休日清單開著就跟著更新
     }).catch(() => alert('網路異常，退款結果不確定，請先按「重新整理」確認這張單的狀態，不要重複退款'));
   });
 }
@@ -2399,7 +2399,7 @@ function boManualRefund_(orderId, amount, printed) {
     boOpsPost_({ action: 'refundOrder', orderId: orderId, staffPin: pin, manual: why }).then(d => {
       if (d.status !== 'ok') { alert('處理失敗：' + (d.message || '')); loadBoRefundable_(); return; }
       alert('已人工處理完成\n方式：' + String(d.mode || '').replace('人工處理：', '') + '\n金額：$' + d.amount + '\n扣回點數：' + (d.pointsReverted || 0) + '　退回兌換券：' + (d.vouchersRestored || 0) + ' 張');
-      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-02 (17i) 公休日清單開著就跟著更新
+      loadBoRefundable_(); loadBoOrders_(); loadBoRevenue_(); schedDayOrdersRefresh_();   // 12-01 (17i) 公休日清單開著就跟著更新
     }).catch(() => alert('網路異常，結果不確定，請先按「重新整理」確認這張單的狀態，不要重複操作'));
   });
 }
@@ -4011,7 +4011,7 @@ function renderSchedSpecialList() {
       </div>`).join('');
 }
 
-// 12-02 (17i) 臨時休假（老闆選方案 A）：設成公休後，列出那天已經下好、還沒處理的線上單，
+// 12-01 (17i) 臨時休假（老闆選方案 A）：設成公休後，列出那天已經下好、還沒處理的線上單，
 //   已付款 →「退款」（照原本後台退款，輸 PIN）；取餐付款 →「作廢」（原因「其他：門市臨時休息」）；退款／作廢都會照原本設定通知顧客。
 //   還是一張一張按（不做一次全退）；沒處理的單照常有「還沒確認接單」提醒
 const schedTodayTp_ = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -4089,7 +4089,7 @@ function schedAddSpecialDate() {
       document.getElementById('sched-special-new-note').value = '';
       schedToggleSpecialClosedFields_();
       schedReloadKeep_(null);   // 11-23 UX ⑥：每週時段改了還沒存的不要被蓋掉
-      if (closed && date >= schedTodayTp_()) schedOpenDayOrders_(date, true);   // 12-02 (17i) 設成公休：順便列出那天已經下的線上單
+      if (closed && date >= schedTodayTp_()) schedOpenDayOrders_(date, true);   // 12-01 (17i) 設成公休：順便列出那天已經下的線上單
     } else alert('新增失敗：' + (data.message || ''));
   });
 }
@@ -4358,6 +4358,7 @@ let posStatusMap = {};      // POS功能獨立狀態，key=分類||品項名稱
 // 不然let的暫時性死區(TDZ)會直接噴「Cannot access before initialization」
 let mcCatalog = {};
 let mcOptionGroups = {};
+let mcMaxSelectReady = false;   // 12-01 多選最多選幾項：多店化 SQL 65 貼了（菜單資料有 max_select）才顯示
 let mcItemGroups = {}; // "分類||名稱" -> [群組代碼,...]
 let mcItemComboGroups = {}; // "分類||名稱" -> [群組代碼,...]，只有選「套餐」才會多出來的客製化選項
 let mcCategoryOrder = []; // 分類顯示順序(可拖曳調整)，來源見後端「分類排序」表
@@ -4759,6 +4760,7 @@ function loadMenuCms() {
     if (data.status !== 'ok') throw new Error(data.message || '讀取失敗');
     mcCatalog = data.catalog;
     mcOptionGroups = data.optionGroups;
+    mcMaxSelectReady = !!data.maxSelectReady;
     mcItemGroups = data.itemGroups;
     mcItemComboGroups = data.itemComboGroups || {};
     mcCategoryOrder = data.categoryOrder || Object.keys(data.catalog);
@@ -5589,7 +5591,7 @@ function renderGroupEditor() {
     <label class="mc-field">群組標籤<input id="mc-g-label" value="${escapeHtml(g.label)}"></label>
     <div class="mc-field-row">
       <label class="mc-field">類型
-        <select id="mc-g-type">
+        <select id="mc-g-type" onchange="onMcGroupTypeChange_()">
           <option value="single" ${g.type === 'single' ? 'selected' : ''}>單選</option>
           <option value="multi" ${g.type === 'multi' ? 'selected' : ''}>可複選</option>
         </select>
@@ -5597,7 +5599,10 @@ function renderGroupEditor() {
       <label class="mc-field" style="flex-direction:row;align-items:center;gap:6px;">
         <input type="checkbox" id="mc-g-required" ${g.required ? 'checked' : ''}> 必選
       </label>
+      ${mcMaxSelectReady ? `<label class="mc-field" id="mc-g-max-wrap" style="flex-direction:row;align-items:center;gap:6px;${g.type === 'single' ? 'display:none;' : ''}">最多選
+        <input type="number" id="mc-g-max" min="1" max="99" step="1" inputmode="numeric" value="${g.maxSelect >= 1 ? Number(g.maxSelect) : ''}" placeholder="不限" style="width:70px;"> 種</label>` : ''}
     </div>
+    ${mcMaxSelectReady ? `<p id="mc-g-max-hint" style="font-size:0.78rem;color:var(--muted);margin:-4px 0 8px;${g.type === 'single' ? 'display:none;' : ''}">空白＝不限；例如填 3，顧客最多只能勾 3 種，選滿後其他選項變灰（線上點餐和平板都一樣）</p>` : ''}
     <label class="mc-field" style="flex-direction:row;align-items:center;gap:6px;">
       <input type="checkbox" id="mc-g-online" ${g.onlineVisible === false ? '' : 'checked'} onchange="onMcGroupOnlineToggle_(this)"> 線上點餐（取消勾選，代表線上點餐整組不顯示）
     </label>
@@ -5905,6 +5910,11 @@ function addMcOptionValue() {
   }).catch(err => alert('新增失敗：' + err.message)));
 }
 
+// 12-01 類型改單選：「最多選幾種」藏起來（單選本來就只能一個）
+function onMcGroupTypeChange_() {
+  const multi = document.getElementById('mc-g-type').value === 'multi';
+  ['mc-g-max-wrap', 'mc-g-max-hint'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = multi ? '' : 'none'; });
+}
 function saveMcGroup() {
   const label = document.getElementById('mc-g-label').value.trim();
   if (!label) { alert('請輸入群組標籤'); return; }
@@ -5917,6 +5927,12 @@ function saveMcGroup() {
     storeId: MC_STORE_ID,
     status: MC_STATUS
   };
+  const maxIn = document.getElementById('mc-g-max');   // 12-01 多選最多選幾項（SQL 65 後才有這格；單選不送＝不動）
+  if (maxIn && payload.type === 'multi') {
+    const mv = maxIn.value.trim();
+    if (mv !== '' && !(/^\d{1,2}$/.test(mv) && Number(mv) >= 1)) { alert('「最多選」要填 1～99 的整數，空白＝不限'); return; }
+    payload.maxSelect = mv;
+  }
   const sellSel = document.getElementById('mc-g-sellout');   // 11-26：鎖住的（A-Bao 舊名單）不送＝不動
   if (sellSel && !sellSel.disabled) payload.selloutMode = sellSel.value;
   apiPost({ action: 'upsertOptionGroup', group: payload }).then(data => {

@@ -1590,6 +1590,17 @@ function confirmPaymentOnBackend(orderId) {
 // 老闆定案：客製化選項統一以POS功能版本為底本，這裡的選項細緻度會補齊到跟POS功能一致
 // （例如麵包醬料選擇會從7個選項變成16個，含少/多的程度細分），維持原本的checkbox勾選介面不變
 let OPTION_GROUPS = {};
+let ITEM_MAX_SELECT_MAP = {};
+// 12-01 多選最多選幾項：這道餐自己有設就用它的（那組要真的掛在這道餐上），沒有才用群組的；都沒有＝不限（null）。跟後端 pricing.js maxOf 同一條規則
+function maxSelectFor_(gKey) {
+  const g = OPTION_GROUPS[gKey];
+  if (!g || g.type === 'single') return null;
+  const key = currentModal && currentModal.item ? currentModal.cat + '||' + currentModal.item.name : '';
+  const linked = key && ((ITEM_GROUPS_MAP[key] || []).includes(gKey) || (ITEM_COMBO_GROUPS_MAP[key] || []).includes(gKey));
+  const im = linked && ITEM_MAX_SELECT_MAP[key] ? Number(ITEM_MAX_SELECT_MAP[key][gKey]) : 0;
+  if (im >= 1) return im;
+  return Number(g.maxSelect) >= 1 ? Number(g.maxSelect) : null;
+}
 
 // 分類 -> 適用選項群組（各麵包家族分類已各自精修於CATEGORY_GROUPS，飲品家族/套餐另外處理）
 // 11-26 (12h-14) 第二步：飲料分類只看後台分類有勾「飲料」的（menuCmsData.drinkCategories），applyMenuCmsData_ 讀到菜單時就地換成勾選的；
@@ -1664,6 +1675,7 @@ function applyMenuCmsData_(data) {
   OPTION_GROUPS = data.optionGroups;
   ITEM_GROUPS_MAP = data.itemGroups;
   ITEM_COMBO_GROUPS_MAP = data.itemComboGroups || {};
+  ITEM_MAX_SELECT_MAP = data.itemMaxSelect || {};   // 12-01 品項自己的「最多選幾項」（多店化 SQL 65）
   rebuildDrinkComboDerivedData_();
 }
 
@@ -3488,6 +3500,33 @@ function renderOptionGroup(container, gKey) {
       updateItemModalTotal();
     };
   });
+  // 12-01 多選最多選幾項：標題寫「最多 N 種」＋已選幾個；選滿後其他沒勾的變灰點不下去（售完本來就鎖住的不動）
+  const maxSel = maxSelectFor_(gKey);
+  if (maxSel) {
+    const head = wrap.firstElementChild;
+    const cnt = document.createElement('span');
+    cnt.style.cssText = 'margin-left:6px;font-size:0.8rem;color:var(--muted);';
+    head.appendChild(document.createTextNode('（最多 ' + maxSel + ' 種）'));
+    head.appendChild(cnt);
+    const inputs = [...wrap.querySelectorAll('input')];
+    inputs.forEach(i => { if (i.disabled) i.dataset.soldLock = '1'; });
+    wrap.dataset.maxSelect = String(maxSel);
+    wrap._applyMax = () => {
+      const n = inputs.filter(i => i.checked).length;
+      const full = n >= maxSel;
+      inputs.forEach(i => {
+        if (i.dataset.soldLock === '1') return;
+        const lock = full && !i.checked;
+        i.disabled = lock;
+        const lab = i.closest('label');
+        if (lab) lab.style.opacity = lock ? '0.4' : '';
+      });
+      cnt.textContent = '已選 ' + n + '／' + maxSel;
+      cnt.style.color = full ? '#c94f1f' : 'var(--muted)';
+    };
+    inputs.forEach(i => i.addEventListener('change', wrap._applyMax));
+    wrap._applyMax();
+  }
 }
 
 // 尺寸切換(M/L)後，飲品配料選擇要重繪才能反映「有些配料限定尺寸才有賣」(例如茶珠限L)；
@@ -3655,6 +3694,7 @@ function calcModalUnitPrice() {
 }
 
 function updateItemModalTotal() {
+  document.querySelectorAll('[data-max-select]').forEach(w => { if (w._applyMax) w._applyMax(); });   // 12-01 程式改勾選（購物車變更、再點一次還原）後也重算「選滿變灰」
   if (!currentModal) return;
   const unit = calcModalUnitPrice();
   document.getElementById('item-modal-total').textContent = '$' + (unit * currentModal.qty);

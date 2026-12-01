@@ -782,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.3.4","b":13};
+const POS_VERSION_ = {"v":"1.5.0","b":18};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3245,6 +3245,17 @@ function comboOnlyGroupsFor(cat, itemName) {
 // 斷網/API異常時退回localStorage上次成功抓到的快取，避免整個POS功能打不開；兩者都失敗才是真的沒有菜單資料。
 const MENU_CMS_CACHE_KEY = 'abao_pos_menu_cms_cache_v1';
 let ITEM_GROUPS_MAP = {};
+let ITEM_MAX_SELECT_MAP = {};
+// 12-01 多選最多選幾項（同點餐頁 maxSelectFor_、後端 pricing.js maxOf）：這道餐自己有設就用它的，沒有才用群組的；都沒有＝不限
+function posMaxSelectFor_(gKey) {
+  const g = OPTION_GROUPS[gKey];
+  if (!g || g.type === 'single') return null;
+  const key = currentPosModal && currentPosModal.item ? currentPosModal.cat + '||' + currentPosModal.item.name : '';
+  const linked = key && ((ITEM_GROUPS_MAP[key] || []).includes(gKey) || (ITEM_COMBO_GROUPS_MAP[key] || []).includes(gKey));
+  const im = linked && ITEM_MAX_SELECT_MAP[key] ? Number(ITEM_MAX_SELECT_MAP[key][gKey]) : 0;
+  if (im >= 1) return im;
+  return Number(g.maxSelect) >= 1 ? Number(g.maxSelect) : null;
+}
 let COMBO_DRINK_PRICES = {};
 let DRINK_ITEM_CATEGORY = {};
 
@@ -3286,6 +3297,7 @@ function applyMenuCmsData_(data) {
   OPTION_GROUPS = data.optionGroups;
   ITEM_GROUPS_MAP = data.itemGroups;
   ITEM_COMBO_GROUPS_MAP = data.itemComboGroups || {};
+  ITEM_MAX_SELECT_MAP = data.itemMaxSelect || {};   // 12-01 品項自己的「最多選幾項」（多店化 SQL 65）
   rebuildDrinkComboDerivedData_();
 }
 
@@ -4112,6 +4124,33 @@ function renderPosOptionGroup(container, gKey) {
       updatePosItemModalTotal();
     };
   });
+  // 12-01 多選最多選幾項：標題寫「最多 N 種」＋已選幾個；選滿後其他沒勾的變灰點不下去（售完本來就鎖住的不動）
+  const maxSel = posMaxSelectFor_(gKey);
+  if (maxSel) {
+    const head = wrap.firstElementChild;
+    const cnt = document.createElement('span');
+    cnt.style.cssText = 'margin-left:6px;font-size:0.8rem;color:var(--muted);';
+    head.appendChild(document.createTextNode('（最多 ' + maxSel + ' 種）'));
+    head.appendChild(cnt);
+    const inputs = [...wrap.querySelectorAll('input')];
+    inputs.forEach(i => { if (i.disabled) i.dataset.soldLock = '1'; });
+    wrap.dataset.maxSelect = String(maxSel);
+    wrap._applyMax = () => {
+      const n = inputs.filter(i => i.checked).length;
+      const full = n >= maxSel;
+      inputs.forEach(i => {
+        if (i.dataset.soldLock === '1') return;
+        const lock = full && !i.checked;
+        i.disabled = lock;
+        const lab = i.closest('label');
+        if (lab) lab.style.opacity = lock ? '0.4' : '';
+      });
+      cnt.textContent = '已選 ' + n + '／' + maxSel;
+      cnt.style.color = full ? '#c94f1f' : 'var(--muted)';
+    };
+    inputs.forEach(i => i.addEventListener('change', wrap._applyMax));
+    wrap._applyMax();
+  }
 }
 
 function refreshPosDrinkToppingIfPresent() {
@@ -4324,6 +4363,7 @@ function calcPosModalUnitPrice() {
 }
 
 function updatePosItemModalTotal() {
+  document.querySelectorAll('[data-max-select]').forEach(w => { if (w._applyMax) w._applyMax(); });   // 12-01 程式改勾選（購物車變更還原）後也重算「選滿變灰」
   if (!currentPosModal) return;
   const unit = calcPosModalUnitPrice();
   document.getElementById('pos-item-modal-total').textContent = '$' + (unit * currentPosModal.qty);
