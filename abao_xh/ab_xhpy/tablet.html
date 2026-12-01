@@ -782,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.3.2","b":11};
+const POS_VERSION_ = {"v":"1.3.3","b":12};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -903,15 +903,20 @@ function showPosDeviceBanner_(show) { const b = document.getElementById('pos-dev
 let posDeviceActivating_ = false;
 function activatePosDevice_() {
   if (posDeviceActivating_) return;
+  // 12-01 (8e) 老闆定：啟用時先幫這台取名字（後台「POS管理 → 資料版本／備份」平板清單顯示，分得出是哪台）；按取消＝不啟用
+  const raw = prompt('這台平板叫什麼名字？\n（後台的平板清單會顯示，例如：櫃檯、內場、外帶區）', '櫃檯');
+  if (raw === null) return;
+  const label = String(raw).trim().slice(0, 20);
+  if (!label) { alert('請幫這台平板取個名字（例如：櫃檯、內場）'); return; }
   posDeviceActivating_ = true;
-  openPosStaffPinPrompt_('啟用這台平板（需要店長或老闆 PIN）', (name, pin) => {
+  openPosStaffPinPrompt_('啟用這台平板「' + label + '」（需要店長或老闆 PIN）', (name, pin) => {
     posDeviceActivating_ = false;
     if (!name) { alert('尚未設定POS夥伴，請先到POS後台「POS管理」建立店長／老闆'); return; }
-    apiPost({ action: 'posDeviceActivate', storeId: STORE_ID, staffName: name, staffPin: pin }).then(d => {
+    apiPost({ action: 'posDeviceActivate', storeId: STORE_ID, staffName: name, staffPin: pin, label }).then(d => {
       if (d.status !== 'ok') { alert(d.message || '啟用失敗'); return; }
       setPosDeviceToken_(d.token);
       showPosDeviceBanner_(false);
-      alert('這台平板已啟用（' + d.by + '），一年內不用再輸入');
+      alert('這台平板「' + (d.label || label) + '」已啟用（' + d.by + '），一年內不用再輸入');
     }).catch(() => alert('網路異常，請稍後再試'));
   }, '店長', () => { posDeviceActivating_ = false; });
 }
