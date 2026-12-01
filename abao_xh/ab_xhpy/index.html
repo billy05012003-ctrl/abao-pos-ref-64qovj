@@ -24,16 +24,27 @@
     color: var(--text);
     padding-bottom: 90px;
   }
+  /* 12-01 老闆定：頁首改一行「☰ 分類　店名　到店自取」，高度固定 46px（分類列 sticky top 跟著改 46px） */
   header {
     background: var(--brand);
     color: #fff;
-    padding: 16px;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 0 12px 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     position: sticky;
     top: 0;
     z-index: 10;
   }
-  header h1 { margin: 0; font-size: 1.2rem; }
-  header p { margin: 4px 0 0; font-size: 0.8rem; opacity: 0.9; }
+  header h1 { margin: 0; font-size: 1.05rem; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cat-menu-btn { flex: none; display: flex; align-items: center; gap: 3px; background: none; border: none; color: #fff; cursor: pointer; padding: 6px; line-height: 1; white-space: nowrap; font-family: inherit; }
+  #cat-menu-btn .ic { font-size: 1.3rem; }
+  #cat-menu-btn .lb { font-size: 0.85rem; }
+  header .hd-tag { flex: none; white-space: nowrap; font-size: 0.7rem; border: 1px solid rgba(255,255,255,.65); border-radius: 999px; padding: 1px 8px; opacity: .95; }
+  #store-switch { flex: none; }
+  @media (max-width: 340px) { header .hd-tag { display: none; } }
   .notice {
     background: #fff3e0;
     border: 1px solid #ffd699;
@@ -50,7 +61,7 @@
     background: #fff;
     border-bottom: 1px solid var(--border);
     position: sticky;
-    top: 68px;
+    top: 46px;
     z-index: 9;
     -webkit-overflow-scrolling: touch;
   }
@@ -114,20 +125,29 @@
     cursor: pointer;
   }
   .item button.add:active { background: var(--brand-dark); }
+  /* 12-01 老闆定：購物車從整條改成圓形浮動鈕（🛒＋數量、不顯示金額），放在品名和「加入」中間；沒買東西不顯示 */
   #cart-bar {
     position: fixed;
-    bottom: 0; left: 0; right: 0;
+    bottom: 16px; right: 84px;
+    width: 52px; height: 52px;
+    border-radius: 50%;
     background: var(--brand);
     color: #fff;
-    padding: 12px 16px;
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
     cursor: pointer;
-    box-shadow: 0 -2px 10px rgba(0,0,0,0.15);
+    z-index: 14;
+    box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(0,0,0,0.25);
+    transition: scale .08s, filter .08s;
   }
-  #cart-bar span.count { background: #fff; color: var(--brand); border-radius: 999px; padding: 2px 8px; font-size: 0.8rem; margin-right: 8px; }
-  #cart-bar strong { font-size: 1rem; }
+  #cart-bar.empty { display: none; }
+  #cart-bar:active { scale: .94; filter: brightness(.92); }
+  #cart-bar .fab-ic { font-size: 1.45rem; line-height: 1; }
+  #cart-bar span.count { position: absolute; top: -5px; right: -5px; background: #fff; color: var(--brand); border: 1.5px solid var(--brand); border-radius: 999px; min-width: 20px; padding: 0 5px; box-sizing: border-box; font-size: 0.78rem; font-weight: 700; line-height: 18px; text-align: center; }
+  #cart-bar strong { display: none; }
+  #cart-bar.bump { animation: cartBump1201 .35s ease-out; }
+  @keyframes cartBump1201 { 0% { scale: 1; } 40% { scale: 1.18; } 100% { scale: 1; } }
   .overlay {
     display: none;
     position: fixed; inset: 0;
@@ -220,7 +240,8 @@
   #home-tabbar button .ht-ic { font-size: 1.25rem; line-height: 1.2; }
   #home-tabbar button.on { color: var(--brand); font-weight: 700; }
   #home-tabbar .ht-badge { position: absolute; top: 3px; left: calc(50% + 8px); background: var(--brand); color: #fff; border-radius: 999px; font-size: 0.65rem; min-width: 16px; padding: 0 4px; line-height: 16px; display: none; }
-  body.home-tabs #cart-bar { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #home-tabbar .ht-badge.perk { background: #d93025; font-weight: 700; }   /* 12-01 老闆定：會員好康＝今天有幾個活動（紅底白字） */
+  body.home-tabs #cart-bar { bottom: calc(66px + env(safe-area-inset-bottom)); }
   body.home-tabs.tab-new #home-pane-new, body.home-tabs.tab-perk #home-pane-perk, body.home-tabs.tab-mine #home-pane-mine { display: block; }
   /* 我的訂單(10-08)：個人紀錄／揪團紀錄 */
   .mo-tabs { display: flex; gap: 8px; margin: 2px 0 12px; }
@@ -403,12 +424,11 @@
 <body>
 
 <header>
-  <button id="cat-menu-btn" onclick="openCategoryMenu()" aria-label="餐點分類" style="position:absolute; left:12px; top:14px; background:none; border:none; color:#fff; font-size:1.4rem; cursor:pointer; padding:4px 6px; line-height:1;">☰</button>
+  <button id="cat-menu-btn" onclick="openCategoryMenu()" aria-label="餐點分類"><span class="ic">☰</span><span class="lb">分類</span></button>
   <!-- 2026-09-27 老闆指示拿掉「🎫 我的兌換券」查詢(只要輸入手機就能看別人的資料)；LINE 登入做好後改成「我的會員」頁 -->
-  <div style="padding-left:34px; padding-right:34px;">
-    <h1 data-store="displayName">A-Bao溪湖培英店</h1>
-    <p>線上預訂・到店自取<a id="store-switch" href="javascript:void(0)" onclick="switchStore_()" style="display:none; margin-left:10px; color:#fff; border:1px solid rgba(255,255,255,.75); border-radius:12px; padding:4px 12px; text-decoration:none; white-space:nowrap; line-height:1.2;">⇄ 換店</a></p>
-  </div>
+  <h1 data-store="displayName">A-Bao溪湖培英店</h1>
+  <span class="hd-tag">到店自取</span>
+  <a id="store-switch" href="javascript:void(0)" onclick="switchStore_()" style="display:none; color:#fff; border:1px solid rgba(255,255,255,.75); border-radius:12px; padding:3px 10px; text-decoration:none; white-space:nowrap; line-height:1.2; font-size:0.78rem;">⇄ 換店</a>
 </header>
 <div id="home-pane-new" class="home-pane"></div>
 <div id="home-pane-perk" class="home-pane"></div>
@@ -543,7 +563,7 @@
 
 <nav id="home-tabbar">
   <button type="button" id="home-tab-new" onclick="switchHomeTab_('new')"><span class="ht-ic">✨</span>新品推薦</button>
-  <button type="button" id="home-tab-perk" onclick="switchHomeTab_('perk')"><span class="ht-ic">🎁</span>會員好康</button>
+  <button type="button" id="home-tab-perk" onclick="switchHomeTab_('perk')"><span class="ht-ic">🎁</span>會員好康<span class="ht-badge perk" id="home-tab-perk-badge"></span></button>
   <button type="button" id="home-tab-order" onclick="switchHomeTab_('order')"><span class="ht-ic">🛒</span>線上點餐<span class="ht-badge" id="home-tab-badge"></span></button>
   <button type="button" id="home-tab-mine" onclick="switchHomeTab_('mine')"><span class="ht-ic">📋</span>我的訂單</button>
 </nav>
@@ -551,8 +571,8 @@
   <div class="sheet" id="home-detail-body"></div>
 </div>
 
-<div id="cart-bar" onclick="openCart()">
-  <div><span class="count" id="cart-count">0</span>查看購物車</div>
+<div id="cart-bar" class="empty" onclick="openCart()" role="button" aria-label="查看購物車">
+  <span class="fab-ic">🛒</span><span class="count" id="cart-count">0</span>
   <strong id="cart-total-bar">$0</strong>
 </div>
 
@@ -4186,8 +4206,15 @@ function editCartLine(lineKey) {
 function updateCartBar() {
   syncActGifts_();   // 活動贈品(週四雞塊)跟著購物車自動加/拿掉
   const count = cart.reduce((s, c) => s + c.qty, 0);
-  document.getElementById('cart-count').textContent = count;
+  const cntEl = document.getElementById('cart-count'), barDiv = document.getElementById('cart-bar');
+  const prev = Number(cntEl.textContent) || 0;
+  cntEl.textContent = count;
   document.getElementById('cart-total-bar').textContent = '$' + cartDue_().due;   // 已扣兌換券/會員權益
+  // 12-01：沒買東西不顯示；數量變多時彈一下，讓顧客知道有加進去
+  if (barDiv) {
+    barDiv.classList.toggle('empty', count <= 0);
+    if (count > prev) { barDiv.classList.remove('bump'); void barDiv.offsetWidth; barDiv.classList.add('bump'); }
+  }
   if (HOME_TABS_ON) updateHomeTabBadge_(count);
 }
 
@@ -5803,7 +5830,7 @@ function initHomeTabs_() {
   const want = URL_PARAMS_.get('tab');
   const busy = URL_PARAMS_.get('g') || URL_PARAMS_.get('mpgreturn');
   switchHomeTab_(!busy && (want === 'new' || want === 'perk' || want === 'mine') ? want : 'order', true);
-  promoSettingsReady.then(() => { homeDataReady_ = true; renderHomeNewPane_(); renderHomePerkPane_(); });
+  promoSettingsReady.then(() => { homeDataReady_ = true; renderHomeNewPane_(); renderHomePerkPane_(); updatePerkBadge_(); });
 }
 function switchHomeTab_(tab, noScroll) {
   homeTab_ = tab;
@@ -5811,14 +5838,23 @@ function switchHomeTab_(tab, noScroll) {
   document.body.classList.add('tab-' + tab);
   ['new', 'perk', 'order', 'mine'].forEach(t => document.getElementById('home-tab-' + t).classList.toggle('on', t === tab));
   if (tab === 'perk') renderHomePerkPane_();   // 跨過午夜、剛驗證完會員都重算一次
+  updatePerkBadge_();   // 12-01：跨過午夜切分頁時紅色數字跟著換
   if (tab === 'mine') loadMyOrders_(false);    // 我的訂單(10-08)：20 秒內切回來不重讀
   if (!noScroll) window.scrollTo(0, 0);
 }
 function updateHomeTabBadge_(count) {
+  // 12-01 老闆定：「線上點餐」分頁不顯示數量（購物車改右下浮動圓鈕、上面就有數量）
   const b = document.getElementById('home-tab-badge');
+  if (b) b.style.display = 'none';
+}
+// 12-01 老闆定：「會員好康」紅色數字＝今天有幾個活動（跟會員好康頁「● 進行中 N」同一套算法），沒有就不顯示
+function updatePerkBadge_() {
+  const b = document.getElementById('home-tab-perk-badge');
   if (!b) return;
-  b.textContent = count;
-  b.style.display = count > 0 ? 'block' : 'none';
+  let n = 0;
+  if (homeDataReady_) { const t = todayYmd_(); n = HOME_ACTS.filter(a => a.status !== '停用' && (a.dates || []).indexOf(t) !== -1).length; }
+  b.textContent = n;
+  b.style.display = n > 0 ? 'block' : 'none';
 }
 // ---------- 我的訂單(10-08，規格 我的訂單設計_2026-10-08.md)：個人紀錄／揪團紀錄＋再點一次 ----------
 // 後端 myOrders 自己驗 LINE 通行證、只回本人最近 30 天的資料；門市單、揪團單只能看，一般線上單有點餐選擇快照才能再點一次
