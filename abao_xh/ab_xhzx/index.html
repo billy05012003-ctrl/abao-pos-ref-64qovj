@@ -700,8 +700,9 @@
     <div id="confirm-view">
       <h2>訂單完成</h2>
       <div class="order-no" id="order-no"></div>
-      <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。如需協助請來電<span data-store-svc>客服 0909-504662</span>。</p>
+      <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。</p>
       <p id="confirm-wait-tip" style="font-size:0.85rem;color:#a3620a;margin:-4px 0 8px;font-weight:600;">店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。</p>
+      <div id="confirm-store" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fffaf5;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <pre id="order-summary"></pre>
       <button class="btn-primary" onclick="closeAll()">完成，關閉視窗</button>
       <button type="button" id="confirm-mine-btn" onclick="closeAll(); openMyOrdersTab_()" style="display:block;width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);background:#fff;border-radius:10px;font-weight:700;color:var(--brand);">查看我的訂單</button>
@@ -858,10 +859,29 @@ try { STORE_PROFILE_ = JSON.parse(localStorage.getItem(STORE_PROFILE_KEY_) || 'n
 function applyStoreProfile_(p) {
   if (p && p.storeId) { STORE_PROFILE_ = p; try { localStorage.setItem(STORE_PROFILE_KEY_, JSON.stringify(p)); } catch (e) {} }
   const prof = STORE_PROFILE_;
-  if (!prof && STORE_ID === 'meibao') return;
+  if (!prof && STORE_ID === 'meibao') { renderConfirmStore_(); return; }
   document.querySelectorAll('[data-store]').forEach(el => { el.textContent = prof ? (prof[el.dataset.store] || '') : ''; });
   document.querySelectorAll('[data-store-svc]').forEach(el => { el.textContent = svcText_(); });
   if (prof && prof.displayName) document.title = prof.displayName + '｜線上點餐';
+  renderConfirmStore_();
+}
+// 12-01 (19l) 訂單完成頁：取餐門市＋地址（開地圖）＋電話（點了直接撥）。都讀這間店自己的門市資料（不寫死培英）；
+//   電話先用門市電話、沒填才用客服電話；培英第一次來還沒存過門市資料時，用頁尾原本寫的店名／地址
+function renderConfirmStore_() {
+  const box = document.getElementById('confirm-store');
+  if (!box) return;
+  const p = STORE_PROFILE_ || {};
+  const foot = k => { if (STORE_PROFILE_) return ''; const el = document.querySelector('#site-footer [data-store="' + k + '"]'); return el ? el.textContent.trim() : ''; };   // 只有完全沒門市資料時才借頁尾（培英第一次來）
+  const name = p.displayName || foot('displayName');
+  const addr = p.address || foot('address');
+  const phone = p.storePhone || svcPhone_();
+  if (!addr && !phone) { box.style.display = 'none'; return; }
+  const tel = String(phone || '').replace(/[^\d+]/g, '');
+  const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(((name || '') + ' ' + addr).trim());
+  box.innerHTML = `<div style="font-weight:700;">📍 取餐門市：${escapeHtml_(name || '本店')}</div>`
+    + (addr ? `<div style="color:#555;">${escapeHtml_(addr)}　<a href="${map}" target="_blank" rel="noopener" style="color:var(--brand-dark);font-weight:700;white-space:nowrap;">看地圖 ›</a></div>` : '')
+    + (tel ? `<a href="tel:${tel}" style="display:block;margin-top:8px;padding:9px;border:1px solid var(--brand);border-radius:10px;text-align:center;color:var(--brand-dark);font-weight:700;text-decoration:none;">📞 打電話給門市 ${escapeHtml_(phone)}</a>` : '');
+  box.style.display = '';
 }
 function svcPhone_() { return (STORE_PROFILE_ && STORE_PROFILE_.servicePhone) || (STORE_ID === 'meibao' ? '0909-504662' : ''); }
 function svcText_() { const p = svcPhone_(); return p ? '客服 ' + p : '門市'; }
@@ -4616,7 +4636,7 @@ function completeOrderConfirmation_(ctx, skipConfirmPayment) {
     document.getElementById('order-no').textContent = shownNo;
     document.getElementById('order-summary').textContent = String(ctx.summary || '').split(ctx.orderNo).join(shownNo);
     const msg = document.getElementById('confirm-msg');
-    if (msg && ctx.payAtPickup) msg.textContent = '訂單已成立，請於取餐時完成付款。如需協助請來電' + svcText_() + '。';
+    if (msg && ctx.payAtPickup) msg.textContent = '訂單已成立，請於取餐時完成付款。';   // 12-01 (19l) 老闆：拿掉「如需協助請來電客服…」，電話看下面「打電話給門市」
     document.getElementById('confirm-view').style.display = 'block';
     showFriendPromo_();
   };
