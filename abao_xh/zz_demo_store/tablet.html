@@ -784,7 +784,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.2.2","b":7};
+const POS_VERSION_ = {"v":"1.3.2","b":11};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2146,6 +2146,24 @@ function confirmCloseRegister() {
   const staffName = document.getElementById('close-register-staff-select').value;
   const staffPin = document.getElementById('close-register-staff-pin').value.trim();
   if (closeRegisterStaffConfigured_ && (!staffName || !staffPin)) { alert('請選擇店長/老闆姓名並輸入PIN碼'); return; }
+  // 12-01 (17g) 老闆定：還有外送平台沒打烊補登 → 先跳視窗確認（第一天夥伴看到橘色框還是直接關帳，報表少了外送平台）；
+  // 按「取消」直接帶去打烊補登；讀不到（網路、SQL）就不擋，照原本流程
+  qoCloseLeftNow_().then(left => {
+    if (left.length && !confirm('⚠️ 外送平台今天還沒打烊補登：' + left.join('、') + '\n\n'
+      + '沒補登的話，報表的外送平台只會算白天有登記的單；過了今天就不能補。\n\n'
+      + '按「取消」→ 先去打烊補登\n按「確定」→ 不補，直接關帳')) { qoGoClose_(); return; }
+    confirmCloseRegisterGo_(staffName, staffPin);
+  });
+}
+// 現在還沒打烊補登的外送平台（關帳按下去當下重讀一次；讀不到回空陣列＝不擋）
+function qoCloseLeftNow_() {
+  const srcs = quickSourcesOn_();
+  if (!srcs.length) return Promise.resolve([]);
+  return apiGet({ action: 'quickDay', storeId: STORE_ID })
+    .then(d => (d && d.status === 'ok' ? srcs.filter(src => !qoLastClose_(d, src)) : []))
+    .catch(() => []);
+}
+function confirmCloseRegisterGo_(staffName, staffPin) {
   if (!confirm('確定要關帳嗎？今天還卡著的待收款/待付款訂單會全部作廢，此動作無法復原。')) return;
   apiPost({ action: 'closeRegister', storeId: STORE_ID, staffName, staffPin }).then(data => {
     if (data.status !== 'ok') { alert(data.message || '關帳失敗'); return; }
