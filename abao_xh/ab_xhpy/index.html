@@ -356,7 +356,7 @@
   .si-block .si-k { font-weight: 700; margin-top: 12px; }
   .si-rules { white-space: pre-line; font-size: 0.92rem; line-height: 1.8; }
   #pickup-time-grid, #group-pickup-time-grid, #top-pickup-time-grid { display: flex; flex-wrap: wrap; gap: 6px; max-height: 200px; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
-  .time-slot-btn { flex: 0 0 auto; min-width: 68px; padding: 8px 6px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 0.88rem; cursor: pointer; text-align: center; }
+  .time-slot-btn { flex: 0 0 auto; min-width: 68px; padding: 11px 6px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 1.05rem; cursor: pointer; text-align: center; }
   .time-slot-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
   .time-slot-btn:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
   #confirm-view { display: none; text-align: center; padding: 10px 0; }
@@ -387,7 +387,18 @@
   }
   /* 資安健檢 R4 補 B：備註打到要加價的選項時的提醒 */
   .note-unpaid-warn { margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: #fff8e6; color: #8a5300; font-size: 0.8rem; line-height: 1.45; }
+  /* press-feedback-1201：12-01 老闆定，三個畫面所有按鍵按下縮一下、變深（用 scale 屬性，不蓋掉原本的 transform） */
+  button:not(:disabled), .hp-card { transition: scale .08s, filter .08s; }
+  button:not(:disabled):active, .hp-card:active { scale: .96; filter: brightness(.92); }
+  /* breath-1201：12-01 老闆定呼吸光只加兩處——套餐飲料「餐點特製」（還沒設定）、結帳／揪團「同意條款」（還沒勾）；一個畫面最多一個 */
+  @keyframes breath1201 { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 99, 44, 0.45); } 50% { box-shadow: 0 0 0 7px rgba(232, 99, 44, 0); } }
+  .breath-1201, #agree-terms-row:has(#agree-terms:not(:checked)), #group-agree-row:has(#group-agree-terms:not(:checked)) { animation: breath1201 1.6s ease-in-out infinite; }
+  #agree-terms-row, #group-agree-row { border-radius: 10px; padding: 6px 8px; }
+  .drink-pill-1201 { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--brand); background: #fff4ec; text-decoration: none; line-height: 1.5; transition: scale .08s, filter .08s; }
+  .drink-pill-1201:active { scale: .96; filter: brightness(.92); }
+  @media (prefers-reduced-motion: reduce) { .breath-1201, #agree-terms-row, #group-agree-row { animation: none !important; } }
 </style>
+
 </head>
 <body>
 
@@ -490,9 +501,9 @@
       <h2 style="margin:0;">取餐資訊</h2>
       <button type="button" onclick="closePickupPicker_()" style="border:none; background:none; font-size:1.4rem; cursor:pointer; padding:0 4px; line-height:1;">✕</button>
     </div>
-    <label style="display:block;font-size:0.85rem;margin:0 0 4px;color:var(--muted);">取餐人姓名</label>
+    <label style="display:block;font-size:0.95rem;margin:0 0 4px;color:#555;">取餐人姓名</label>
     <input type="text" id="cust-name" maxlength="20" autocomplete="name" oninput="updatePickupBar_()" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.95rem;margin-bottom:10px;">
-    <label style="display:block;font-size:0.85rem;margin:0 0 4px;color:var(--muted);">取餐時間（自取）</label>
+    <label style="display:block;font-size:0.95rem;margin:0 0 4px;color:#555;">取餐時間（自取）</label>
     <select id="top-pickup-date" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.95rem;margin-bottom:8px;"></select>
     <input type="hidden" id="top-pickup-time">
     <div id="top-pickup-time-grid"></div>
@@ -3515,7 +3526,7 @@ function openSmallDrinkCustom(drinkName) {
   document.getElementById('drink-modal-title').textContent = drinkName;
   const body = document.getElementById('drink-modal-body');
   body.innerHTML = '';
-  const extraGroups = ['temperature_choice', 'sweetness', 'drink_topping'].filter(gk => (OPTION_GROUPS[gk] || {}).onlineVisible !== false);
+  const extraGroups = drinkCustomGroupsFor_('small_drink', drinkName);
   currentModal.comboDrinkExtraGroups = extraGroups;
   extraGroups.forEach(gk => renderOptionGroup(body, gk));
   updateItemModalTotal();
@@ -3756,7 +3767,10 @@ function wizMissing_(step) {
   const m = currentModal;
   if (step.key === 'x1' && !m.x1 && !m.wiz.none.x1) return '請選一項，不需要的話請勾「無須加價購」';
   if (step.key === 'x1sauce' && !((m.x1Sauces || {})[step.group] || []).length && !m.wiz.none['x1s:' + step.group]) return '請選擇「' + step.group + '」，不需要的話請勾「無須加價購」';
-  if (WIZ_DRINK_GROUPS.includes(step.key) && (m.groups[step.key] || []).length && !m.drinkDone) return '請按飲料下面的「餐點特製」選好冰塊甜度';
+  if (WIZ_DRINK_GROUPS.includes(step.key) && (m.groups[step.key] || []).length && !m.drinkDone) {
+    const dn = (m.groups[step.key] || [])[0], dp = step.key === 'combo_drink' ? COMBO_DRINK_PRICES[dn] : null;
+    return '請按飲料下面的「餐點特製」選好' + (drinkNeedText_(step.key, dn, !!(dp && dp.single == null)) || '飲料設定');
+  }
   for (const gk of (step.gkeys || [])) {
     const g = OPTION_GROUPS[gk] || {};
     const sel = m.groups[gk] || [];
@@ -3819,6 +3833,20 @@ function wizClearStep_(step) {
   updateItemModalTotal();
 }
 // 飲料那一步：選了的飲料下面放「冰塊甜度（必選）›」，一定要按它設定(2026-09-28老闆定案)；設定完顯示選了什麼、可再按修改
+// 12-01 (17c) 易用性：「餐點特製」視窗裡要選哪些群組（視窗和下面的必選提示共用，提示照客製化資料庫的名稱和必選）
+function drinkCustomGroupsFor_(gk, drinkName) {
+  if (gk === 'combo_drink') return drinkGroupsFor(drinkName);
+  return ['temperature_choice', 'sweetness', 'drink_topping'].filter(k => (OPTION_GROUPS[k] || {}).onlineVisible !== false);
+}
+// 必選提示文字：例「份量、冰量、甜度」（群組名稱去掉「選擇」和括號說明；沒有必選的回空字串）
+function drinkNeedText_(gk, drinkName, needSize) {
+  const names = drinkCustomGroupsFor_(gk, drinkName)
+    .filter(k => OPTION_GROUPS[k] && OPTION_GROUPS[k].required)
+    .map(k => String(OPTION_GROUPS[k].label || '').replace(/[（(].*$/, '').replace(/選擇$/, '').trim())
+    .filter(Boolean);
+  if (needSize) names.unshift('份量');
+  return names.join('、');
+}
 function wizOpenDrinkCustom_(gk) {
   const name = (currentModal.groups[gk] || [])[0];
   if (!name) return;
@@ -3841,11 +3869,13 @@ function wizUpdateDrinkLink_() {
   // 樣式參照麥當勞：選了的飲料下面一個藍色底線「餐點特製」連結；沒設定時標必選，設定完顯示選了什麼
   const info = done
     ? `<span style="color:var(--muted);font-size:0.8rem;">${escapeHtml_((needSize && m.comboDrinkSize ? m.comboDrinkSize.toUpperCase() + '・' : '') + (picks.join('、') || '已設定'))}</span>　`
-    : `<span style="color:#c94f1f;font-size:0.78rem;">（必選：${needSize ? '份量、' : ''}冰塊甜度）</span>`;
+    : (t => `<span style="color:#c94f1f;font-size:0.88rem;">${t ? '必選：' + escapeHtml_(t) : '請點開設定'}</span>`)(drinkNeedText_(gk, sel, needSize));
   const div = document.createElement('div');
   div.className = 'wiz-drink-link';
   div.style.cssText = 'grid-column:1/-1;margin:2px 0 8px 26px;';
-  div.innerHTML = `${done ? info : ''}<a href="javascript:void(0)" onclick="wizOpenDrinkCustom_('${gk}')" style="color:#1a6fd1;text-decoration:underline;font-size:0.9rem;">餐點特製</a>${done ? '' : info}`;
+  div.innerHTML = done
+    ? `${info}<a href="javascript:void(0)" onclick="wizOpenDrinkCustom_('${gk}')" style="text-decoration:none;"><span style="color:#1a6fd1;text-decoration:underline;font-size:0.95rem;">餐點特製</span></a>`
+    : `<a href="javascript:void(0)" onclick="wizOpenDrinkCustom_('${gk}')" class="drink-pill-1201 breath-1201"><span style="color:#1a6fd1;font-weight:600;font-size:0.95rem;">餐點特製 ›</span> ${info}</a>`;
   label.insertAdjacentElement('afterend', div);
 }
 
@@ -6525,5 +6555,6 @@ function applyItemAvailability(ready) {
   }).catch(err => console.warn('讀取品項上下架狀態失敗（不影響點餐，全部視為供應中）', err));
 }
 </script>
+<script>document.addEventListener('touchstart', function () {}, { passive: true }); /* press-feedback-1201：iPhone 要有 touchstart 才會顯示按下樣式（放最後面：產生正式部署檔.mjs 只換第一個 script 前面的店名） */</script>
 </body>
 </html>

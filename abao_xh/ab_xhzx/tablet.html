@@ -157,7 +157,12 @@
   .pmg-kv div:nth-child(odd) { color:var(--muted); }
   .soon-card { opacity:.6; border:1px dashed #ccc; }
   .tag-printed { display:inline-block; font-size:0.72rem; padding:1px 6px; border-radius:4px; background:#fdecea; color:#a32d2d; margin-left:4px; }
+  /* press-feedback-1201：12-01 老闆定，三個畫面所有按鍵按下縮一下、變深（用 scale 屬性，不蓋掉原本的 transform） */
+  button:not(:disabled), .pos-grid-card, .pmg-tile { transition: scale .08s, filter .08s; }
+  button:not(:disabled):active, .pos-grid-card:active, .pmg-tile:active { scale: .96; filter: brightness(.92); }
 </style>
+<script>document.addEventListener('touchstart', function () {}, { passive: true }); /* press-feedback-1201：iPhone 要有 touchstart 才會顯示按下樣式 */</script>
+
 </head>
 <body>
 <script>
@@ -777,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.2.1","b":6};
+const POS_VERSION_ = {"v":"1.2.2","b":7};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
