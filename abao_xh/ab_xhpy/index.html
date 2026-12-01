@@ -3443,9 +3443,16 @@ function renderOptionGroup(container, gKey) {
       // 大麥的單選可以再點一次取消，原生radio做不到，用mousedown記錄點擊前狀態來模擬
       // 注意：瀏覽器在click事件派發完後，若呼叫了preventDefault，會用「取消前狀態」還原checked，
       // 這會把我們手動設的checked=false蓋回true——所以要延到下一輪tick（setTimeout 0）再改，才不會被蓋掉
-      inp.addEventListener('mousedown', () => { inp.dataset.wasChecked = inp.checked ? '1' : ''; });
+      // 12-01 (19j) 修正：原本 mousedown 掛在圓圈上，點文字不會記錄→沿用上一次的舊紀錄（點圓圈取消後再點文字選不起來、點文字取消不了）；
+      //   改成按到整列（圓圈或文字）就記錄，每次 click 用完就清掉，不留舊紀錄
+      const rowEl = inp.closest('label') || inp;
+      const noteWas = () => { inp.dataset.wasChecked = inp.checked ? '1' : ''; };
+      rowEl.addEventListener('pointerdown', noteWas);
+      rowEl.addEventListener('mousedown', noteWas);
       inp.addEventListener('click', (e) => {
-        if (inp.dataset.wasChecked === '1') {
+        const was = inp.dataset.wasChecked === '1';
+        inp.dataset.wasChecked = '';
+        if (was) {
           e.preventDefault();
           setTimeout(() => {
             inp.checked = false;
