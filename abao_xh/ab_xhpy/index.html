@@ -131,20 +131,25 @@
     bottom: 16px; right: 84px;
     width: 52px; height: 52px;
     border-radius: 50%;
-    background: var(--brand);
-    color: #fff;
+    background: rgba(255, 240, 230, 0.92);
+    border: 2px solid var(--brand);
+    box-sizing: border-box;
+    color: var(--brand);
     display: flex;
     justify-content: center;
     align-items: center;
     cursor: pointer;
     z-index: 14;
-    box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(0,0,0,0.25);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
     transition: scale .08s, filter .08s;
+    touch-action: none;   /* 12-01 可以拖：按在圓鈕上滑＝移動它，不捲頁面 */
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
+  #cart-bar.dragging { scale: 1.08; box-shadow: 0 6px 16px rgba(0,0,0,0.28); cursor: grabbing; }
   #cart-bar.empty { display: none; }
   #cart-bar:active { scale: .94; filter: brightness(.92); }
   #cart-bar .fab-ic { font-size: 1.45rem; line-height: 1; }
-  #cart-bar span.count { position: absolute; top: -5px; right: -5px; background: #fff; color: var(--brand); border: 1.5px solid var(--brand); border-radius: 999px; min-width: 20px; padding: 0 5px; box-sizing: border-box; font-size: 0.78rem; font-weight: 700; line-height: 18px; text-align: center; }
+  #cart-bar span.count { position: absolute; top: -6px; right: -6px; background: #d93025; color: #fff; border: 1.5px solid #fff; border-radius: 999px; min-width: 20px; padding: 0 5px; box-sizing: border-box; font-size: 0.78rem; font-weight: 700; line-height: 18px; text-align: center; }
   #cart-bar strong { display: none; }
   #cart-bar.bump { animation: cartBump1201 .35s ease-out; }
   @keyframes cartBump1201 { 0% { scale: 1; } 40% { scale: 1.18; } 100% { scale: 1; } }
@@ -571,7 +576,7 @@
   <div class="sheet" id="home-detail-body"></div>
 </div>
 
-<div id="cart-bar" class="empty" onclick="openCart()" role="button" aria-label="查看購物車">
+<div id="cart-bar" class="empty" onclick="if (!window.cartFabDragged_) openCart()" role="button" aria-label="查看購物車（可以按住拖到別的位置）">
   <span class="fab-ic">🛒</span><span class="count" id="cart-count">0</span>
   <strong id="cart-total-bar">$0</strong>
 </div>
@@ -4217,6 +4222,60 @@ function updateCartBar() {
   }
   if (HOME_TABS_ON) updateHomeTabBadge_(count);
 }
+
+// 12-01 老闆定：小購物車顧客可以自己拖到別的位置；移超過 8px 才算拖（輕點照樣開購物車）；
+// 位置存這支手機（畫面比例），只能在店名列下面、四格上面，跑出畫面會自動拉回來
+(function cartFabDrag_() {
+  const el = document.getElementById('cart-bar');
+  if (!el || !window.PointerEvent) return;
+  const KEY = 'abao_cartfab_pos_v1', SIZE = 52, GAP = 8;
+  let down = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  const bounds = () => {
+    const hd = document.querySelector('header');
+    const top = (hd ? hd.getBoundingClientRect().bottom : 0) + GAP;
+    const tb = document.getElementById('home-tabbar');
+    const tbH = tb && getComputedStyle(tb).display !== 'none' ? tb.getBoundingClientRect().height : 0;
+    const w = el.offsetWidth || SIZE, h = el.offsetHeight || SIZE;
+    return { minX: GAP, maxX: innerWidth - w - GAP, minY: top, maxY: innerHeight - tbH - h - GAP };
+  };
+  const place = (x, y) => {
+    const b = bounds();
+    x = Math.min(Math.max(x, b.minX), b.maxX); y = Math.min(Math.max(y, b.minY), b.maxY);
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
+    return { x, y };
+  };
+  const restore = () => {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (p && isFinite(p.fx) && isFinite(p.fy)) place(p.fx * innerWidth, p.fy * innerHeight);
+  };
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button > 0) return;
+    const r = el.getBoundingClientRect();
+    down = true; moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) < 8) return;
+    moved = true; el.classList.add('dragging');
+    place(ox + dx, oy + dy);
+  });
+  const end = () => {
+    if (!down) return;
+    down = false;
+    if (!moved) return;
+    el.classList.remove('dragging');
+    const r = el.getBoundingClientRect();
+    try { localStorage.setItem(KEY, JSON.stringify({ fx: r.left / innerWidth, fy: r.top / innerHeight })); } catch (e) {}
+    window.cartFabDragged_ = true; setTimeout(() => { window.cartFabDragged_ = false; }, 80);   // 放開後瀏覽器會補一個 click，不要打開購物車
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  restore();
+  addEventListener('resize', restore);
+})();
 
 function renderCart() {
   syncActGifts_();
