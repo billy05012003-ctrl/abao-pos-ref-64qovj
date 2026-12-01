@@ -784,7 +784,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.3.3","b":12};
+const POS_VERSION_ = {"v":"1.3.4","b":13};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -917,6 +917,7 @@ function activatePosDevice_() {
     apiPost({ action: 'posDeviceActivate', storeId: STORE_ID, staffName: name, staffPin: pin, label }).then(d => {
       if (d.status !== 'ok') { alert(d.message || '啟用失敗'); return; }
       setPosDeviceToken_(d.token);
+      posDeviceLabel_ = d.label || label;
       showPosDeviceBanner_(false);
       alert('這台平板「' + (d.label || label) + '」已啟用（' + d.by + '），一年內不用再輸入');
     }).catch(() => alert('網路異常，請稍後再試'));
@@ -1924,9 +1925,44 @@ function loadPmgCfgStatus_() {
         <div>優惠／會員相關</div><div>${d.promoPublishedAt ? pmgFmtTime_(d.promoPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
         <div>這台平板</div><div>${mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
         ${posVerText_() ? `<div>程式版本</div><div>${escapeHtml_(posVerText_())}</div>` : ''}
+        ${posDeviceToken_() ? `<div>平板名字</div><div><span id="pmg-dev-label" style="color:var(--muted);">讀取中…</span> <button type="button" class="btn" style="padding:4px 12px;font-size:0.8rem;margin-left:6px;border:1px solid #bbb;background:#fff;" onclick="renamePosDevice_()">改名</button></div>` : ''}
       </div>
       <div style="font-size:0.76rem;color:var(--muted);margin-top:8px;">後台發布後 1～2 分鐘內，平板閒置時會自動更新；這裡可以確認有沒有更新到。</div>`;
+    if (posDeviceToken_()) loadPosDeviceLabel_();
   }).catch(() => { box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
+}
+// 12-01 (8e) 平板名字：已啟用的平板在這裡取名字／改名（後台「門市平板有沒有換成新版」清單顯示）
+let posDeviceLabel_ = '';
+function showPosDeviceLabel_() {
+  const el = document.getElementById('pmg-dev-label');
+  if (!el) return;
+  el.textContent = posDeviceLabel_ || '（還沒取）';
+  el.style.color = posDeviceLabel_ ? '' : 'var(--muted)';
+}
+function loadPosDeviceLabel_() {
+  apiPost({ action: 'posDeviceCheck', storeId: STORE_ID }).then(d => {
+    if (d && d.status === 'ok') posDeviceLabel_ = d.label || '';
+    showPosDeviceLabel_();
+  }).catch(() => showPosDeviceLabel_());
+}
+let posDeviceRenaming_ = false;
+function renamePosDevice_() {
+  if (posDeviceRenaming_) return;
+  const raw = prompt('這台平板叫什麼名字？\n（後台的平板清單會顯示，例如：櫃檯、內場、外帶區）', posDeviceLabel_ || '櫃檯');
+  if (raw === null) return;
+  const label = String(raw).trim().slice(0, 20);
+  if (!label) { alert('請幫這台平板取個名字（例如：櫃檯、內場）'); return; }
+  posDeviceRenaming_ = true;
+  openPosStaffPinPrompt_('把這台平板改名為「' + label + '」（需要店長或老闆 PIN）', (name, pin) => {
+    posDeviceRenaming_ = false;
+    if (!name) { alert('尚未設定POS夥伴，請先到POS後台「POS管理」建立店長／老闆'); return; }
+    apiPost({ action: 'posDeviceRename', storeId: STORE_ID, staffName: name, staffPin: pin, label }).then(d => {
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '改名失敗'); return; }
+      posDeviceLabel_ = d.label || label;
+      showPosDeviceLabel_();
+      alert('這台平板改名為「' + posDeviceLabel_ + '」，後台平板清單重新打開就會看到');
+    }).catch(() => alert('網路異常，請稍後再試'));
+  }, '店長', () => { posDeviceRenaming_ = false; });
 }
 
 // POS夥伴管理(2026-09-18新增)：開帳的夥伴下拉選單，讀清單一次快取起來，關帳確認畫面也會用到同一份
