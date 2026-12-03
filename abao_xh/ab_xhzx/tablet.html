@@ -782,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.8.4","b":26};
+const POS_VERSION_ = {"v":"1.9.0","b":27};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2386,6 +2386,7 @@ function applyPromoSettings_(data) {
         ? { mode: 'order', pct: p.amount, exclusive: !!p.exclusive }
         : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
             requireCat: p.requireCat || '', requireItem: p.requireItem || '', exclusive: !!p.exclusive,
+            pairMode: p.pairMode || '', spendStep: Number(p.spendStep) || 0, amount: Number(p.amount) || 0, targetItem2: p.targetItem2 || '',   // 12-04：同款組數上限、冬至每滿額折一份要用
             setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐') };   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
     // 等級優惠(2026-09-25)結帳自動套用，不放成手動按鈕(避免店員再按一次重複折)
     if (p.showAsButton && !isTierPerkPromo_(p) && isPromoInPeriod_(p)) DIRECT_DISCOUNT_TYPES.push(p.name);   // 期間外不顯示按鈕
@@ -2837,7 +2838,7 @@ function selectVoucherToApplyAfterPerm_(voucherId, type) {
     alert(`已套用「${type}」，整張訂單打${pctLabel_(behavior.pct)}`);
   } else {
     if (posCart.length === 0) { alert('購物車是空的，請先選購要套用兌換券的品項'); return; }
-    pendingVoucherForItemPick = { voucherId, type, effect: behavior.effect, minQty: behavior.minQty, pct: behavior.pct };
+    pendingVoucherForItemPick = { voucherId, type, effect: behavior.effect, minQty: behavior.minQty, pct: behavior.pct, amount: behavior.amount };
     showVoucherItemPicker();
   }
 }
@@ -2915,8 +2916,10 @@ function applyVoucherToLine(lineKey) {
     discountAmount = Math.round(base * 0.5); // 週二第二件五折＝其中一件折抵5成
   } else if (v.effect === 'pct') {
     discountAmount = pctDiscount_(base, v.pct); // 自訂折數：其中一件打N折
+  } else if (v.effect === 'amountOff') {
+    discountAmount = Math.min(Number(v.amount) || 0, base); // 12-04 折固定金額（冬至玉米濃湯折 $25），不超過這一份價錢
   } else if (v.effect === 'addOne') {
-    changePosQty(lineKey, 1); // 直接多加一件到購物車
+    changePosQty(lineKey, posAddOneUnits_(lineKey, v.type)); // 直接多加一件到購物車（12-04：第 2 組沒有原價那份就連原價一起加）
     discountAmount = base - 1; // 這一件基準價部分只收$1，加購部分仍全額收
   }
   appliedVouchers.push({ voucherId: v.voucherId, type: v.type, mode: 'item', targetLineKey: lineKey, discountAmount: discountAmount });
@@ -3093,6 +3096,34 @@ function posImplicitAutoAdd_(p) {
 function posReqQty_(b) {
   return posCart.filter(c => (b.requireItem ? c.baseName === b.requireItem : c.cat === b.requireCat) && !(b.setOnly && posLineIsSingle_(c))).reduce((s, c) => s + c.qty, 0);
 }
+// 12-04 (1A) 老闆：同款配對類活動（八大節氣同款六折、加一元多一件、買一送一）同一張單最多按「每人組數」次——
+//   活動「每人」沒填＝1 組（跟線上 homeActPerPerson_ 一樣）；這張券沒綁今天的門市活動＝不限（照舊）。分兩張單擋不住（老闆選 A）
+function posPairCap_(type) {
+  const b = VOUCHER_BEHAVIOR[type] || {};
+  if (b.pairMode !== '同款' && b.pairMode !== '同款同客製化') return 0;
+  const acts = posTodayActsOf_(type);
+  return acts.length ? Math.max(...acts.map(a => (Number(a.perPerson) > 0 ? Number(a.perPerson) : 1))) : 0;
+}
+// 12-04 老闆：加一元多一件按第二次（第 2 組）時，這一列沒有「還沒配對的原價那一份」就自動加「一份原價＋一份 $1」——
+//   一組＝一份原價＋一份 $1；這一列原價份數＝份數−已套用組數，還沒配對的＝份數−2×組數。原本只會多加一份 $1（3 份收 $101）
+function posAddOneUnits_(lineKey, type) {
+  const line = posCart.find(c => c.lineKey === lineKey);
+  if (!line) return 1;
+  const groups = directDiscounts.filter(d => d.targetLineKey === lineKey && d.type === type).length
+    + appliedVouchers.filter(v => v.targetLineKey === lineKey && v.type === type).length;
+  return line.qty - 2 * groups >= 1 ? 1 : 2;
+}
+// 12-04 老闆：冬至玉米濃湯（每滿額折一份）門市也能用——玉米濃湯以外的餐點每滿 $100 折一份、每份折 $25（不超過那一份價錢）；
+//   跟點餐頁 spendOf_／spendUnitDiscount_、後端 discount.js 每滿額折一份同一套（以外餐點照單價×份數加總）
+const isPosSpend_ = b => !!(b && b.pairMode === '每滿額折一份' && b.spendStep > 0);
+const posSpendTargets_ = b => [b.targetItem, b.targetItem2].filter(x => x);
+function posSpendOf_(b) { const t = posSpendTargets_(b); return posCart.filter(c => !t.includes(c.baseName)).reduce((s, c) => s + c.price * c.qty, 0); }
+function posSpendCap_(b) { return isPosSpend_(b) ? Math.floor(posSpendOf_(b) / b.spendStep) : 0; }
+function posSpendLine_(b) {
+  const t = posSpendTargets_(b);
+  return posCart.filter(c => t.includes(c.baseName) && posLineLeft_(c) > 0 && (!b.targetSize || !c.size || String(c.size).toUpperCase() === b.targetSize))
+    .sort((x, y) => (y.basePrice != null ? y.basePrice : y.price) - (x.basePrice != null ? x.basePrice : x.price))[0] || null;
+}
 function posReqLabel_(b) { return b.requireItem || posCatShort_(b.requireCat); }
 function posAutoCapped_(b) { return !!(b.autoAddItem && (b.requireItem || b.requireCat)); }
 // 購物車份數變少（按 −、刪掉、改品項）後，多出來的折扣從最後套用的開始拿掉，回傳拿掉的名稱：
@@ -3115,6 +3146,13 @@ function posTrimDiscounts_() {
     const b = VOUCHER_BEHAVIOR[type] || {};
     if (!posAutoCapped_(b)) return;
     const extra = directDiscounts.filter(d => d.type === type).length - posReqQty_(b);
+    if (extra > 0) take(directDiscounts, d => d.type === type, extra);
+  });
+  // ③ 12-04 冬至（每滿額折一份）：折的份數不能超過「以外餐點滿幾個 $100」
+  new Set(directDiscounts.map(d => d.type)).forEach(type => {
+    const b = VOUCHER_BEHAVIOR[type] || {};
+    if (!isPosSpend_(b)) return;
+    const extra = directDiscounts.filter(d => d.type === type).length - posSpendCap_(b);
     if (extra > 0) take(directDiscounts, d => d.type === type, extra);
   });
   if (voucherDropped) renderMemberVoucherPanel();
@@ -3166,6 +3204,22 @@ async function applyDirectDiscount(type) {
     alert(`這張單只有 ${posReqQty_(behavior)} 份「${posReqLabel_(behavior)}」，「${type}」最多送 ${posReqQty_(behavior)} 份，已經送了 ${sent} 份`);
     return;
   }
+  // 12-04 (1A)：同款配對類活動同一張單最多按每人組數
+  const pairCap = posPairCap_(type);
+  if (pairCap && sent >= pairCap) { alert(`「${type}」每人每天最多 ${pairCap} 組，這張單已經用了 ${sent} 組`); return; }
+  // 12-04 冬至：每滿額折一份——先要有玉米濃湯，再看以外的餐點滿幾個 $100
+  let spendLine = null;
+  if (isPosSpend_(behavior)) {
+    const names = posSpendTargets_(behavior).join('或'), spend = posSpendOf_(behavior), cap = posSpendCap_(behavior);
+    spendLine = posSpendLine_(behavior);
+    if (!spendLine && !posCart.some(c => posSpendTargets_(behavior).includes(c.baseName))) { alert(`請先點${names}，再按「${type}」`); return; }
+    if (sent >= cap) {
+      alert(cap ? `${names}以外的餐點 $${spend}，「${type}」最多折 ${cap} 份，已經折了 ${sent} 份`
+                : `${names}以外的餐點要滿 $${behavior.spendStep} 才能折一份（目前 $${spend}）`);
+      return;
+    }
+    if (!spendLine) { alert(`${names}每一份都已經折過了，要多折請再加一份${names}`); return; }
+  }
   // 折扣疊加防呆(2026-09-17新增)：這張訂單已經套用過門市活動折抵，再套用第二個前先跟店員確認，
   // 避免尖峰時段連點兩個折扣按鈕誤疊加算錯帳(例如買一送一又點第二件六折)；不併用剛換過就不用再問
   if (pre !== 'replaced' && directDiscounts.length > 0) {
@@ -3202,6 +3256,7 @@ async function applyDirectDiscount(type) {
     applyDirectDiscountEffect_(type, behavior.effect, line.lineKey);
     return;
   }
+  if (spendLine) { applyDirectDiscountEffect_(type, behavior.effect, spendLine.lineKey); return; }   // 12-04 冬至：自動折最貴那份，不用選品項
   pendingDirectDiscount = { type, effect: behavior.effect, minQty: behavior.minQty };
   showDirectDiscountItemPicker();
 }
@@ -3249,8 +3304,10 @@ function applyDirectDiscountEffect_(type, effect, lineKey) {
     discountAmount = Math.round(base * 0.5);
   } else if (effect === 'pct') {
     discountAmount = pctDiscount_(base, behavior.pct);
+  } else if (effect === 'amountOff') {
+    discountAmount = Math.min(Number(behavior.amount) || 0, base);   // 12-04 折固定金額（冬至玉米濃湯折 $25），不超過這一份價錢
   } else if (effect === 'addOne') {
-    changePosQty(lineKey, 1);
+    changePosQty(lineKey, posAddOneUnits_(lineKey, type));   // 12-04：第 2 組沒有原價那份就連原價一起加
     discountAmount = base - 1;
   }
   directDiscounts.push({ type, discountAmount, targetLineKey: lineKey, ...posActTag_(type) });

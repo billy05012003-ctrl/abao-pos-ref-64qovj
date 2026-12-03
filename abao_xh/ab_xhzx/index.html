@@ -2108,6 +2108,10 @@ function actCartMatch_(b) {
 }
 // 雞塊日(每份送一份)：贈品份數＝購物車裡需搭配品項的份數
 function perUnitGiftQty_(b) { return cart.filter(c => !c.x2 && !c.gift && c.baseName === b.requireItem && promoOptsOk_(b, c.name)).reduce((t, c) => t + c.qty, 0); }
+// 12-04 (4j) 老闆選 B：點分類送贈品（週四定食送雞塊、2027 雞塊日 1／4／7／10 月）也點幾份送幾份——
+// 贈品份數＝需搭配分類的份數（只算套餐的券單點不算）；後端 discount.js、平板 posReqQty_ 同一套
+const isCatGift_ = b => !!(b && b.requireCat && b.targetItem && !b.pairMode && !b.targetCat);
+function reqCatQty_(b) { return cart.filter(c => !c.x2 && !c.gift && catOfLine_(c) === b.requireCat && !(promoSetOnly_(b) && lineIsSingle_(c))).reduce((t, c) => t + c.qty, 0); }
 function syncActGifts_() {
   giftPickPending_ = null;
   if ((groupCtx || groupCheckoutMode) && !inGroupOwnShare_()) return false;   // 揪團只在點自己那份時送(團主結帳時贈品已經在各人的餐點裡)
@@ -2139,11 +2143,11 @@ function syncActGifts_() {
       return;
     }
     if (isSamePair_(b) || b.targetCat || !b.targetItem) return;
-    // 雞塊日(每份送一份)：點幾份送幾份；週四(需搭配分類)：送 1 份
+    // 雞塊日(每份送一份)：點幾份送幾份；週四(需搭配分類)：12-04 (4j) 起也點幾份送幾份
     const perUnit = b.pairMode === '每份送一份';
     if (perUnit ? !perUnitGiftQty_(b) : !b.requireCat) return;
     if (actGiftState_(v) !== 'ok') return;
-    const qty = perUnit ? perUnitGiftQty_(b) : 1;
+    const qty = perUnit ? perUnitGiftQty_(b) : Math.max(1, reqCatQty_(b));
     want.add(key);
     const cur = cart.find(c => c.lineKey === key);
     if (cur) { if (cur.qty !== qty) { cur.qty = qty; changed = true; } return; }
@@ -2248,8 +2252,8 @@ function recalcVoucherDiscounts_() {
     const line = v.targetLineKey ? cart.find(c => c.lineKey === v.targetLineKey) : null;
     if (!line) return;   // 美式狂想乙套等特例維持原本算好的金額
     const base = line.basePrice != null ? line.basePrice : line.price;
-    // 雞塊日(每份送一份)：一張券折贈品那一列的全部份數
-    const n = b.pairMode === '每份送一份' ? Math.max(0, line.qty - (used[line.lineKey] || 0)) : ((used[line.lineKey] || 0) >= line.qty ? 0 : 1);
+    // 雞塊日(每份送一份)、12-04 起週四(點分類送贈品)：一張券折贈品那一列的全部份數
+    const n = b.pairMode === '每份送一份' || isCatGift_(b) ?Math.max(0, line.qty - (used[line.lineKey] || 0)) : ((used[line.lineKey] || 0) >= line.qty ? 0 : 1);
     if (!n) { v.discountAmount = 0; return; }
     used[line.lineKey] = (used[line.lineKey] || 0) + n;
     v.discountAmount = n * (b.effect && b.effect !== 'free' ? tierPromoUnitDiscount_(b.effect, base) : base);
@@ -2851,10 +2855,10 @@ function actVoucherRow_(v, b, pick) {
     status = on ? `已自動套用，折 $${sel.discountAmount}` : `${escapeHtml_(shortCatName(b.targetCat))}任選兩杯自動${b.effect === 'discount60' ? '6折' : '半價'}（目前 ${n} 杯）`;
     if (!on) action = btn('去點' + escapeHtml_(shortCatName(b.targetCat)), `goToVoucherCat_('${b.targetCat.replace(/'/g, "\\'")}')`);
   } else {
-    const st = actGiftState_(v);
-    on = st === 'ok' && cart.some(c => c.lineKey === giftKey_(v.voucherId));
-    if (on) status = `已自動套用：送 ${escapeHtml_(b.targetItem)}`;
-    else if (st === 'needCat') { status = `點任一份「${escapeHtml_(shortCatName(b.requireCat))}」${promoSetOnly_(b) ? '套餐（單點不算）' : ''}，${escapeHtml_(b.targetItem)}自動送`; action = btn('去點' + escapeHtml_(shortCatName(b.requireCat)), `goToVoucherCat_('${b.requireCat.replace(/'/g, "\\'")}')`); }
+    const st = actGiftState_(v), gl = cart.find(c => c.lineKey === giftKey_(v.voucherId));
+    on = st === 'ok' && !!gl;
+    if (on) status = `已自動套用：送 ${gl.qty > 1 ? gl.qty + ' 份 ' : ''}${escapeHtml_(b.targetItem)}`;
+    else if (st === 'needCat') { status = `每點一份「${escapeHtml_(shortCatName(b.requireCat))}」${promoSetOnly_(b) ? '套餐（單點不算）' : ''}，送一份${escapeHtml_(b.targetItem)}`; action = btn('去點' + escapeHtml_(shortCatName(b.requireCat)), `goToVoucherCat_('${b.requireCat.replace(/'/g, "\\'")}')`); }
     else if (st === 'soldout') status = `${escapeHtml_(b.targetItem)}今日售完，這次無法贈送`;
     else if (st === 'missing') status = `${escapeHtml_(b.targetItem)}目前沒有供應，請洽門市`;
     else if (st === 'declined') { status = '你已移除這份贈品'; action = btn('加回贈品', `declinedGifts_.delete('${v.voucherId}');updateCartBar();renderCheckoutVoucherList();if(document.getElementById('cart-overlay').classList.contains('open'))renderCart();`); }
@@ -6528,7 +6532,7 @@ function openHomeActDetail_(id) {
     <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">${escapeHtml_(homeActSub_(a))}${a.endDate ? '・活動到 ' + homeMd_(a.endDate) : ''}</div>
     <div style="font-size:0.85rem;font-weight:700;margin-bottom:4px;">接下來的活動日</div>
     <div>${dates.length ? dates.slice(0, 8).map(chip).join('') : '<span style="font-size:0.82rem;color:var(--muted);">日期公布中</span>'}</div>
-    ${homeActClaimable_(a) ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.5;">線上點餐：活動日取餐的訂單，點了符合的餐點結帳時自動套用，不用領券；${(VOUCHER_BEHAVIOR[a.promo] || {}).pairMode === '每份送一份' ? '點幾份送幾份' : `每人每個活動日最多 ${homeActPerPerson_(a)} 組`}${Number(a.limit) > 0 ? `，每天限量 ${a.limit} 組，送完為止` : ''}。</div>` : ''}
+    ${homeActClaimable_(a) ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.5;">線上點餐：活動日取餐的訂單，點了符合的餐點結帳時自動套用，不用領券；${(VOUCHER_BEHAVIOR[a.promo] || {}).pairMode === '每份送一份' || isCatGift_(VOUCHER_BEHAVIOR[a.promo]) ? '點幾份送幾份' : `每人每個活動日最多 ${homeActPerPerson_(a)} 組`}${Number(a.limit) > 0 ? `，每天限量 ${a.limit} 組，送完為止` : ''}。</div>` : ''}
     <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;">
       ${claim}
       ${homeActGoBtn_(a, 'background:#fff;color:var(--brand);border:1px solid var(--brand);')}
