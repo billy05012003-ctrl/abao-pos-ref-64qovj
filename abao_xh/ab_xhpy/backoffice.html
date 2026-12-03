@@ -352,6 +352,20 @@
   .it-res { font-size:0.86rem; line-height:1.6; }
   .it-res ul { margin:4px 0 8px; padding-left:20px; }
   .it-warn { color:#a32d2d; }
+  /* 12-04 (12h-6) 菜單匯入 */
+  .mi-nums { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
+  .mi-num { background:#faf6f2; border:1px solid var(--border); border-radius:8px; padding:6px 12px; font-size:0.8rem; color:#777; min-width:72px; text-align:center; }
+  .mi-num b { display:block; font-size:1.15rem; color:var(--text, #333); }
+  .mi-num.red b { color:#a32d2d; } .mi-num.yel b { color:#b35c00; }
+  .mi-list { font-size:0.84rem; line-height:1.6; max-height:260px; overflow:auto; background:#fff; border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin:4px 0 8px; }
+  .mi-list.red { border-color:#e5b8b8; } .mi-list.yel { border-color:#f0d9b5; }
+  .mi-tbl { font-size:0.82rem; border:1px solid var(--border); border-radius:8px; overflow:auto; max-height:420px; background:#fff; }
+  .mi-tbl table { border-collapse:collapse; width:100%; }
+  .mi-tbl th, .mi-tbl td { padding:5px 8px; border-top:1px solid #f3ebe4; text-align:left; vertical-align:top; }
+  .mi-tbl th { position:sticky; top:0; background:#faf6f2; color:#777; font-weight:700; border-top:none; }
+  .mi-tbl .gl { color:var(--muted); font-size:0.78rem; }
+  .mi-tbl th, .mi-tbl td:nth-child(1), .mi-tbl td:nth-child(5) { white-space:nowrap; }
+  .mi-photo-row { font-size:0.84rem; padding:3px 0; }
   .pl-live { display:inline-block; background:#e8f6ec; color:#1f7a3a; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:700; margin:0 0 10px; }
   .pl-tbl { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
   .pl-row { display:grid; grid-template-columns:minmax(150px,1.3fr) 64px 110px 150px minmax(180px,2fr); gap:10px; align-items:center; padding:9px 12px; border-top:1px solid #f3ebe4; font-size:0.86rem; }
@@ -484,6 +498,7 @@
     <button class="sub-item" id="mc-sub-btn-options" onclick="switchMcSubview('options')">客製化選項庫</button>
     <button class="sub-item" id="mc-sub-btn-printlabels" onclick="switchMcSubview('printlabels')">出單簡稱</button>
     <button class="sub-item" id="mc-sub-btn-industry" style="display:none;" onclick="switchMcSubview('industry')">套用行業範本</button><!-- 11-28 (12h-5)：只在品牌範本出現 -->
+    <button class="sub-item" id="mc-sub-btn-menuimport" style="display:none;" onclick="switchMcSubview('menuimport')">菜單匯入</button><!-- 12-04 (12h-6)：只在品牌範本出現 -->
   </div>
   <button id="mb-sub-btn-points" onclick="switchMemberSubview('points')">集點禮</button>
   <button id="mb-sub-btn-promo" onclick="switchMemberSubview('promo')">優惠券</button>
@@ -808,6 +823,7 @@
       <button type="button" class="pmg-tile" onclick="switchMcSubview('options')"><span class="ic">🧩</span>客製化選項庫</button>
       <button type="button" class="pmg-tile" onclick="switchMcSubview('printlabels')"><span class="ic">🏷</span>出單簡稱</button>
       <button type="button" class="pmg-tile" id="mc-tile-industry" style="display:none;" onclick="switchMcSubview('industry')"><span class="ic">🏭</span>套用行業範本</button>
+      <button type="button" class="pmg-tile" id="mc-tile-menuimport" style="display:none;" onclick="switchMcSubview('menuimport')"><span class="ic">📥</span>菜單匯入</button>
     </div>
   </div>
   <div id="mc-subview-categories" style="display:block;">
@@ -850,6 +866,21 @@
       ・改好後照平常一樣「同步到分店」，各店再發布才會上線。
     </div></details>
     <div id="it-body"><div class="empty-hint">載入中...</div></div>
+  </div>
+  <!-- 12-04 (12h-6) 菜單匯入：選 Excel → 預覽 → 匯入 → 傳照片（只寫品牌範本草稿；設計 11_行業選項庫/17、Excel 格式 07） -->
+  <div id="mc-subview-menuimport" style="display:none;">
+    <div class="pmg-crumb"><a onclick="switchMcSubview('home')">← 菜單管理</a> ／ 菜單匯入</div>
+    <p class="bo-lead">把整份菜單用 Excel 一次匯進來：系統自動歸類、自動掛上客製化選項，先給你看預覽，確認沒問題才寫進去。</p>
+    <details class="bo-help"><summary>說明</summary><div>
+      ・用「菜單匯入範本」Excel 填（四個分頁：分類、品項、選項群組、品項掛選項），範本跟廠商拿；範本裡藍字的範例列記得刪掉。<br>
+      ・要先到「套用行業範本」選過行業，系統才知道每類品項要掛哪些選項。<br>
+      ・匯入會把<b>品牌範本草稿的整份菜單換成這份 Excel</b>（分類、品項全部換掉）；套用行業範本建的群組、你自己建的群組會留著。<br>
+      ・同名的分類、品項會沿用原本的資料（照片、上下架狀態不會掉）。<br>
+      ・匯入前會自動存一份備份，匯錯了到「品項分類」的「📜 版本回溯」可以回到匯入前。<br>
+      ・只改品牌範本的<b>草稿</b>，門市和顧客看到的菜單不會變；改好照平常「同步到分店」，各店發布後才上線。<br>
+      ・Excel 檔不會上傳，只會把裡面的內容送給系統檢查。
+    </div></details>
+    <div id="mi-body"><div class="empty-hint">載入中...</div></div>
   </div>
   <div id="mc-subview-options" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchMcSubview('home')">← 菜單管理</a> ／ 客製化選項庫</div>
@@ -1276,7 +1307,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.9.0","b":27,"at":"2026-12-04","tablet":{"v":"1.9.0","b":27},"history":[{"v":"1.9.0","b":27,"at":"2026-12-04","notes":["線上點餐：週四定食日點幾份定食就送幾份雞塊（原本一張單只送 1 份）；2027 年 1／4／7／10 月雞塊日（點指定分類送）也一樣","平板：冬至玉米濃湯能用了——按一次自動折一份玉米濃湯 $25，玉米濃湯以外的餐點每滿 $100 折一份","平板：八大節氣同款六折、加一元多一件、買一送一，同一張單最多按到活動設定的每人組數","平板：加一元多一件按第二組時，自動多加「一份原價＋一份 $1」（原本只加一份 $1）","後台：優惠券預覽「點分類送贈品」改寫成「點幾份送幾份」"]},{"v":"1.8.4","b":26,"at":"2026-12-03","notes":["平板：後台停用「LINEPay mini」時，平板上整顆不出現（以前會留一顆灰色、按不下去的按鈕）；要當備援就在後台保持啟用"]},{"v":"1.8.3","b":25,"at":"2026-12-03","notes":["後台「付款方式設定 → 線下收款」拿掉「LINE Pay 支付載具」那行說明（開關早就搬到「商家管理 → 電子發票」的載具那區）"]},{"v":"1.8.2","b":24,"at":"2026-12-03","notes":["平板：雞塊日也像週四定食日一樣，按活動鍵就自動把雞塊加進訂單折成 $0（不用自己選品項），按幾次送幾份，最多送到指定餐點（例如美12）的份數"]},{"v":"1.8.1","b":23,"at":"2026-12-03","notes":["平板：同一份餐點不能被折兩次；「週四雞塊免費」按第二次會多加一份雞塊、各折一次，最多送到定食的份數；份數變少（按 −、刪掉）時多出來的折扣自動拿掉"]},{"v":"1.8.0","b":21,"at":"2026-12-02","notes":["系統每天早上 8:30 幫忙看人資系統的排程有沒有在跑，停了會在後台「系統告警」記一筆（⚙ 系統）並用 LINE 通知老闆"]},{"v":"1.7.0","b":20,"at":"2026-12-02","notes":["版本回溯：回復「正式上線」的版本時，後台草稿也一起回到同一份（菜單、優惠券都是），不用再手動改回草稿；草稿被蓋掉前會先自動備份一份"]},{"v":"1.6.0","b":19,"at":"2026-12-02","notes":["後台「菜單管理 → 品項分類」加搜尋框：打品名或分類的字就只列出符合的餐點（搜尋時不能拖曳排序，清空就恢復）"]},{"v":"1.5.0","b":18,"at":"2026-12-01","notes":["可複選的客製化選項可以設「最多選幾種」（例如加料最多 3 種）：線上點餐和平板選滿後其他選項變灰，線上單超過也會擋（後台設定那格要等資料庫更新後才出現）"]},{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.11.0","b":29,"at":"2026-12-04","tablet":{"v":"1.10.0","b":28},"history":[{"v":"1.11.0","b":29,"at":"2026-12-04","notes":["後台：菜單管理多一個「📥 菜單匯入」（只在品牌範本出現、只有老闆能用）——選 Excel → 預覽（分類、品項、會自動掛的選項，有問題標紅／黃）→ 沒有紅字才能匯入（匯入前自動備份，可以在版本回溯回到匯入前）→ 照片照檔名一次傳","後台：匯入被資料庫擋下來時，會說是哪個分類、品項、群組有問題（不再只顯示「系統忙碌中」）"]},{"v":"1.10.0","b":28,"at":"2026-12-04","notes":["平板：優惠券按鈕看這張單能不能折——單上只有一樣能折就按了直接折（不用再選品項）；有好幾樣能折標「選一份折」，跳出的視窗只列能折的；還沒點能折的標「先點○○」（例如先點荷包蛋、先點 2 杯茶拿鐵），按了只提示","平板：會員兌換券也一樣——只有一樣能折直接折、好幾樣才讓夥伴選、沒點就提示先點什麼"]},{"v":"1.9.0","b":27,"at":"2026-12-04","notes":["線上點餐：週四定食日點幾份定食就送幾份雞塊（原本一張單只送 1 份）；2027 年 1／4／7／10 月雞塊日（點指定分類送）也一樣","平板：冬至玉米濃湯能用了——按一次自動折一份玉米濃湯 $25，玉米濃湯以外的餐點每滿 $100 折一份","平板：八大節氣同款六折、加一元多一件、買一送一，同一張單最多按到活動設定的每人組數","平板：加一元多一件按第二組時，自動多加「一份原價＋一份 $1」（原本只加一份 $1）","後台：優惠券預覽「點分類送贈品」改寫成「點幾份送幾份」"]},{"v":"1.8.4","b":26,"at":"2026-12-03","notes":["平板：後台停用「LINEPay mini」時，平板上整顆不出現（以前會留一顆灰色、按不下去的按鈕）；要當備援就在後台保持啟用"]},{"v":"1.8.3","b":25,"at":"2026-12-03","notes":["後台「付款方式設定 → 線下收款」拿掉「LINE Pay 支付載具」那行說明（開關早就搬到「商家管理 → 電子發票」的載具那區）"]},{"v":"1.8.2","b":24,"at":"2026-12-03","notes":["平板：雞塊日也像週四定食日一樣，按活動鍵就自動把雞塊加進訂單折成 $0（不用自己選品項），按幾次送幾份，最多送到指定餐點（例如美12）的份數"]},{"v":"1.8.1","b":23,"at":"2026-12-03","notes":["平板：同一份餐點不能被折兩次；「週四雞塊免費」按第二次會多加一份雞塊、各折一次，最多送到定食的份數；份數變少（按 −、刪掉）時多出來的折扣自動拿掉"]},{"v":"1.8.0","b":21,"at":"2026-12-02","notes":["系統每天早上 8:30 幫忙看人資系統的排程有沒有在跑，停了會在後台「系統告警」記一筆（⚙ 系統）並用 LINE 通知老闆"]},{"v":"1.7.0","b":20,"at":"2026-12-02","notes":["版本回溯：回復「正式上線」的版本時，後台草稿也一起回到同一份（菜單、優惠券都是），不用再手動改回草稿；草稿被蓋掉前會先自動備份一份"]},{"v":"1.6.0","b":19,"at":"2026-12-02","notes":["後台「菜單管理 → 品項分類」加搜尋框：打品名或分類的字就只列出符合的餐點（搜尋時不能拖曳排序，清空就恢復）"]},{"v":"1.5.0","b":18,"at":"2026-12-01","notes":["可複選的客製化選項可以設「最多選幾種」（例如加料最多 3 種）：線上點餐和平板選滿後其他選項變灰，線上單超過也會擋（後台設定那格要等資料庫更新後才出現）"]},{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -1441,7 +1472,7 @@ setInterval(() => {
 
 // 11-23 UX ④：改的是草稿（要發布才上線）的動作
 const BO_DRAFT_ACTIONS_ = ['upsertMenuItem', 'deleteMenuItem', 'upsertOptionGroup', 'deleteOptionGroup', 'upsertOptionValue', 'deleteOptionValue',
-  'setItemGroupLinks', 'copyItemGroupLinks', 'bulkAttachGroupToCategory', 'setItemComboGroupLinks', 'copyItemComboGroupLinks', 'reorderMenuCategories', 'reorderMenuItems', 'setCategoryDrink', 'applyIndustryTemplate',
+  'setItemGroupLinks', 'copyItemGroupLinks', 'bulkAttachGroupToCategory', 'setItemComboGroupLinks', 'copyItemComboGroupLinks', 'reorderMenuCategories', 'reorderMenuItems', 'setCategoryDrink', 'applyIndustryTemplate', 'importMenuCommit',
   'upsertPromo', 'deletePromo', 'reorderPromos', 'upsertPointGift', 'deletePointGift', 'upsertAddon', 'deleteAddon', 'reorderAddons',
   'upsertHomeCard', 'deleteHomeCard', 'reorderHomeCards', 'upsertHomeAct', 'deleteHomeAct', 'reorderHomeActs', 'seedHomeActs'];
 function boToast_(text, ok, ms) {
@@ -1751,6 +1782,305 @@ function applyIndustryTpl_(btn) {
   }).catch(err => { alert('套用失敗：' + err.message); if (btn) btn.disabled = false; });
 }
 
+// ---- 12-04 (12h-6) 菜單匯入（後端 POST importMenuPreview／importMenuCommit；SQL 68＋72；設計 11_行業選項庫/17、Excel 格式 07）----
+// 只在品牌範本、只限老闆：選 Excel → 瀏覽器讀成 JSON（Excel 檔不上傳）→ 預覽（🔴／🟡、每個品項歸哪類、掛哪些群組）
+//   → 🔴＝0 才能匯入（按鈕送出期間鎖住，不會連按兩次）→ 照「照片檔名」批次傳照片（每張照舊縮圖、走 uploadItemPhoto）
+// Excel 讀取自己寫（.xlsx＝zip＋XML，用瀏覽器內建 DecompressionStream 解壓）：設計原本寫 SheetJS，12-04 改成不載外部程式庫
+//   （不用下載第三方檔案、部署腳本不用多複製一個檔）。表頭對照跟參考算法 11_行業選項庫/工具/菜單匯入_轉測試資料.py 一樣。
+// ==== 菜單匯入 Excel 讀取（開始；_tmp_p3 的驗證腳本會抽這段出來跟測試資料比對）====
+const MI_HEADERS_ = {
+  '分類': { '分類名稱（中文）': 'name', '英文名稱': 'en', '排序': 'sort', '出單簡稱': 'label', '出單簡稱位置': 'labelPos', '預設品項類型': 'defaultType' },
+  '品項': { '分類': 'category', '品名': 'name', '用途': 'usage', '品項類型': 'itemType', '價格': 'price', '中杯價': 'priceM', '大杯價': 'priceL',
+    '套餐形式': 'setForm', '套餐價': 'setPrice', '說明文字': 'note', '方便素': 'veg', '線上販售': 'online', '照片檔名': 'photo', '本品項特殊醬料': 'specialSauce', '排序': 'sort' },
+  '選項群組': { '群組名稱': 'group', '性質': 'nature', '單選／多選': 'kind', '必選': 'required', '最多選幾項': 'maxSelect', '群組線上顯示': 'groupOnline',
+    '選項名稱': 'value', '出單簡稱': 'short', '加價': 'price', '中杯加價': 'priceM', '大杯加價': 'priceL', '選項線上顯示': 'valueOnline', '排序': 'sort' },
+  '品項掛選項': { '品名': 'item', '群組名稱': 'group', '套餐才出現': 'comboOnly', '動作': 'action' },
+};
+const MI_SHEET_KEY_ = { '分類': 'categories', '品項': 'items', '選項群組': 'groups', '品項掛選項': 'links' };
+const miXmlText_ = s => String(s).replace(/&(lt|gt|quot|apos|amp|#x[0-9a-fA-F]+|#\d+);/g, (m, e) =>
+  e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'quot' ? '"' : e === 'apos' ? "'" : e === 'amp' ? '&'
+    : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)));
+const miAttr_ = (tag, a) => { const m = new RegExp('\\s' + a.replace(':', '\\:') + '="([^"]*)"').exec(tag); return m ? miXmlText_(m[1]) : null; };
+// 一格（或一個共用字串）裡的文字：<t> 可能有好幾段（部分字變色）；<rPh> 是注音，不算
+const miTexts_ = xml => miXmlText_((String(xml).replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').match(/<t\b[^>]*>[\s\S]*?<\/t>/g) || [])
+  .map(t => t.replace(/^<t\b[^>]*>/, '').replace(/<\/t>$/, '')).join(''));
+const miColIdx_ = ref => { let n = 0; for (const ch of String(ref).replace(/[0-9]/g, '')) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+async function miUnzip_(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), td = new TextDecoder();
+  const notXlsx = () => new Error('這不是 Excel（.xlsx）檔，請用 Excel 另存成「Excel 活頁簿（.xlsx）」再選');
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw notXlsx();
+  const files = {};
+  let p = dv.getUint32(eocd + 16, true);
+  for (let k = dv.getUint16(eocd + 10, true); k > 0; k--) {
+    if (p + 46 > u8.length || dv.getUint32(p, true) !== 0x02014b50) throw notXlsx();
+    const nlen = dv.getUint16(p + 28, true);
+    files[td.decode(u8.subarray(p + 46, p + 46 + nlen))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+    p += 46 + nlen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = files[name];
+    if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.size);
+    if (f.method === 0) return td.decode(data);
+    if (f.method !== 8) throw new Error('這個 Excel 檔的壓縮方式讀不了，請用 Excel 重新存檔再選');
+    if (typeof DecompressionStream === 'undefined') throw new Error('這個瀏覽器太舊讀不了 Excel，請用新版 Chrome 或 Edge 開後台');
+    return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  };
+}
+function miSheetRows_(xml, sst) {
+  const rows = [], data = (/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/.exec(xml || '') || [])[1] || '';
+  for (const rm of data.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const r = Number(miAttr_(rm[1], 'r')) || (rows.length ? rows[rows.length - 1].r + 1 : 1), cells = [];
+    for (const cm of (rm[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = miAttr_(cm[1], 'r'), t = miAttr_(cm[1], 't') || 'n', body = cm[2] || '';
+      const vm = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body);
+      let v = null;
+      if (t === 's') v = vm ? (sst[Number(vm[1])] != null ? sst[Number(vm[1])] : null) : null;
+      else if (t === 'inlineStr') v = miTexts_(body);
+      else if (t === 'b') v = vm ? vm[1].trim() === '1' : null;
+      else if (t === 'str' || t === 'e' || t === 'd') v = vm ? miXmlText_(vm[1]) : null;
+      else v = vm && vm[1].trim() !== '' ? Number(vm[1]) : null;
+      cells[ref ? miColIdx_(ref) : cells.length] = v;
+    }
+    rows.push({ r, cells });
+  }
+  return rows;
+}
+// 讀整份菜單 Excel → { menu, problems }；表頭對不上就只回 problems（不送後端）
+async function miReadMenuXlsx_(buf) {
+  const read = await miUnzip_(buf);
+  const wb = await read('xl/workbook.xml');
+  if (!wb) throw new Error('這不是 Excel（.xlsx）檔，請用 Excel 另存成「Excel 活頁簿（.xlsx）」再選');
+  const rels = (await read('xl/_rels/workbook.xml.rels')) || '', sstXml = await read('xl/sharedStrings.xml');
+  const sst = sstXml ? [...sstXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => miTexts_(m[1])) : [];
+  const target = {};
+  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = miAttr_(m[0], 'Id'), tg = miAttr_(m[0], 'Target');
+    if (id && tg) target[id] = tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, '');
+  }
+  const sheets = {};
+  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
+    const nm = miAttr_(m[0], 'name'), id = miAttr_(m[0], 'r:id');
+    if (nm && id && target[id]) sheets[nm.trim()] = target[id];
+  }
+  const menu = {}, problems = [];
+  for (const [sheet, cols] of Object.entries(MI_HEADERS_)) {
+    if (!sheets[sheet]) { problems.push('少了「' + sheet + '」分頁'); continue; }
+    const rows = miSheetRows_(await read(sheets[sheet]), sst);
+    const headRow = rows.find(x => x.r === 1);
+    const head = Array.from(headRow ? headRow.cells : [], h => String(h == null ? '' : h).replace(' *', '').trim());
+    const missing = Object.keys(cols).filter(h => !head.includes(h));
+    if (missing.length) { problems.push('「' + sheet + '」分頁少了：' + missing.map(h => '「' + h + '」').join('、') + '（第 1 列表頭要照範本）'); continue; }
+    const idx = Object.entries(cols).map(([h, k]) => [k, head.indexOf(h)]);
+    menu[MI_SHEET_KEY_[sheet]] = rows.filter(x => x.r > 1 && x.cells.some(c => c != null && c !== '')).map(x => {
+      const o = { row: x.r };
+      for (const [k, i] of idx) {
+        const v = x.cells[i];
+        if (v == null || v === '') continue;
+        o[k] = typeof v === 'string' ? v.trim() : v;
+      }
+      return o;
+    });
+  }
+  return problems.length ? { problems } : { menu };
+}
+// ==== 菜單匯入 Excel 讀取（結束）====
+
+let miState_ = null;   // { types:Map(code→name), file, menu, catStored:Map(中文→存的名字), problems, preview, onlyBad, busy, done, photoLog }
+function miSyncChrome_() {
+  const brand = MC_STORE_ID === '__brand__';
+  ['mc-tile-menuimport', 'mc-sub-btn-menuimport'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = brand ? '' : 'none'; });
+  const sb = document.getElementById('mc-sub-btn-menuimport');
+  if (sb) sb.classList.toggle('active', boCurrentTab_ === 'menucms' && currentMcSubview === 'menuimport');
+  const v = document.getElementById('mc-subview-menuimport');
+  if (v) v.style.display = (boCurrentTab_ === 'menucms' && currentMcSubview === 'menuimport') ? 'block' : 'none';
+}
+function loadMenuImport_() {
+  const el = document.getElementById('mi-body');
+  if (!el) return Promise.resolve();
+  if (MC_STORE_ID !== '__brand__') {
+    el.innerHTML = '<div class="empty-hint">菜單匯入只能匯到品牌範本。請在上面「正在改：」切到品牌範本。</div>';
+    miState_ = null;
+    return Promise.resolve();
+  }
+  if (miState_) { renderMenuImport_(); return Promise.resolve(); }   // 切出去再回來：保留選好的檔和預覽
+  miState_ = { types: new Map(), file: null, menu: null, catStored: new Map(), problems: null, preview: null, onlyBad: false, busy: false, done: null, photoLog: null };
+  renderMenuImport_();
+  // 品項類型的中文名稱（預覽只回代碼）；讀不到就顯示代碼，不影響匯入
+  return apiGet({ action: 'industryTemplates', storeId: '__brand__', industry: '' }).then(d => {
+    if (!miState_ || !d || d.status !== 'ok') return;
+    miState_.types = new Map((d.itemTypes || []).map(t => [t.code, t.name]));
+    if (miState_.preview) renderMenuImport_();
+  }).catch(() => {});
+}
+function miTypeName_(code) { return (miState_ && miState_.types.get(code)) || code || ''; }
+function miPickFile_(input) {
+  const f = input.files && input.files[0];
+  if (!f || !miState_) return;
+  const s = miState_;
+  Object.assign(s, { file: f.name, menu: null, problems: null, preview: null, done: null, photoLog: null });
+  if (!/\.xlsx$/i.test(f.name)) { s.problems = ['只收 .xlsx 檔（Excel 活頁簿）。舊的 .xls 或 .csv 請用 Excel 另存成 .xlsx 再選'];
+    renderMenuImport_(); return; }
+  if (f.size > 10 * 1024 * 1024) { s.problems = ['檔案太大（超過 10 MB），請確認選的是菜單匯入範本']; renderMenuImport_(); return; }
+  renderMenuImport_('讀取中…');
+  f.arrayBuffer().then(miReadMenuXlsx_).then(r => {
+    if (miState_ !== s) return;
+    if (r.problems) { s.problems = r.problems; renderMenuImport_(); return; }
+    s.menu = r.menu;
+    s.catStored = new Map((r.menu.categories || []).map(c => {
+      const zh = String(c.name == null ? '' : c.name).trim(), en = String(c.en == null ? '' : c.en).trim();
+      return [zh, en ? en + '_' + zh : zh];   // 跟後端一樣組「英文_中文」（傳照片要用存的名字）
+    }));
+    miPreview_();
+  }).catch(err => { if (miState_ === s) { s.problems = [err.message || '讀不到這個檔']; renderMenuImport_(); } });
+}
+function miPreview_() {
+  const s = miState_;
+  if (!s || !s.menu || s.busy) return;
+  s.busy = true; s.preview = null; s.done = null; s.photoLog = null;
+  renderMenuImport_('檢查中…（品項多的話要幾秒）');
+  apiPost({ action: 'importMenuPreview', storeId: '__brand__', menu: s.menu, preview: true }).then(d => {
+    if (miState_ !== s) return;
+    s.busy = false;
+    if (!d || d.status !== 'ok') { s.problems = [(d && d.message) || '預覽失敗，請重新整理再試']; renderMenuImport_(); return; }
+    s.preview = d;
+    renderMenuImport_();
+  }).catch(() => { if (miState_ === s) { s.busy = false; s.problems = ['預覽失敗，請確認網路連線後重試']; renderMenuImport_(); } });
+}
+function miOnlyBad_(on) { if (miState_) { miState_.onlyBad = !!on; renderMenuImport_(); } }
+function miMsgList_(arr, cls) {
+  return '<div class="mi-list ' + cls + '">' + arr.map(x => (x.row ? '第 ' + escapeHtml(String(x.row)) + ' 列：' : '') + escapeHtml(x.message)).join('<br>') + '</div>';
+}
+const MI_SETFORM_ = { single: '單點', addable: '可加套餐', fixed: '固定套餐' };
+const MI_USAGE_ = { normal: '一般', addon_key: '加料鍵', amount_key: '金額鍵', note_key: '備註鍵' };
+function miItemsTable_(p) {
+  const badRows = new Set([...p.red, ...p.yellow].map(x => x.row).filter(Boolean));
+  const list = miState_.onlyBad ? p.items.filter(o => badRows.has(o.row)) : p.items;
+  if (!list.length) return '<div class="empty-hint">' + (miState_.onlyBad ? '品項分頁沒有標紅、標黃的列。' : '沒有品項。') + '</div>';
+  return '<div class="mi-tbl"><table><tr><th>列</th><th>分類</th><th>品名（出單印出來）</th><th>用途／品項類型</th><th>套餐</th><th>會掛的選項群組</th></tr>'
+    + list.map(o => '<tr><td>' + escapeHtml(String(o.row || '')) + '</td><td>' + escapeHtml(o.category) + '</td><td>' + escapeHtml(o.name)
+      + (o.printed && o.printed !== o.name ? '<div class="gl">出單：' + escapeHtml(o.printed) + '</div>' : '') + '</td><td>'
+      + (o.usage === 'normal' ? escapeHtml(miTypeName_(o.itemType)) + (o.typeBy === '看品名猜' ? ' <span title="看品名猜的，請確認">🟡</span>' : '') : escapeHtml(MI_USAGE_[o.usage] || o.usage))
+      + '</td><td>' + escapeHtml(MI_SETFORM_[o.setForm] || '') + '</td><td class="gl">'
+      + (o.links.length ? o.links.map(x => escapeHtml(x.label) + (x.comboOnly ? '（套餐）' : '')).join('、') : '—') + '</td></tr>').join('')
+    + '</table></div>';
+}
+function renderMenuImport_(busyText) {
+  const el = document.getElementById('mi-body');
+  if (!el || !miState_) return;
+  const s = miState_, owner = isBoOwner_(), p = s.preview;
+  let h = '<div class="it-step"><h4>① 選菜單 Excel</h4>'
+    + (owner ? '' : '<div class="it-warn" style="margin-bottom:6px;">菜單匯入只有老闆可以操作。</div>')
+    + '<input type="file" id="mi-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;" onchange="miPickFile_(this)">'
+    + `<button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;" ${owner && !s.busy ? '' : 'disabled'} onclick="document.getElementById('mi-file').value='';document.getElementById('mi-file').click()">${s.file ? '換一個檔' : '選 Excel 檔'}</button>`
+    + (s.file ? ' <span style="font-size:0.86rem;">' + escapeHtml(s.file) + '</span>' : '')
+    + (s.menu && !s.busy ? ` <button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;margin-left:6px;" onclick="miPreview_()">重新檢查</button>` : '')
+    + '<div class="it-sub">改了 Excel 要重新選一次檔（系統不會自己讀到新的內容）。</div>';
+  if (busyText) h += '<div class="empty-hint">' + escapeHtml(busyText) + '</div>';
+  if (s.problems && s.problems.length) h += '<div class="it-warn" style="margin-top:6px;"><b>這個檔還不能檢查：</b><br>' + s.problems.map(escapeHtml).join('<br>') + '</div>';
+  h += '</div>';
+  if (p) {
+    const c = p.counts || {}, nRed = p.red.length, nYel = p.yellow.length;
+    h += '<div class="it-step"><h4>② 預覽（還沒寫進去）</h4><div class="mi-nums">'
+      + `<div class="mi-num"><b>${c.categories || 0}</b>分類</div><div class="mi-num"><b>${c.items || 0}</b>品項</div>`
+      + `<div class="mi-num"><b>${(c.ownGroups || 0) + (c.specialSauceGroups || 0)}</b>新選項群組</div><div class="mi-num"><b>${c.links || 0}</b>掛選項</div>`
+      + `<div class="mi-num red"><b>${nRed}</b>🔴 要改</div><div class="mi-num yel"><b>${nYel}</b>🟡 提醒</div></div>`;
+    if (nRed) h += '<div class="it-warn"><b>🔴 要先改好 Excel 才能匯入：</b>（改完存檔，再按上面「換一個檔」選一次）</div>' + miMsgList_(p.red, 'red');
+    if (nYel) h += '<div><b>🟡 提醒（可以直接匯入，匯入後到「品項分類」補）：</b></div>' + miMsgList_(p.yellow, 'yel');
+    if (!nRed && !nYel) h += '<div class="pl-live">✅ 沒有要改的地方</div>';
+    if ((p.drinkCategories || []).length) h += '<div class="it-sub">會自動勾「飲料」（印杯貼）的分類：' + p.drinkCategories.map(escapeHtml).join('、') + '</div>';
+    h += `<label style="font-size:0.84rem;display:block;margin:8px 0 4px;"><input type="checkbox" ${s.onlyBad ? 'checked' : ''} onchange="miOnlyBad_(this.checked)"> 只看有標紅、標黃的品項</label>`
+      + miItemsTable_(p) + '</div>';
+    h += '<div class="it-step"><h4>③ 匯入</h4>'
+      + `<button type="button" class="mc-save-btn" id="mi-commit-btn" ${owner && !nRed && !s.busy && !s.done ? '' : 'disabled'} onclick="miCommit_()">匯入到品牌範本草稿</button>`
+      + (nRed ? '<div class="it-sub">還有 🔴，改好才能匯入。</div>' : s.done ? '' : '<div class="it-sub">會把品牌範本草稿的整份菜單換成這份 Excel；匯入前會自動備份。</div>')
+      + '<div id="mi-done">' + (s.done ? miDoneHtml_(s.done) : '') + '</div></div>';
+  }
+  el.innerHTML = h;
+}
+function miCommit_() {
+  const s = miState_;
+  if (!s || !s.preview || s.busy || s.done || s.preview.red.length) return;
+  const c = s.preview.counts || {};
+  if (!confirm('確定要匯入嗎？\n\n・品牌範本草稿的菜單會整份換成這份 Excel（' + (c.categories || 0) + ' 個分類、' + (c.items || 0) + ' 個品項）\n'
+    + '・套用行業範本建的群組、你自己建的群組會留著\n・只改品牌範本的草稿，門市和顧客看到的菜單不會變\n・匯入前會自動備份，可以在「📜 版本回溯」回到匯入前')) return;
+  s.busy = true;   // B12：送出期間鎖住，連按也只送一次
+  renderMenuImport_('匯入中…請不要關掉這頁');
+  apiPost({ action: 'importMenuCommit', storeId: '__brand__', menu: s.menu, fingerprint: s.preview.fingerprint }).then(d => {
+    if (miState_ !== s) return;
+    s.busy = false;
+    if (!d || d.status !== 'ok') {
+      if (d && (d.code === 'preview_stale' || d.code === 'has_red')) s.preview = null;   // 要重新預覽
+      renderMenuImport_();
+      alert('匯入失敗，這次沒有寫進去：\n' + ((d && d.message) || '請重新整理再試'));
+      if (d && d.code === 'preview_stale') miPreview_();
+      return;
+    }
+    s.done = d;
+    mcLoaded = false;   // 品項分類、選項庫下次進去重新讀
+    renderMenuImport_();
+  }).catch(() => { if (miState_ === s) { s.busy = false; renderMenuImport_(); alert('匯入沒有回應：請確認網路，先到「品項分類」看菜單有沒有換掉，沒換掉再按一次匯入'); } });
+}
+function miDoneHtml_(d) {
+  const w = d.written || {}, photos = d.photos || [];
+  let h = '<div class="pl-live" style="margin-top:8px;">✅ 已匯入到品牌範本草稿</div><div class="it-res">'
+    + `寫入 ${w.categories || 0} 個分類、${w.items || 0} 個品項、${w.groups || 0} 個新選項群組（${w.values || 0} 個選項）、${w.links || 0} 條掛選項。<br>`
+    + '<b>接下來：</b>① 到「品項分類」看一下，🟡 提醒的補一補（例如沒價格的品項）。② 照片：下面一次選好照片上傳。③ 都好了照平常「同步到分店」，各店發布後才上線。<br>'
+    + '匯錯了：「品項分類」頁的「📜 版本回溯」有一份匯入前的自動備份。</div>';
+  h += '<div class="it-step" style="margin-top:10px;"><h4>④ 照片（可以之後再傳）</h4>';
+  if (!photos.length) return h + '<div class="empty-hint">Excel 沒有填「照片檔名」，照片之後到「品項分類」一個一個傳就好。</div></div>';
+  h += `<div class="it-sub">Excel 有 ${photos.length} 個品項填了照片檔名。一次把照片全部選起來（可以多選），系統照檔名對到品項，一張一張縮小後上傳。</div>`
+    + '<input type="file" id="mi-photos" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" onchange="miUploadPhotos_(this)">'
+    + `<button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;" ${miState_ && miState_.photoLog && miState_.photoLog.running ? 'disabled' : ''} onclick="document.getElementById('mi-photos').value='';document.getElementById('mi-photos').click()">選照片（可多選）</button>`
+    + '<div id="mi-photo-log">' + miPhotoLogHtml_() + '</div></div>';
+  return h;
+}
+function miPhotoLogHtml_() {
+  const L = miState_ && miState_.photoLog;
+  if (!L) return '';
+  const icon = { wait: '⏳', ok: '✅', fail: '⚠', none: '—' };
+  const ok = L.rows.filter(r => r.st === 'ok').length, fail = L.rows.filter(r => r.st === 'fail').length;
+  return '<div class="it-sub">' + (L.running ? '上傳中…' : '完成') + `：成功 ${ok}、失敗 ${fail}、沒選到照片 ${L.rows.filter(r => r.st === 'none').length}` + (L.extra.length ? `、多選的 ${L.extra.length} 張對不到品項` : '') + '</div>'
+    + '<div class="mi-list">' + L.rows.map(r => '<div class="mi-photo-row">' + icon[r.st] + ' ' + escapeHtml(r.category + '／' + r.name) + '　<span class="gl">' + escapeHtml(r.photo) + '</span>'
+      + (r.msg ? ' <span class="it-warn">' + escapeHtml(r.msg) + '</span>' : '') + '</div>').join('')
+    + (L.extra.length ? '<div class="gl" style="margin-top:4px;">對不到品項的照片：' + L.extra.map(escapeHtml).join('、') + '</div>' : '') + '</div>';
+}
+function miUploadPhotos_(input) {
+  const s = miState_;
+  if (!s || !s.done || (s.photoLog && s.photoLog.running)) return;
+  const files = Array.from(input.files || []);
+  if (!files.length) return;
+  const key = n => String(n || '').trim().toLowerCase(), noExt = n => key(n).replace(/\.[a-z0-9]+$/, '');
+  const byName = new Map(), byBase = new Map();
+  for (const f of files) { byName.set(key(f.name), f); byBase.set(noExt(f.name), f); }
+  const used = new Set();
+  const rows = (s.done.photos || []).map(x => {
+    const f = byName.get(key(x.photo)) || byBase.get(noExt(x.photo));
+    if (f) used.add(f);
+    return { category: x.category, name: x.name, photo: x.photo, file: f || null, st: f ? 'wait' : 'none', msg: '' };
+  });
+  s.photoLog = { running: true, rows, extra: files.filter(f => !used.has(f)).map(f => f.name) };
+  const paint = () => { const box = document.getElementById('mi-photo-log'); if (box && miState_ === s) box.innerHTML = miPhotoLogHtml_(); };
+  renderMenuImport_();
+  const readUrl = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(new Error('讀取照片失敗')); r.readAsDataURL(f); });
+  const next = i => {
+    if (miState_ !== s) return Promise.resolve();
+    if (i >= rows.length) { s.photoLog.running = false; mcLoaded = false; renderMenuImport_(); return Promise.resolve(); }
+    const r = rows[i];
+    if (!r.file) return next(i + 1);
+    return readUrl(r.file).then(u => shrinkPhotoForUpload_(u, r.file.type)).then(ph => apiPost({
+      action: 'uploadItemPhoto',
+      photo: { category: s.catStored.get(r.category) || r.category, name: r.name, imageBase64: ph.imageBase64, mimeType: ph.mimeType, storeId: '__brand__', status: 'draft' },
+    })).then(d => { if (!d || d.status !== 'ok') throw new Error((d && d.message) || '上傳失敗'); r.st = 'ok'; })
+      .catch(err => { r.st = 'fail'; r.msg = err.message || '上傳失敗'; })
+      .then(() => { paint(); return next(i + 1); });
+  };
+  next(0);
+}
+
 // ---- 11-23 出單簡稱（SQL 54；後端 GET printLabels／POST savePrintLabels）----
 // 一頁列出這份菜單的全部分類：開關＋簡稱（最多 6 字）＋放前面／放後面＋「印出來的樣子」（這個分類前 3 項）。
 // 品牌範本＝所有門市預設；門市那份＝自己改過的才存（蓋過品牌），「改回品牌設定」＝刪掉門市那列。存檔馬上生效，不用發布
@@ -1759,7 +2089,7 @@ const PL_MAX_ = 6;
 function plSyncChrome_() {
   const onPl = currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms';
   const tools = document.getElementById('mc-draft-tools');
-  if (tools) tools.style.display = (onPl || currentMcSubview === 'home' || currentMcSubview === 'industry') ? 'none' : '';   // 11-25 格子頁不顯示發布／同步那塊；11-28 套用行業範本頁也不顯示
+  if (tools) tools.style.display = (onPl || currentMcSubview === 'home' || currentMcSubview === 'industry' || currentMcSubview === 'menuimport') ? 'none' : '';   // 11-25 格子頁不顯示發布／同步那塊；11-28 套用行業範本頁、12-04 菜單匯入頁也不顯示
   const hint = document.getElementById('mc-target-hint');
   if (hint) hint.textContent = onPl ? (MC_STORE_ID === '__brand__' ? '所有門市的預設；存檔馬上生效' : '只影響這間店；存檔馬上生效')
     : (MC_STORE_ID === '__brand__' ? '改好按下面「同步到分店」，各店再各自發布' : '這間店的草稿，按「發布到正式版」才生效');
@@ -3521,6 +3851,8 @@ function switchBackofficeTab(name) {
   if (name === 'menucms' && currentMcSubview === 'printlabels') loadPrintLabels_();
   itSyncChrome_();   // 11-28 (12h-5) 套用行業範本
   if (name === 'menucms' && currentMcSubview === 'industry') loadIndustryTpl_();
+  miSyncChrome_();   // 12-04 (12h-6) 菜單匯入
+  if (name === 'menucms' && currentMcSubview === 'menuimport') loadMenuImport_();
   if (name === 'menucms') {
     document.getElementById('menucms-sublist').classList.add('open');
     document.getElementById('menucms-caret').classList.add('open');
@@ -4834,6 +5166,8 @@ function mcSwitchStore(storeId) {
   if (currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms') loadPrintLabels_();
   itSyncChrome_();   // 11-28 (12h-5)：格子、側欄的「套用行業範本」只在品牌範本出現
   if (currentMcSubview === 'industry' && boCurrentTab_ === 'menucms') loadIndustryTpl_();
+  miSyncChrome_();   // 12-04 (12h-6)：「菜單匯入」也只在品牌範本出現
+  if (currentMcSubview === 'menuimport' && boCurrentTab_ === 'menucms') loadMenuImport_();
 }
 
 // ---- 版本回溯(2026-09-15新增) ----
