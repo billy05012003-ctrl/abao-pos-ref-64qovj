@@ -28,6 +28,10 @@
   .pos-item-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; align-content:start; }
   .pos-grid-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; }
   .pos-grid-card.pos-discount-card { background:#fff4e5; border-color:#e8a54c; }
+  .pos-grid-card.pos-discount-card.pos-cp-off { background:#fff; border-color:#ddd; color:#888; }   /* 12-04 (4l) 單上還沒有能折的 */
+  .pos-cp-tag { font-size:0.72rem; margin-top:4px; border-radius:6px; padding:1px 6px; align-self:center; }
+  .pos-cp-tag.pick { background:#e6f1fb; color:#0c447c; }
+  .pos-cp-tag.need { background:#f1efe8; color:#5f5e5a; }
   .pos-grid-card.active { border-color:var(--brand); box-shadow:0 0 0 2px rgba(232,99,44,0.3); }
   .pos-grid-card .name { font-size:0.82rem; line-height:1.3; }
   .pos-grid-card .price { font-size:0.76rem; color:var(--muted); margin-top:4px; }
@@ -782,7 +786,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.9.0","b":27};
+const POS_VERSION_ = {"v":"1.10.0","b":28};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2386,7 +2390,7 @@ function applyPromoSettings_(data) {
         ? { mode: 'order', pct: p.amount, exclusive: !!p.exclusive }
         : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
             requireCat: p.requireCat || '', requireItem: p.requireItem || '', exclusive: !!p.exclusive,
-            pairMode: p.pairMode || '', spendStep: Number(p.spendStep) || 0, amount: Number(p.amount) || 0, targetItem2: p.targetItem2 || '',   // 12-04：同款組數上限、冬至每滿額折一份要用
+            pairMode: p.pairMode || '', targetCat: p.targetCat || '', spendStep: Number(p.spendStep) || 0, amount: Number(p.amount) || 0, targetItem2: p.targetItem2 || '',   // 12-04：同款組數上限、冬至每滿額折一份要用
             setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐') };   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
     // 等級優惠(2026-09-25)結帳自動套用，不放成手動按鈕(避免店員再按一次重複折)
     if (p.showAsButton && !isTierPerkPromo_(p) && isPromoInPeriod_(p)) DIRECT_DISCOUNT_TYPES.push(p.name);   // 期間外不顯示按鈕
@@ -2846,21 +2850,21 @@ function selectVoucherToApplyAfterPerm_(voucherId, type) {
 function showVoucherItemPicker() {
   const listEl = document.getElementById('pos-voucher-picker-list');
   // 2026-09-30：兌換券有設「適用品項(＋份量)」就只列符合的品項，店員不會點錯；沒設的(例如美式狂想乙套)照舊列全部
-  const b = VOUCHER_BEHAVIOR[pendingVoucherForItemPick.type] || {};
-  const lines = b.targetItem
-    ? posCart.filter(c => c.baseName === b.targetItem && (!b.targetSize || String(c.size || '').toUpperCase() === b.targetSize))
-    : posCart;
-  if (!lines.length) {
-    alert(`購物車裡要有「${b.targetItem}${b.targetSize ? ' ' + b.targetSize : ''}」才能套用「${pendingVoucherForItemPick.type}」`);
+  // 12-04 (4l)：跟優惠券按鈕同一套——只列能折的（每一份都折過的不列）；只有一樣就直接折；一樣都沒有就提示先點什麼
+  const vt = pendingVoucherForItemPick.type, st = posCouponState_(vt);
+  if (st.lines && !st.lines.length) {
+    alert(st.tag ? `請${st.tag}，才能用「${vt}」` : '購物車是空的，請先選購要套用兌換券的品項');
     pendingVoucherForItemPick = null;
     return;
   }
+  if (st.auto) { applyVoucherToLine(st.lines[0].lineKey); return; }
+  const lines = st.lines || posCart;
   listEl.innerHTML = lines.map(c => `
     <button class="btn" style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px;" onclick="applyVoucherToLine('${c.lineKey}')">
       ${c.name}${c.size ? ' ('+c.size+')' : ''}　$${c.price} x ${c.qty}
     </button>
   `).join('');
-  document.getElementById('pos-voucher-picker-title').textContent = '套用「' + pendingVoucherForItemPick.type + '」於哪個品項？';
+  document.getElementById('pos-voucher-picker-title').textContent = '選一份折「' + pendingVoucherForItemPick.type + '」';
   document.getElementById('pos-voucher-picker-overlay').classList.add('open');
 }
 
@@ -3124,6 +3128,55 @@ function posSpendLine_(b) {
   return posCart.filter(c => t.includes(c.baseName) && posLineLeft_(c) > 0 && (!b.targetSize || !c.size || String(c.size).toUpperCase() === b.targetSize))
     .sort((x, y) => (y.basePrice != null ? y.basePrice : y.price) - (x.basePrice != null ? x.basePrice : x.price))[0] || null;
 }
+// 12-04 (4l) 老闆：優惠券按鈕看這張單能不能折——只有一樣能折＝按了直接折（不標字）、好幾樣＝「選一份折」（視窗只列能折的）、
+//   一樣都沒有＝「先點○○」（按了只提示）；沒指定品項的券（單品免費、公關費…）一律「選一份折」讓夥伴決定。
+//   回 { tag：按鈕小字, cls：pick／need, lines：能折的購物車列, auto：直接折 }
+const posShortName_ = n => ((String(n || '').match(/^(美\d+|定\d+)/) || [])[1] || String(n || ''));
+function posCouponState_(type) {
+  const b = VOUCHER_BEHAVIOR[type] || {};
+  if (type === '活動飲品升級' || b.mode !== 'item') return { tag: '', lines: null };
+  if (b.autoAddItem) {
+    if ((b.requireItem || b.requireCat) && !posReqQty_(b)) return { tag: '先點' + posShortName_(posReqLabel_(b)) + (b.setOnly ? '套餐' : ''), cls: 'need', lines: [] };
+    return { tag: '', lines: null };
+  }
+  if (isPosSpend_(b)) {
+    const t = posSpendTargets_(b);
+    if (!posCart.some(c => t.includes(c.baseName))) return { tag: '先點' + t.join('或'), cls: 'need', lines: [] };
+    if (!posSpendCap_(b)) return { tag: `先點滿 $${b.spendStep}`, cls: 'need', lines: [] };
+    return { tag: '', lines: null };
+  }
+  const targets = [b.targetItem, b.targetItem2].filter(Boolean);
+  const free = !targets.length && !b.targetCat;
+  const min = b.effect === 'addOne' ? 1 : (Number(b.minQty) || 1);
+  const sizeOk = c => !b.targetSize || !c.size || String(c.size).toUpperCase() === b.targetSize;
+  const hit = c => (targets.length ? targets.includes(c.baseName) : (b.targetCat ? c.cat === b.targetCat : true));
+  let lines = posCart.filter(c => hit(c) && sizeOk(c) && (b.effect === 'addOne' || posLineLeft_(c) > 0));
+  if (min >= 2) {
+    if (b.targetCat && !targets.length) { if (lines.reduce((t, c) => t + c.qty, 0) < min) lines = []; }
+    else lines = lines.filter(c => getPosCartQtyForBaseName(c.baseName, c.size) >= min);
+  }
+  if (!lines.length) {
+    if (free && !posCart.length) return { tag: '', lines: [] };
+    const what = targets.length ? (b.targetSize === 'M' ? '中杯' : b.targetSize === 'L' ? '大杯' : '') + targets.map(posShortName_).join('或')
+      : b.targetCat ? posCatShort_(b.targetCat) : '同款';
+    const unit = (b.targetSize || /拿鐵|茶|咖啡|奶|豆漿|飲/.test(what)) ? '杯' : '份';
+    return { tag: '先點' + (min >= 2 ? ` ${min} ${unit}` : '') + what, cls: 'need', lines: [] };
+  }
+  if (free || lines.length > 1) return { tag: '選一份折', cls: 'pick', lines };
+  return { tag: '', lines, auto: true };
+}
+// 優惠券格子開著時，跟著購物車更新每顆按鈕的小字（renderPosCart 最後叫）
+function posRefreshCouponTags_() {
+  document.querySelectorAll('.pos-discount-card[data-type]').forEach(card => {
+    const st = posCouponState_(card.dataset.type);
+    const el = card.querySelector('.pos-cp-tag');
+    if (!el) return;
+    el.textContent = st.tag;
+    el.className = 'pos-cp-tag' + (st.tag ? ' ' + st.cls : '');
+    el.style.display = st.tag ? '' : 'none';
+    card.classList.toggle('pos-cp-off', st.cls === 'need' && !!st.tag);
+  });
+}
 function posReqLabel_(b) { return b.requireItem || posCatShort_(b.requireCat); }
 function posAutoCapped_(b) { return !!(b.autoAddItem && (b.requireItem || b.requireCat)); }
 // 購物車份數變少（按 −、刪掉、改品項）後，多出來的折扣從最後套用的開始拿掉，回傳拿掉的名稱：
@@ -3257,18 +3310,23 @@ async function applyDirectDiscount(type) {
     return;
   }
   if (spendLine) { applyDirectDiscountEffect_(type, behavior.effect, spendLine.lineKey); return; }   // 12-04 冬至：自動折最貴那份，不用選品項
-  pendingDirectDiscount = { type, effect: behavior.effect, minQty: behavior.minQty };
+  // 12-04 (4l)：只有一樣能折就直接折；好幾樣跳視窗只列能折的；一樣都沒有就提示先點什麼
+  const st = posCouponState_(type);
+  if (st.lines && !st.lines.length) { alert(st.tag ? `請${st.tag}，才能用「${type}」` : '請先選購品項'); return; }
+  if (st.auto) { applyDirectDiscountEffect_(type, behavior.effect, st.lines[0].lineKey); return; }
+  pendingDirectDiscount = { type, effect: behavior.effect, minQty: behavior.minQty, lines: st.lines ? st.lines.map(c => c.lineKey) : null };
   showDirectDiscountItemPicker();
 }
 
 function showDirectDiscountItemPicker() {
   const listEl = document.getElementById('pos-direct-picker-list');
-  listEl.innerHTML = posCart.map(c => `
+  const only = pendingDirectDiscount.lines;   // 12-04 (4l)：只列這張券能折的
+  listEl.innerHTML = posCart.filter(c => !only || only.includes(c.lineKey)).map(c => `
     <button class="btn" style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px;" onclick="applyDirectDiscountEffect_(pendingDirectDiscount.type, pendingDirectDiscount.effect, '${c.lineKey}')">
       ${c.name}${c.size ? ' ('+c.size+')' : ''}　$${c.price} x ${c.qty}
     </button>
   `).join('');
-  document.getElementById('pos-direct-picker-title').textContent = '折抵「' + pendingDirectDiscount.type + '」於哪個品項？';
+  document.getElementById('pos-direct-picker-title').textContent = '選一份折「' + pendingDirectDiscount.type + '」';
   document.getElementById('pos-direct-picker-overlay').classList.add('open');
 }
 
@@ -3614,11 +3672,13 @@ function goToPosDiscountCategory() {
   [...posDiscountTypesNow_(), '活動飲品升級'].forEach(type => {
     const card = document.createElement('div');
     card.className = 'pos-grid-card pos-discount-card';
-    card.innerHTML = `<div class="name">${type}</div>`;
+    card.dataset.type = type;   // 12-04 (4l)：按鈕小字跟著購物車更新
+    card.innerHTML = `<div class="name">${type}</div><div class="pos-cp-tag" style="display:none"></div>`;
     card.onclick = () => { posAutoNewOrder_(); type === '活動飲品升級' ? showDrinkUpgradePicker() : applyDirectDiscount(type); };   // 11-16 (2n)
     grid.appendChild(card);
   });
   itemsCol.appendChild(grid);
+  posRefreshCouponTags_();
   // 11-24 老闆定：今天不能用的活動鍵不要整個藏起來——60 天內有活動日的放下面灰色顯示「下次 M/D（週）」，按了只提示、不套用
   const upcoming = posUpcomingActButtons_();
   if (upcoming.length) {
@@ -4697,6 +4757,7 @@ function renderPosCart() {
   document.getElementById('pos-cart-total').textContent = '$' + getPosCartFinalTotal();
   updateMobileCartBar();
   refreshPosCheckoutInfo_();
+  posRefreshCouponTags_();   // 12-04 (4l)
 }
 
 // 自訂折數(2026-09-25新增)：打N折＝折掉(100-N)%，四捨五入到元
