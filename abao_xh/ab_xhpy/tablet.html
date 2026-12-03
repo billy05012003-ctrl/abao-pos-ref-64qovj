@@ -782,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.8.1","b":23};
+const POS_VERSION_ = {"v":"1.8.2","b":24};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2384,7 +2384,7 @@ function applyPromoSettings_(data) {
       ? { mode: 'fixed', amount: p.amount, exclusive: !!p.exclusive }
       : p.mode === 'order'
         ? { mode: 'order', pct: p.amount, exclusive: !!p.exclusive }
-        : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || null, pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
+        : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
             requireCat: p.requireCat || '', requireItem: p.requireItem || '', exclusive: !!p.exclusive,
             setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐') };   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
     // 等級優惠(2026-09-25)結帳自動套用，不放成手動按鈕(避免店員再按一次重複折)
@@ -3083,10 +3083,18 @@ function posLineDiscountCount_(lineKey) {
   return appliedVouchers.filter(v => v.targetLineKey === lineKey).length + directDiscounts.filter(d => d.targetLineKey === lineKey).length;
 }
 function posLineLeft_(line) { return line.qty - posLineDiscountCount_(line.lineKey); }
-// 需搭配分類有幾份（只算套餐的活動，單點不算）
-function posReqCatQty_(b) {
-  return posCart.filter(c => c.cat === b.requireCat && !(b.setOnly && posLineIsSingle_(c))).reduce((s, c) => s + c.qty, 0);
+// 12-03 老闆：雞塊日也像週四一樣自動加——券上有「送哪一樣」＋「要搭配什麼」(品項或分類)、免費送、只有一種贈品、
+// 沒有指定份量，就算後台沒勾「自動加購品項」也當成自動加(節氣二選一、飲料指定份量、同款配對的不算)
+function posImplicitAutoAdd_(p) {
+  return p.mode === 'item' && p.effect === 'free' && p.targetItem && !p.targetItem2 && !p.targetSize
+    && (!p.pairMode || p.pairMode === '每份送一份') && (p.requireItem || p.requireCat) ? p.targetItem : null;
 }
+// 自動加購的活動要搭配的東西有幾份（需搭配品項優先，其次需搭配分類；只算套餐的活動，單點不算）
+function posReqQty_(b) {
+  return posCart.filter(c => (b.requireItem ? c.baseName === b.requireItem : c.cat === b.requireCat) && !(b.setOnly && posLineIsSingle_(c))).reduce((s, c) => s + c.qty, 0);
+}
+function posReqLabel_(b) { return b.requireItem || posCatShort_(b.requireCat); }
+function posAutoCapped_(b) { return !!(b.autoAddItem && (b.requireItem || b.requireCat)); }
 // 購物車份數變少（按 −、刪掉、改品項）後，多出來的折扣從最後套用的開始拿掉，回傳拿掉的名稱：
 // ① 每一列折的次數不能超過份數　② 自動加購的活動（週四雞塊）送的份數不能超過需搭配分類的份數
 function posTrimDiscounts_() {
@@ -3105,8 +3113,8 @@ function posTrimDiscounts_() {
   });
   new Set(directDiscounts.map(d => d.type)).forEach(type => {
     const b = VOUCHER_BEHAVIOR[type] || {};
-    if (!b.autoAddItem || !b.requireCat) return;
-    const extra = directDiscounts.filter(d => d.type === type).length - posReqCatQty_(b);
+    if (!posAutoCapped_(b)) return;
+    const extra = directDiscounts.filter(d => d.type === type).length - posReqQty_(b);
     if (extra > 0) take(directDiscounts, d => d.type === type, extra);
   });
   if (voucherDropped) renderMemberVoucherPanel();
@@ -3152,10 +3160,10 @@ async function applyDirectDiscount(type) {
   if (!(await posActQuotaOk_(type))) return;   // 第四波 4-2：限量活動先查名額(放在不併用前，名額滿了就不用問要留哪個)
   const pre = posDiscountPrecheck_(type);   // 第四波 4-1：活動日／會員限定／需搭配／不併用
   if (!pre) return;
-  // 12-03 老闆：自動加購的活動（週四雞塊）按幾次送幾份，但不能超過需搭配分類（定食）的份數
+  // 12-03 老闆：自動加購的活動（週四雞塊、雞塊日）按幾次送幾份，但不能超過要搭配的東西（定食、美12…）的份數
   const sent = directDiscounts.filter(d => d.type === type).length;
-  if (behavior.autoAddItem && behavior.requireCat && sent >= posReqCatQty_(behavior)) {
-    alert(`這張單只有 ${posReqCatQty_(behavior)} 份「${posCatShort_(behavior.requireCat)}」，「${type}」最多送 ${posReqCatQty_(behavior)} 份，已經送了 ${sent} 份`);
+  if (posAutoCapped_(behavior) && sent >= posReqQty_(behavior)) {
+    alert(`這張單只有 ${posReqQty_(behavior)} 份「${posReqLabel_(behavior)}」，「${type}」最多送 ${posReqQty_(behavior)} 份，已經送了 ${sent} 份`);
     return;
   }
   // 折扣疊加防呆(2026-09-17新增)：這張訂單已經套用過門市活動折抵，再套用第二個前先跟店員確認，
