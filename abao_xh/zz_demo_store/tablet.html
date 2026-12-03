@@ -784,7 +784,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.5.0","b":18};
+const POS_VERSION_ = {"v":"1.8.1","b":23};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2896,6 +2896,8 @@ function applyVoucherToLine(lineKey) {
   if (!v) return;
   const line = posCart.find(c => c.lineKey === lineKey);
   if (!line) return;
+  // 12-03：同一份不能折兩次(加一元多一件會自己多加一份，不用檢查)
+  if (v.effect !== 'addOne' && posLineLeft_(line) <= 0) { alert(`「${line.name}」每一份都已經折過了，同一份不能折兩次`); return; }
   // 「週二第二件五折」不限定同一個商品湊件數，其餘效果(買一送一/第二件六折/加一元多一件)維持只看同商品數量
   const isDiscount50 = v.effect === 'discount50';
   const qtyForThreshold = isDiscount50 ? getPosCartTotalQty() : getPosCartQtyForBaseName(line.baseName, line.size);
@@ -3078,6 +3080,40 @@ function posLineIsSingle_(c) {
   const item = (CATALOG[c.cat] || []).find(it => it.name === c.baseName);
   return !!(item && item.price_set) && c.basePrice !== item.price_set;
 }
+// 12-03 老闆：同一份不能被折兩次——某一列被單品折抵（兌換券、活動鍵）折的次數不能超過份數
+function posLineDiscountCount_(lineKey) {
+  return appliedVouchers.filter(v => v.targetLineKey === lineKey).length + directDiscounts.filter(d => d.targetLineKey === lineKey).length;
+}
+function posLineLeft_(line) { return line.qty - posLineDiscountCount_(line.lineKey); }
+// 需搭配分類有幾份（只算套餐的活動，單點不算）
+function posReqCatQty_(b) {
+  return posCart.filter(c => c.cat === b.requireCat && !(b.setOnly && posLineIsSingle_(c))).reduce((s, c) => s + c.qty, 0);
+}
+// 購物車份數變少（按 −、刪掉、改品項）後，多出來的折扣從最後套用的開始拿掉，回傳拿掉的名稱：
+// ① 每一列折的次數不能超過份數　② 自動加購的活動（週四雞塊）送的份數不能超過需搭配分類的份數
+function posTrimDiscounts_() {
+  const dropped = [];
+  let voucherDropped = false;
+  const take = (arr, pred, n) => {
+    for (let i = arr.length - 1; i >= 0 && n > 0; i--) if (pred(arr[i])) { dropped.push(arr[i].type); if (arr === appliedVouchers) voucherDropped = true; arr.splice(i, 1); n--; }
+  };
+  new Set(appliedVouchers.concat(directDiscounts).map(d => d.targetLineKey).filter(Boolean)).forEach(k => {
+    const line = posCart.find(c => c.lineKey === k);
+    const extra = posLineDiscountCount_(k) - (line ? line.qty : 0);
+    if (extra <= 0) return;
+    const before = dropped.length;
+    take(directDiscounts, d => d.targetLineKey === k, extra);
+    take(appliedVouchers, v => v.targetLineKey === k, extra - (dropped.length - before));
+  });
+  new Set(directDiscounts.map(d => d.type)).forEach(type => {
+    const b = VOUCHER_BEHAVIOR[type] || {};
+    if (!b.autoAddItem || !b.requireCat) return;
+    const extra = directDiscounts.filter(d => d.type === type).length - posReqCatQty_(b);
+    if (extra > 0) take(directDiscounts, d => d.type === type, extra);
+  });
+  if (voucherDropped) renderMemberVoucherPanel();
+  return dropped;
+}
 // 按下活動鍵前的檢查：通過回 true；不通過跳提示回 false
 function posDiscountPrecheck_(type) {
   const b = VOUCHER_BEHAVIOR[type] || {};
@@ -3118,11 +3154,20 @@ async function applyDirectDiscount(type) {
   if (!(await posActQuotaOk_(type))) return;   // 第四波 4-2：限量活動先查名額(放在不併用前，名額滿了就不用問要留哪個)
   const pre = posDiscountPrecheck_(type);   // 第四波 4-1：活動日／會員限定／需搭配／不併用
   if (!pre) return;
+  // 12-03 老闆：自動加購的活動（週四雞塊）按幾次送幾份，但不能超過需搭配分類（定食）的份數
+  const sent = directDiscounts.filter(d => d.type === type).length;
+  if (behavior.autoAddItem && behavior.requireCat && sent >= posReqCatQty_(behavior)) {
+    alert(`這張單只有 ${posReqCatQty_(behavior)} 份「${posCatShort_(behavior.requireCat)}」，「${type}」最多送 ${posReqCatQty_(behavior)} 份，已經送了 ${sent} 份`);
+    return;
+  }
   // 折扣疊加防呆(2026-09-17新增)：這張訂單已經套用過門市活動折抵，再套用第二個前先跟店員確認，
   // 避免尖峰時段連點兩個折扣按鈕誤疊加算錯帳(例如買一送一又點第二件六折)；不併用剛換過就不用再問
   if (pre !== 'replaced' && directDiscounts.length > 0) {
     const already = directDiscounts.map(d => d.type).join('、');
-    if (!confirm(`這張訂單已經套用「${already}」，確定要再疊加「${type}」嗎？`)) return;
+    const msg = behavior.autoAddItem && sent && directDiscounts.every(d => d.type === type)
+      ? `這張單已經送了 ${sent} 份「${behavior.autoAddItem}」，確定要再送一份嗎？`
+      : `這張訂單已經套用「${already}」，確定要再疊加「${type}」嗎？`;
+    if (!confirm(msg)) return;
   }
   if (behavior.mode === 'fixed') {
     directDiscounts.push({ type, discountAmount: behavior.amount, ...posActTag_(type) });
@@ -3137,11 +3182,16 @@ async function applyDirectDiscount(type) {
   if (behavior.autoAddItem) {
     // 自動加購品項(例如週四雞塊免費)：購物車沒有就自動加一份再折抵，不用店員自己選品項
     // 用baseName比對(而非name)，避免購物車已有客製化過的同名列(例如加辣)時誤判成沒有而重複新增
-    let line = posCart.find(c => c.baseName === behavior.autoAddItem);
+    // 12-03：只找還有份數沒折過的那一列；每一份都折過了(按第二次)就多加一份，同一份不會折兩次
+    let line = posCart.find(c => c.baseName === behavior.autoAddItem && posLineLeft_(c) > 0);
     if (!line) {
-      const price = findCatalogItemPrice_(behavior.autoAddItem);
-      line = { lineKey: behavior.autoAddItem + '|free|', name: behavior.autoAddItem, baseName: behavior.autoAddItem, size: null, price, basePrice: price, qty: 1, note: '', cat: findCatalogItemCat_(behavior.autoAddItem) };
-      posCart.push(line);
+      line = posCart.find(c => c.lineKey === behavior.autoAddItem + '|free|');
+      if (line) line.qty += 1;
+      else {
+        const price = findCatalogItemPrice_(behavior.autoAddItem);
+        line = { lineKey: behavior.autoAddItem + '|free|', name: behavior.autoAddItem, baseName: behavior.autoAddItem, size: null, price, basePrice: price, qty: 1, note: '', cat: findCatalogItemCat_(behavior.autoAddItem) };
+        posCart.push(line);
+      }
     }
     applyDirectDiscountEffect_(type, behavior.effect, line.lineKey);
     return;
@@ -3170,6 +3220,8 @@ function applyDirectDiscountEffect_(type, effect, lineKey) {
   const behavior = VOUCHER_BEHAVIOR[type];
   const line = posCart.find(c => c.lineKey === lineKey);
   if (!line) return;
+  // 12-03：同一份不能折兩次(加一元多一件會自己多加一份，不用檢查)
+  if (effect !== 'addOne' && posLineLeft_(line) <= 0) { alert(`「${line.name}」每一份都已經折過了，同一份不能折兩次`); return; }
   // 「週二第二件五折」不限定同一個商品湊件數，其餘效果(買一送一/第二件六折/加一元多一件)維持只看同商品數量
   if (behavior.minQty) {
     const isDiscount50 = effect === 'discount50';
@@ -4525,6 +4577,8 @@ function editPosCartLine(lineKey) {
 
 function renderPosCart() {
   posDropMemberOnlyDiscounts_();   // 第四波 4-1：沒選會員就拿掉會員限定的活動優惠
+  const trimmed = posTrimDiscounts_();   // 12-03：份數變少，多出來的折扣跟著拿掉
+  if (trimmed.length) setTimeout(() => alert(`購物車份數變了，超過的「${[...new Set(trimmed)].join('、')}」折扣已拿掉 ${trimmed.length} 筆，請看一下贈品要不要一起刪`), 0);
   const linesEl = document.getElementById('pos-cart-lines');
   linesEl.innerHTML = '';
   if (posCart.length === 0) {
