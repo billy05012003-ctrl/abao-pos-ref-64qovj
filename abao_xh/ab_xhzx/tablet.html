@@ -782,7 +782,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.8.2","b":24};
+const POS_VERSION_ = {"v":"1.8.4","b":26};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -5466,7 +5466,8 @@ function posDefaultPayMethod_() { return ''; }
 function posPayBtnsRender_() {
   const list = offPmList_(), on = list.filter(m => m.status === '啟用').map(m => m.name);
   // 10-23 LINEPay mini 是備援：後台停用時按鈕留著、變灰不能按(店員知道它還在)；其他停用的直接消失
-  const miniOff = !on.includes('LINEPay mini') && list.some(m => m.name === 'LINEPay mini');
+  // 12-03 老闆選 B：灰色按不下去當不了備援（要備援就保持啟用），沒有 LINEPay mini 的店（忠孝）留灰色按鈕只會讓夥伴疑惑 → 停用就跟其他一樣直接消失
+  const miniOff = false;
   const names = (on.includes('LINEPay mini') || miniOff ? ['LINEPay mini'] : []).concat(['現金'],
     on.filter(n => OFFPM_BUILTIN_.indexOf(n) === -1 && n !== '現金' && n !== LP_POS_METHOD_ && n !== '線下TWQR'),
     OFFPM_BUILTIN_.slice(1).filter(n => on.indexOf(n) !== -1));
