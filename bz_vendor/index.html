@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>BZ 廠商後台</title>
+<!-- 12-04 (12h-16) 廠商後台第 1 段：登入（帳號＋密碼＋手機驗證碼）、首次設定、客戶清單（只看）。
+     設計：廠商後台設計_2026-12-04.md；後端 09_新後端/src/vendor.js；SQL 74。
+     獨立一頁，不放進客戶的部署資料夾；一律靠登入擋（不靠網址沒人知道）。通行證放 sessionStorage：關掉分頁就要重登。 -->
+<style>
+  :root { --v: #6d28d9; --v2: #ede9fe; --ink: #1f2937; --mute: #6b7280; --line: #e5e7eb; --bg: #f8f7fc; --red: #dc2626; --red2: #fee2e2; --amb: #b45309; --amb2: #fef3c7; --ok: #047857; --ok2: #d1fae5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--bg); font-size: 15px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 14px; }
+  button:active { transform: scale(.97); }
+  button.pri { background: var(--v); color: #fff; border-color: var(--v); font-weight: 600; }
+  button.pri:disabled { opacity: .55; cursor: wait; }
+  button.link { border: 0; background: none; color: var(--v); padding: 4px 0; text-decoration: underline; }
+  input { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+  input:focus { outline: 2px solid var(--v2); border-color: var(--v); }
+  label { display: block; font-size: 13px; color: var(--mute); margin: 12px 0 4px; }
+  .hide { display: none !important; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .auth { max-width: 420px; margin: 8vh auto; padding: 0 16px; }
+  .auth h1 { font-size: 20px; margin: 0 0 4px; }
+  .auth .sub { color: var(--mute); font-size: 13px; margin-bottom: 8px; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+  .msg.err { background: var(--red2); color: var(--red); }
+  .msg.ok { background: var(--ok2); color: var(--ok); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .steps { padding-left: 20px; margin: 8px 0; line-height: 1.7; font-size: 14px; }
+  .key { font-family: ui-monospace, Consolas, monospace; font-size: 18px; letter-spacing: 1px; background: var(--v2); color: var(--v); padding: 12px; border-radius: 10px; text-align: center; word-break: break-all; user-select: all; }
+  .code6 { font-family: ui-monospace, Consolas, monospace; font-size: 22px; letter-spacing: 6px; text-align: center; }
+  header.bar { background: var(--v); color: #fff; padding: 10px 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  header.bar b { font-size: 17px; }
+  header.bar .who { opacity: .9; font-size: 13px; }
+  header.bar button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.35); padding: 6px 10px; font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat .n { font-size: 24px; font-weight: 700; }
+  .stat .t { font-size: 12px; color: var(--mute); }
+  .stat.warn .n { color: var(--amb); } .stat.bad .n { color: var(--red); }
+  .note { font-size: 13px; color: var(--mute); margin: 6px 0 14px; }
+  .tenant { background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+  .thead { padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .thead .nm { font-weight: 700; font-size: 16px; }
+  .thead .id { color: var(--mute); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #f3f4f6; color: #374151; white-space: nowrap; }
+  .badge.v { background: var(--v2); color: var(--v); } .badge.red { background: var(--red2); color: var(--red); }
+  .badge.amb { background: var(--amb2); color: var(--amb); } .badge.ok { background: var(--ok2); color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+  th.c-store { width: 30%; } th.c-st { width: 12%; }
+  td, th { padding: 9px 16px; border-bottom: 1px solid #f3f4f6; text-align: left; vertical-align: top; }
+  th { font-size: 12px; color: var(--mute); font-weight: 500; background: #fafafa; }
+  tr:last-child td { border-bottom: 0; }
+  .lic { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lic .badge { white-space: normal; }
+  .empty { padding: 14px 16px; color: var(--mute); font-size: 14px; }
+  .modal { position: fixed; inset: 0; background: rgba(17,24,39,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  .modal .card { width: 100%; max-width: 420px; }
+  @media (max-width: 640px) { td, th { padding: 8px 10px; } .hide-sm { display: none; } th.c-store { width: 40%; } header.bar .who#left { width: 100%; order: 9; } }
+</style>
+</head>
+<body>
+
+<!-- 登入 -->
+<div id="v-login" class="auth hide">
+  <div class="card">
+    <h1>🔧 BZ 廠商後台</h1>
+    <div class="sub">只給廠商用。帳號、密碼加上手機驗證碼 App 的 6 碼才能進來。</div>
+    <form id="f-login" autocomplete="on">
+      <label for="l-user">帳號</label><input id="l-user" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <label for="l-pw">密碼</label><input id="l-pw" type="password" autocomplete="current-password">
+      <label for="l-code">手機驗證碼（App 上的 6 碼）</label><input id="l-code" class="code6" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+      <div class="row" style="margin-top:16px"><button class="pri grow" id="b-login" type="submit">登入</button></div>
+    </form>
+    <div id="m-login" class="msg hide"></div>
+    <div style="margin-top:14px;font-size:13px;color:var(--mute)">第一次用，或在 Supabase 重發了設定碼？<button class="link" id="go-setup" type="button">首次設定</button></div>
+  </div>
+</div>
+
+<!-- 首次設定 -->
+<div id="v-setup" class="auth hide">
+  <div class="card">
+    <h1>首次設定</h1>
+    <div id="s1">
+      <div class="sub">輸入帳號和設定碼（在 Supabase SQL Editor 發的那組 XXXX-XXXX-XXXX，24 小時內有效、只能用一次）。</div>
+      <label for="s-user">帳號</label><input id="s-user" autocapitalize="off" spellcheck="false" autocomplete="username">
+      <label for="s-code">設定碼</label><input id="s-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+      <div class="row" style="margin-top:16px"><button class="pri grow" id="b-s1">下一步</button></div>
+    </div>
+    <div id="s2" class="hide">
+      <ol class="steps">
+        <li>手機裝 <b>Google Authenticator</b> 或 <b>Microsoft Authenticator</b>（免費）。</li>
+        <li>App 按「＋」→「<b>輸入設定金鑰</b>」：名稱填 <b>BZ廠商後台</b>、金鑰填下面這串（空白不用打）、類型選「依時間」。</li>
+        <li>App 會出現一組 6 碼、每 30 秒換一次。</li>
+      </ol>
+      <div class="key" id="s-key"></div>
+      <div style="text-align:center;margin:6px 0 2px"><a id="s-otp" href="#" style="font-size:13px;color:var(--v)">在手機開這頁？按這裡直接加進驗證碼 App</a></div>
+      <label for="s-pw">設定密碼（至少 10 個字，中英文、數字、符號都可以）</label><input id="s-pw" type="password" autocomplete="new-password">
+      <label for="s-pw2">再輸入一次密碼</label><input id="s-pw2" type="password" autocomplete="new-password">
+      <label for="s-totp">App 上現在的 6 碼</label><input id="s-totp" class="code6" inputmode="numeric" maxlength="6" placeholder="000000">
+      <div class="row" style="margin-top:16px"><button class="pri grow" id="b-s2">完成設定</button></div>
+    </div>
+    <div id="m-setup" class="msg hide"></div>
+    <div style="margin-top:14px"><button class="link" id="back-login" type="button">← 回登入</button></div>
+  </div>
+</div>
+
+<!-- 主畫面 -->
+<div id="v-main" class="hide">
+  <header class="bar">
+    <b>🔧 BZ 廠商後台</b>
+    <span class="who" id="who"></span>
+    <span class="grow"></span>
+    <span class="who" id="left"></span>
+    <button id="b-pw">改密碼</button>
+    <button id="b-out">登出</button>
+    <button id="b-outall" title="其他電腦、手機上的廠商登入也一起登出">全部登出</button>
+  </header>
+  <main>
+    <div class="stats" id="stats"></div>
+    <div class="row">
+      <input id="q" class="grow" placeholder="搜尋客戶、品牌、門市名稱或代號" style="max-width:420px">
+      <button id="b-reload">重新整理</button>
+    </div>
+    <div class="note">這一頁只看、不能改。開新客戶、開門市、改授權在之後的第 3、4 段；授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
+    <div id="list"></div>
+  </main>
+</div>
+
+<!-- 改密碼 -->
+<div id="v-pw" class="modal hide">
+  <div class="card">
+    <h1 style="font-size:18px;margin:0">改密碼</h1>
+    <div class="sub" style="color:var(--mute);font-size:13px">改好之後，所有電腦、手機上的廠商登入都會登出。</div>
+    <label for="p-old">舊密碼</label><input id="p-old" type="password" autocomplete="current-password">
+    <label for="p-new">新密碼（至少 10 個字）</label><input id="p-new" type="password" autocomplete="new-password">
+    <label for="p-new2">再輸入一次新密碼</label><input id="p-new2" type="password" autocomplete="new-password">
+    <label for="p-code">手機驗證碼</label><input id="p-code" class="code6" inputmode="numeric" maxlength="6" placeholder="000000">
+    <div id="m-pw" class="msg hide"></div>
+    <div class="row" style="margin-top:16px"><button id="b-pw-cancel" class="grow">取消</button><button class="pri grow" id="b-pw-ok">改密碼</button></div>
+  </div>
+</div>
+
+<script>
+const BACKEND_URL_ = "https://abao-api.billy05012003.workers.dev/"; // @@後端網址@@
+const APP_KEY_ = 'bzpos-web-2026';
+const TOKEN_KEY_ = 'bzVendorSession';
+const MOD_ = { pos: 'POS', ordering: '線上點餐', hr: '人資', office: '行政' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+let sess = null, tenants = [], timer = null, setupCtx = null;
+
+function api(payload) {
+  return fetch(BACKEND_URL_, { method: 'POST', body: JSON.stringify({ ...payload, appKey: APP_KEY_ }) })
+    .then(r => r.json())
+    .catch(() => ({ status: 'error', message: '連不到伺服器，請檢查網路後再試' }));
+}
+function show(view) { ['v-login', 'v-setup', 'v-main'].forEach(v => $(v).classList.toggle('hide', v !== view)); }
+function say(id, text, isOk) { const m = $(id); m.textContent = text || ''; m.className = 'msg ' + (isOk ? 'ok' : 'err') + (text ? '' : ' hide'); }
+function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? '處理中…' : label; }
+const digits = s => String(s || '').replace(/\D/g, '');
+
+// ---------- 登入 ----------
+$('f-login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('b-login'); if (btn.disabled) return;
+  say('m-login', '');
+  const username = $('l-user').value.trim(), password = $('l-pw').value, totpCode = digits($('l-code').value);
+  if (!username || !password || totpCode.length !== 6) return say('m-login', '請輸入帳號、密碼和 App 上的 6 碼');
+  busy(btn, true, '登入');
+  const d = await api({ action: 'vendorLogin', username, password, totpCode });
+  busy(btn, false, '登入');
+  $('l-code').value = '';
+  if (d.status !== 'ok') return say('m-login', d.message || '登入失敗');
+  $('l-pw').value = '';
+  sess = { token: d.token, name: d.name, username: d.username, exp: d.exp };
+  sessionStorage.setItem(TOKEN_KEY_, JSON.stringify(sess));
+  enterMain();
+});
+$('go-setup').onclick = () => { setupCtx = null; $('s1').classList.remove('hide'); $('s2').classList.add('hide'); say('m-setup', ''); $('s-user').value = $('l-user').value.trim(); show('v-setup'); };
+$('back-login').onclick = () => { say('m-login', ''); show('v-login'); };
+
+// ---------- 首次設定 ----------
+$('b-s1').onclick = async () => {
+  const btn = $('b-s1'); if (btn.disabled) return;
+  const username = $('s-user').value.trim(), setupCode = $('s-code').value.trim();
+  if (!username || !setupCode) return say('m-setup', '請輸入帳號和設定碼');
+  say('m-setup', ''); busy(btn, true, '下一步');
+  const d = await api({ action: 'vendorSetupBegin', username, setupCode });
+  busy(btn, false, '下一步');
+  if (d.status !== 'ok') return say('m-setup', d.message || '設定碼不對');
+  setupCtx = { username, setupCode };
+  $('s-key').textContent = d.secret;
+  $('s-otp').href = d.otpauth;
+  $('s1').classList.add('hide'); $('s2').classList.remove('hide');
+};
+$('b-s2').onclick = async () => {
+  const btn = $('b-s2'); if (btn.disabled || !setupCtx) return;
+  const pw = $('s-pw').value, pw2 = $('s-pw2').value, totpCode = digits($('s-totp').value);
+  if (pw.length < 10) return say('m-setup', '密碼至少要 10 個字');
+  if (pw !== pw2) return say('m-setup', '兩次輸入的密碼不一樣');
+  if (totpCode.length !== 6) return say('m-setup', '請輸入 App 上現在的 6 碼');
+  say('m-setup', ''); busy(btn, true, '完成設定');
+  const d = await api({ action: 'vendorSetupFinish', ...setupCtx, password: pw, totpCode });
+  busy(btn, false, '完成設定');
+  $('s-totp').value = '';
+  if (d.status !== 'ok') return say('m-setup', d.message || '設定失敗');
+  $('s-pw').value = $('s-pw2').value = '';
+  $('l-user').value = setupCtx.username;
+  setupCtx = null;
+  show('v-login');
+  say('m-login', d.message || '設定完成，請登入', true);
+};
+
+// ---------- 主畫面 ----------
+function enterMain() {
+  show('v-main');
+  $('who').textContent = sess.name + '（' + sess.username + '）';
+  tick(); clearInterval(timer); timer = setInterval(tick, 30000);
+  load();
+}
+function tick() {
+  const ms = sess ? sess.exp - Date.now() : 0;
+  if (ms <= 0) return expired('登入已滿 4 小時，請重新登入');
+  const m = Math.ceil(ms / 60000);
+  $('left').textContent = (m >= 60 ? Math.floor(m / 60) + ' 小時 ' : '') + (m % 60) + ' 分後自動登出';
+}
+function expired(text) {
+  clearInterval(timer); sess = null; tenants = [];
+  sessionStorage.removeItem(TOKEN_KEY_);
+  $('list').innerHTML = ''; $('stats').innerHTML = '';
+  show('v-login'); say('m-login', text || '請重新登入');
+}
+async function load() {
+  $('list').innerHTML = '<div class="empty">讀取中…</div>';
+  const d = await api({ action: 'vendorTenants', vendorToken: sess.token });
+  if (d.code === 'vendor_auth') return expired(d.message);
+  if (d.status !== 'ok') { $('list').innerHTML = '<div class="empty">' + esc(d.message || '讀不到客戶清單') + '</div>'; return; }
+  tenants = d.tenants || [];
+  $('at').textContent = '（' + new Date(d.at || Date.now()).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) + ' 讀的）';
+  render();
+}
+const todayStr = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台北日期
+function daysTo(dateStr) { return Math.round((Date.parse(dateStr + 'T00:00:00Z') - Date.parse(todayStr() + 'T00:00:00Z')) / 86400000); }
+function licChip(l) {
+  const mod = MOD_[l.module] || l.module, plan = l.plan ? '・' + l.plan : '';
+  const add = Array.isArray(l.addons) && l.addons.length ? '＋' + l.addons.length + ' 選配' : '';
+  if (l.suspended) return '<span class="badge red">' + esc(mod) + '：暫停</span>';
+  if (!l.expiresOn) return '<span class="badge ok">' + esc(mod + plan + add) + '：不限期</span>';
+  const n = daysTo(l.expiresOn), ds = l.expiresOn.replace(/-/g, '/');
+  if (n < 0) return '<span class="badge red" title="寬限 ' + esc(l.graceEnabled ? l.graceDays + ' 天' : '不給') + '">' + esc(mod + plan) + '：' + esc(ds) + ' 到期（過了 ' + (-n) + ' 天）</span>';
+  if (n <= 30) return '<span class="badge amb">' + esc(mod + plan + add) + '：' + esc(ds) + ' 到期（剩 ' + n + ' 天）</span>';
+  return '<span class="badge">' + esc(mod + plan + add) + '：到 ' + esc(ds) + '</span>';
+}
+function licState(l) { if (l.suspended) return 'bad'; if (!l.expiresOn) return ''; const n = daysTo(l.expiresOn); return n < 0 ? 'bad' : n <= 30 ? 'warn' : ''; }
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const stores = tenants.flatMap(t => t.stores || []);
+  const lics = stores.flatMap(s => s.licenses || []);
+  const soon = lics.filter(l => licState(l) === 'warn').length, bad = lics.filter(l => licState(l) === 'bad').length;
+  const errT = tenants.filter(t => t.errors7d > 0).length;
+  $('stats').innerHTML =
+    '<div class="stat"><div class="n">' + tenants.length + '</div><div class="t">客戶（含 A-Bao 直營、示範）</div></div>' +
+    '<div class="stat"><div class="n">' + stores.length + '</div><div class="t">門市</div></div>' +
+    '<div class="stat' + (soon ? ' warn' : '') + '"><div class="n">' + soon + '</div><div class="t">授權 30 天內到期</div></div>' +
+    '<div class="stat' + (bad ? ' bad' : '') + '"><div class="n">' + bad + '</div><div class="t">授權已到期／暫停</div></div>' +
+    '<div class="stat' + (errT ? ' bad' : '') + '"><div class="n">' + errT + '</div><div class="t">最近 7 天有系統錯誤的客戶</div></div>';
+  const hit = t => !q || [t.id, t.name, t.brandName].concat((t.stores || []).flatMap(s => [s.id, s.name, s.shortName, s.urlPath]))
+    .some(x => String(x || '').toLowerCase().includes(q));
+  const shown = tenants.filter(hit);
+  if (!shown.length) { $('list').innerHTML = '<div class="empty">' + (tenants.length ? '沒有符合「' + esc(q) + '」的客戶' : '還沒有客戶') + '</div>'; return; }
+  $('list').innerHTML = shown.map(t => {
+    const st = t.status === 'active' ? '<span class="badge ok">使用中</span>' : t.status === 'suspended' ? '<span class="badge red">暫停</span>' : '<span class="badge">' + esc(t.status) + '</span>';
+    const kind = t.kind === 'direct' ? '<span class="badge v">直營</span>' : '<span class="badge">客戶</span>';
+    const err = t.errors7d > 0 ? '<span class="badge red" title="最近一次：' + esc(t.lastErrorAt ? new Date(t.lastErrorAt).toLocaleString('zh-TW') : '') + '">最近 7 天系統錯誤 ' + t.errors7d + ' 筆</span>' : '';
+    const rows = (t.stores || []).map(s => '<tr><td><div><b>' + esc(s.name) + '</b></div><div class="id" style="color:var(--mute);font-size:12px">' + esc(s.id) + (s.urlPath ? '・/' + esc(s.urlPath) : '') + '</div></td>' +
+      '<td class="hide-sm">' + (s.status === '啟用' ? '<span class="badge ok">啟用</span>' : '<span class="badge amb">' + esc(s.status) + '</span>') + '</td>' +
+      '<td><div class="lic">' + ((s.licenses || []).length ? s.licenses.map(licChip).join('') : '<span class="badge amb">沒有授權資料</span>') + '</div></td></tr>').join('');
+    return '<div class="tenant"><div class="thead"><span class="nm">' + esc(t.brandName || t.name) + '</span>' +
+      (t.brandName && t.brandName !== t.name ? '<span style="color:var(--mute);font-size:13px">' + esc(t.name) + '</span>' : '') +
+      '<span class="id">' + esc(t.id) + '</span>' + kind + st + err + '<span class="grow"></span><span style="color:var(--mute);font-size:13px">' + (t.stores || []).length + ' 間店</span></div>' +
+      (rows ? '<table><thead><tr><th class="c-store">門市</th><th class="c-st hide-sm">狀態</th><th>授權</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="empty">還沒有門市</div>') + '</div>';
+  }).join('');
+}
+$('q').addEventListener('input', render);
+$('b-reload').onclick = load;
+$('b-out').onclick = async () => { if (sess) await api({ action: 'vendorLogout', vendorToken: sess.token }); expired('已登出'); };
+$('b-outall').onclick = async () => {
+  if (!confirm('所有電腦、手機上的廠商登入都會登出，確定嗎？')) return;
+  if (sess) await api({ action: 'vendorLogout', vendorToken: sess.token, all: true });
+  expired('已全部登出');
+};
+
+// ---------- 改密碼 ----------
+$('b-pw').onclick = () => { ['p-old', 'p-new', 'p-new2', 'p-code'].forEach(id => { $(id).value = ''; }); say('m-pw', ''); $('v-pw').classList.remove('hide'); };
+$('b-pw-cancel').onclick = () => $('v-pw').classList.add('hide');
+$('b-pw-ok').onclick = async () => {
+  const btn = $('b-pw-ok'); if (btn.disabled) return;
+  const password = $('p-old').value, newPassword = $('p-new').value, totpCode = digits($('p-code').value);
+  if (newPassword.length < 10) return say('m-pw', '新密碼至少要 10 個字');
+  if (newPassword !== $('p-new2').value) return say('m-pw', '兩次輸入的新密碼不一樣');
+  if (totpCode.length !== 6) return say('m-pw', '請輸入 App 上現在的 6 碼');
+  busy(btn, true, '改密碼');
+  const d = await api({ action: 'vendorChangePassword', vendorToken: sess.token, password, newPassword, totpCode });
+  busy(btn, false, '改密碼');
+  $('p-code').value = '';
+  if (d.code === 'vendor_auth') { $('v-pw').classList.add('hide'); return expired(d.message); }
+  if (d.status !== 'ok') return say('m-pw', d.message || '改不成功');
+  $('v-pw').classList.add('hide');
+  expired(d.message);
+  say('m-login', d.message, true);
+};
+
+// ---------- 開頁：有通行證就驗一下 ----------
+(async function start() {
+  try { sess = JSON.parse(sessionStorage.getItem(TOKEN_KEY_) || 'null'); } catch (e) { sess = null; }
+  if (!sess || !sess.token || sess.exp < Date.now()) { sess = null; show('v-login'); return; }
+  const d = await api({ action: 'vendorWhoAmI', vendorToken: sess.token });
+  if (d.status !== 'ok') return expired(d.code === 'vendor_auth' ? '請重新登入' : d.message);
+  sess.exp = d.exp; sess.name = d.name;
+  enterMain();
+})();
+</script>
+</body>
+</html>
