@@ -150,6 +150,7 @@
 const BACKEND_URL_ = "https://abao-api.billy05012003.workers.dev/"; // @@後端網址@@
 const APP_KEY_ = 'bzpos-web-2026';
 const TOKEN_KEY_ = 'bzVendorSession';
+const BRAND_PAGE_ = 'backoffice.html';   // 12-05 第 2 段：廠商模式的後台頁（同一個 bz_vendor 資料夾、同一個分頁，通行證共用 sessionStorage） // @@廠商品牌頁@@
 const MOD_ = { pos: 'POS', ordering: '線上點餐', hr: '人資', office: '行政' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -283,11 +284,18 @@ function render() {
       '<td><div class="lic">' + ((s.licenses || []).length ? s.licenses.map(licChip).join('') : '<span class="badge amb">沒有授權資料</span>') + '</div></td></tr>').join('');
     return '<div class="tenant"><div class="thead"><span class="nm">' + esc(t.brandName || t.name) + '</span>' +
       (t.brandName && t.brandName !== t.name ? '<span style="color:var(--mute);font-size:13px">' + esc(t.name) + '</span>' : '') +
-      '<span class="id">' + esc(t.id) + '</span>' + kind + st + err + '<span class="grow"></span><span style="color:var(--mute);font-size:13px">' + (t.stores || []).length + ' 間店</span></div>' +
+      '<span class="id">' + esc(t.id) + '</span>' + kind + st + err + '<span class="grow"></span><span style="color:var(--mute);font-size:13px">' + (t.stores || []).length + ' 間店</span>' +
+      '<button class="pri" data-enter="' + esc(t.id) + '" title="用廠商身分打開這個客戶的品牌範本菜單（套範本、菜單匯入、同步到門市）">🍽 進入品牌範本</button></div>' +
       (rows ? '<table><thead><tr><th class="c-store">門市</th><th class="c-st hide-sm">狀態</th><th>授權</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="empty">還沒有門市</div>') + '</div>';
   }).join('');
 }
 $('q').addEventListener('input', render);
+// 12-05 第 2 段：進入品牌範本（同一個分頁換頁；回來按「← 回客戶清單」）
+$('list').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-enter]');
+  if (!b || !sess) return;
+  location.href = BRAND_PAGE_ + (BRAND_PAGE_.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(b.getAttribute('data-enter'));
+});
 $('b-reload').onclick = load;
 $('b-out').onclick = async () => { if (sess) await api({ action: 'vendorLogout', vendorToken: sess.token }); expired('已登出'); };
 $('b-outall').onclick = async () => {

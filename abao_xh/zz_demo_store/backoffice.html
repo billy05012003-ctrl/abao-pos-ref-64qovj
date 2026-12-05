@@ -18,6 +18,13 @@
   /* 11-14 老闆「品牌和門市強烈一點看出區隔」：品牌層頁面／改品牌範本時頁首整條變紫；每頁最上面一條範圍說明（紫＝品牌、橘＝門市） */
   header.bo-brand { background:#6a3db8; }
   .bo-scope-chip { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; vertical-align:middle; background:rgba(255,255,255,0.22); border:1px solid rgba(255,255,255,0.55); }
+  /* 12-05 (12h-16) 廠商模式：紫色橫幅；側欄只留菜單管理；門市登入、切換門市、改編輯對象都藏起來 */
+  #bo-vendor-bar { display:none; }
+  body.bo-vendor #bo-vendor-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:#6d28d9; color:#fff; padding:8px 16px; font-size:0.9rem; position:sticky; top:0; z-index:8000; }
+  #bo-vendor-bar a { color:#fff; margin-left:auto; text-decoration:underline; white-space:nowrap; }
+  #bo-vendor-left { opacity:.85; font-size:0.8rem; }
+  body.bo-vendor #tabbar > *:not(.nav-sec.switch):not(#tab-btn-menucms):not(#menucms-sublist) { display:none !important; }
+  body.bo-vendor #bo-store-switch, body.bo-vendor #bo-user button, body.bo-vendor #mc-store-select, body.bo-vendor #bo-login-overlay, body.bo-vendor #bo-scope-bar, body.bo-vendor #mc-publish-row { display:none !important; }
   .bo-scope-bar { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:12px; padding:9px 12px; border-radius:8px; font-size:0.85rem; }
   .bo-scope-bar b { font-size:0.9rem; }
   .bo-scope-bar span { font-size:0.78rem; opacity:0.85; }
@@ -1309,7 +1316,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.11.0","b":29,"at":"2026-12-04","tablet":{"v":"1.10.0","b":28},"history":[{"v":"1.11.0","b":29,"at":"2026-12-04","notes":["後台：菜單管理多一個「📥 菜單匯入」（只在品牌範本出現、只有老闆能用）——選 Excel → 預覽（分類、品項、會自動掛的選項，有問題標紅／黃）→ 沒有紅字才能匯入（匯入前自動備份，可以在版本回溯回到匯入前）→ 照片照檔名一次傳","後台：匯入被資料庫擋下來時，會說是哪個分類、品項、群組有問題（不再只顯示「系統忙碌中」）"]},{"v":"1.10.0","b":28,"at":"2026-12-04","notes":["平板：優惠券按鈕看這張單能不能折——單上只有一樣能折就按了直接折（不用再選品項）；有好幾樣能折標「選一份折」，跳出的視窗只列能折的；還沒點能折的標「先點○○」（例如先點荷包蛋、先點 2 杯茶拿鐵），按了只提示","平板：會員兌換券也一樣——只有一樣能折直接折、好幾樣才讓夥伴選、沒點就提示先點什麼"]},{"v":"1.9.0","b":27,"at":"2026-12-04","notes":["線上點餐：週四定食日點幾份定食就送幾份雞塊（原本一張單只送 1 份）；2027 年 1／4／7／10 月雞塊日（點指定分類送）也一樣","平板：冬至玉米濃湯能用了——按一次自動折一份玉米濃湯 $25，玉米濃湯以外的餐點每滿 $100 折一份","平板：八大節氣同款六折、加一元多一件、買一送一，同一張單最多按到活動設定的每人組數","平板：加一元多一件按第二組時，自動多加「一份原價＋一份 $1」（原本只加一份 $1）","後台：優惠券預覽「點分類送贈品」改寫成「點幾份送幾份」"]},{"v":"1.8.4","b":26,"at":"2026-12-03","notes":["平板：後台停用「LINEPay mini」時，平板上整顆不出現（以前會留一顆灰色、按不下去的按鈕）；要當備援就在後台保持啟用"]},{"v":"1.8.3","b":25,"at":"2026-12-03","notes":["後台「付款方式設定 → 線下收款」拿掉「LINE Pay 支付載具」那行說明（開關早就搬到「商家管理 → 電子發票」的載具那區）"]},{"v":"1.8.2","b":24,"at":"2026-12-03","notes":["平板：雞塊日也像週四定食日一樣，按活動鍵就自動把雞塊加進訂單折成 $0（不用自己選品項），按幾次送幾份，最多送到指定餐點（例如美12）的份數"]},{"v":"1.8.1","b":23,"at":"2026-12-03","notes":["平板：同一份餐點不能被折兩次；「週四雞塊免費」按第二次會多加一份雞塊、各折一次，最多送到定食的份數；份數變少（按 −、刪掉）時多出來的折扣自動拿掉"]},{"v":"1.8.0","b":21,"at":"2026-12-02","notes":["系統每天早上 8:30 幫忙看人資系統的排程有沒有在跑，停了會在後台「系統告警」記一筆（⚙ 系統）並用 LINE 通知老闆"]},{"v":"1.7.0","b":20,"at":"2026-12-02","notes":["版本回溯：回復「正式上線」的版本時，後台草稿也一起回到同一份（菜單、優惠券都是），不用再手動改回草稿；草稿被蓋掉前會先自動備份一份"]},{"v":"1.6.0","b":19,"at":"2026-12-02","notes":["後台「菜單管理 → 品項分類」加搜尋框：打品名或分類的字就只列出符合的餐點（搜尋時不能拖曳排序，清空就恢復）"]},{"v":"1.5.0","b":18,"at":"2026-12-01","notes":["可複選的客製化選項可以設「最多選幾種」（例如加料最多 3 種）：線上點餐和平板選滿後其他選項變灰，線上單超過也會擋（後台設定那格要等資料庫更新後才出現）"]},{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
+const POS_VERSION_ = {"v":"1.11.0","b":30,"at":"2026-12-05","tablet":{"v":"1.10.0","b":28},"history":[{"v":"1.11.0","b":29,"at":"2026-12-04","notes":["後台：菜單管理多一個「📥 菜單匯入」（只在品牌範本出現、只有老闆能用）——選 Excel → 預覽（分類、品項、會自動掛的選項，有問題標紅／黃）→ 沒有紅字才能匯入（匯入前自動備份，可以在版本回溯回到匯入前）→ 照片照檔名一次傳","後台：匯入被資料庫擋下來時，會說是哪個分類、品項、群組有問題（不再只顯示「系統忙碌中」）"]},{"v":"1.10.0","b":28,"at":"2026-12-04","notes":["平板：優惠券按鈕看這張單能不能折——單上只有一樣能折就按了直接折（不用再選品項）；有好幾樣能折標「選一份折」，跳出的視窗只列能折的；還沒點能折的標「先點○○」（例如先點荷包蛋、先點 2 杯茶拿鐵），按了只提示","平板：會員兌換券也一樣——只有一樣能折直接折、好幾樣才讓夥伴選、沒點就提示先點什麼"]},{"v":"1.9.0","b":27,"at":"2026-12-04","notes":["線上點餐：週四定食日點幾份定食就送幾份雞塊（原本一張單只送 1 份）；2027 年 1／4／7／10 月雞塊日（點指定分類送）也一樣","平板：冬至玉米濃湯能用了——按一次自動折一份玉米濃湯 $25，玉米濃湯以外的餐點每滿 $100 折一份","平板：八大節氣同款六折、加一元多一件、買一送一，同一張單最多按到活動設定的每人組數","平板：加一元多一件按第二組時，自動多加「一份原價＋一份 $1」（原本只加一份 $1）","後台：優惠券預覽「點分類送贈品」改寫成「點幾份送幾份」"]},{"v":"1.8.4","b":26,"at":"2026-12-03","notes":["平板：後台停用「LINEPay mini」時，平板上整顆不出現（以前會留一顆灰色、按不下去的按鈕）；要當備援就在後台保持啟用"]},{"v":"1.8.3","b":25,"at":"2026-12-03","notes":["後台「付款方式設定 → 線下收款」拿掉「LINE Pay 支付載具」那行說明（開關早就搬到「商家管理 → 電子發票」的載具那區）"]},{"v":"1.8.2","b":24,"at":"2026-12-03","notes":["平板：雞塊日也像週四定食日一樣，按活動鍵就自動把雞塊加進訂單折成 $0（不用自己選品項），按幾次送幾份，最多送到指定餐點（例如美12）的份數"]},{"v":"1.8.1","b":23,"at":"2026-12-03","notes":["平板：同一份餐點不能被折兩次；「週四雞塊免費」按第二次會多加一份雞塊、各折一次，最多送到定食的份數；份數變少（按 −、刪掉）時多出來的折扣自動拿掉"]},{"v":"1.8.0","b":21,"at":"2026-12-02","notes":["系統每天早上 8:30 幫忙看人資系統的排程有沒有在跑，停了會在後台「系統告警」記一筆（⚙ 系統）並用 LINE 通知老闆"]},{"v":"1.7.0","b":20,"at":"2026-12-02","notes":["版本回溯：回復「正式上線」的版本時，後台草稿也一起回到同一份（菜單、優惠券都是），不用再手動改回草稿；草稿被蓋掉前會先自動備份一份"]},{"v":"1.6.0","b":19,"at":"2026-12-02","notes":["後台「菜單管理 → 品項分類」加搜尋框：打品名或分類的字就只列出符合的餐點（搜尋時不能拖曳排序，清空就恢復）"]},{"v":"1.5.0","b":18,"at":"2026-12-01","notes":["可複選的客製化選項可以設「最多選幾種」（例如加料最多 3 種）：線上點餐和平板選滿後其他選項變灰，線上單超過也會擋（後台設定那格要等資料庫更新後才出現）"]},{"v":"1.4.0","b":17,"at":"2026-12-01","notes":["臨時休假（例如颱風）：後台把某天設成公休後，會列出那天已經下的線上單，已付款的按「退款」、取餐付款的按「作廢」，顧客會收到取消通知"]},{"v":"1.3.7","b":16,"at":"2026-12-01","notes":["線上點餐：冰量、甜度這類只能選一個的選項，點文字也能選起來、再點一次取消（原本只有點小圓圈才準）"]},{"v":"1.3.6","b":15,"at":"2026-12-01","notes":["線上點餐訂單完成頁：顯示取餐門市、地址（可以開地圖）和門市電話（手機點了直接撥）"]},{"v":"1.3.5","b":14,"at":"2026-12-01","notes":["後台「門市平板有沒有換成新版」精簡：每台只留名字、狀態、版本兩行，啟用人、App 等細節收進「詳細說明」"]},{"v":"1.3.4","b":13,"at":"2026-12-01","notes":["平板改名：已啟用的平板到「POS功能 → 資料版本」按「改名」取名字（要店長或老闆 PIN），後台平板清單就分得出是哪台"]},{"v":"1.3.3","b":12,"at":"2026-12-01","notes":["啟用平板時先取名字（例如：櫃檯、內場），後台「門市平板有沒有換成新版」清單會顯示每台的名字；舊平板重新啟用一次就有名字"]},{"v":"1.3.2","b":11,"at":"2026-12-01","notes":["平板關帳：還有外送平台沒打烊補登時，按「關帳」會先跳視窗確認，按「取消」直接帶去打烊補登"]},{"v":"1.3.1","b":10,"at":"2026-12-01","notes":["線上點餐：小購物車改淡橘底、數量紅色；可以按住拖到喜歡的位置，下次打開還在原處"]},{"v":"1.3.0","b":9,"at":"2026-12-01","notes":["線上點餐首頁：最上面店名改一行（☰ 分類　店名　到店自取），多出空間給餐點","「會員好康」顯示今天有幾個活動（紅色數字），沒有活動就不顯示","購物車改成圓形小按鈕（🛒＋數量），沒買東西不顯示，加入時會彈一下"]},{"v":"1.2.2","b":8,"at":"2026-12-01","notes":["線上點餐：取餐時間的字放大；套餐飲料「餐點特製」改成會發光的橘框按鈕，必選項目照客製化設定列出（例：份量、溫度、黑糖甜度）","線上點餐：結帳「同意條款」還沒勾時外框會發光提醒","點餐頁、平板、後台：按鍵按下去會縮一下、變深，知道有按到"]},{"v":"1.2.1","b":6,"at":"2026-11-30","notes":["平板「當日營收」可以選日期，查上個月 1 號到今天任一天（照報表算：取餐日、已付款、不含外送平台）"]},{"v":"1.2.0","b":5,"at":"2026-11-30","notes":["開帳時提醒「永久下架」的品項（永久下架不會自己恢復；本日售完隔天會自動恢復），POS管理最上面也會一直列出來","配料（加購品項/配料選擇）可以標本日售完／永久下架了（資料庫修正，11/30 已上線）"]},{"v":"1.1.0","b":4,"at":"2026-11-30","notes":["平板「待取餐訂單」下面新增「明天以後的預約單」，電話預約、線上預訂的單提早看得到（只看不能按，取餐當天會出現在待取餐訂單）","平板今日報表：門市內用／門市外帶／線上自取／外送平台固定列出，沒有單也顯示 $0","忘記關帳提醒：打烊 1 小時後還沒關帳，後台系統告警＋LINE 通知；隔天平板開機也會提醒前一天沒關帳"]},{"v":"1.0.2","b":3,"at":"2026-11-30","notes":["售後服務簡訊改成固定的關心版（不推薦新品、對得上簡訊範本）；LINE 版照舊會推薦新品"]},{"v":"1.0.1","b":2,"at":"2026-11-30","notes":["門市員工一律稱「夥伴」：點餐頁、平板、後台畫面上的「店員」都改成「夥伴」"]},{"v":"1.0.0","b":1,"at":"2026-11-30","notes":["第一個正式版本：線上點餐、門市平板 POS、後台管理","LINE 會員、集點、優惠券、揪團","LINE 接單／作廢／取餐通知，LINE 送不到自動改發簡訊","簡訊驗證碼、售後服務、電子發票","後台和每台平板顯示版本號"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -1339,7 +1346,19 @@ const APP_KEY = 'bzpos-web-2026';
 // 這份後台所屬的門市(切到品牌範本時各呼叫會明確帶 storeId)。多店化第 3 段(2026-10-17)：看網址決定(…/abao_xh/<網址路徑>/backoffice.html)；
 // 培英網址 ab_xhpy＝歷史店代號 meibao，其他店網址路徑＝店代號；正式網域對不到就留空(後端記錄／擋)不猜培英，本機預覽才當培英
 const STORE_PATH_ALIAS_ = { ab_xhpy: 'meibao' };
+// 12-05 (12h-16) 廠商後台第 2 段「廠商模式」：這份後台放在 bz_vendor/ 底下（本機預覽 ?vendor=客戶代號）＝BZ 用廠商登入進入客戶的品牌範本。
+//   通行證＝廠商後台登入的那張（同一個分頁的 sessionStorage）；只開菜單管理、固定品牌範本；請求一律帶 vendorToken＋vendorTenant（後端 vendor.js 白名單）。
+//   一般門市後台（abao_xh/…）BO_VENDOR_＝null，下面所有廠商模式的分支都不會走
+const BO_VENDOR_ = (function () {
+  const on = /[/]bz_vendor[/]/.test(location.pathname) || DEV_QS_.has('vendor');
+  if (!on) return null;
+  const tenant = new URLSearchParams(location.search).get('t') || DEV_QS_.get('vendor') || '';
+  let sess = null;
+  try { sess = JSON.parse(sessionStorage.getItem('bzVendorSession') || 'null'); } catch (e) { sess = null; }
+  return { tenant, sess, home: DEV_QS_.get('vendorHome') || 'index.html', tenantName: '' };
+})();
 const BO_HOME_STORE_ = (function () {
+  if (BO_VENDOR_) return '__brand__';   // 廠商模式：沒有「這間店」，一律品牌範本
   const m = location.pathname.match(/[/]abao_xh[/]([A-Za-z0-9_]+)[/]/);
   if (m) return STORE_PATH_ALIAS_[m[1]] || m[1];
   return /(^|[.])bzhouse[.]tw$/.test(location.hostname) ? '' : (DEV_QS_.get('store') || 'meibao');
@@ -1393,18 +1412,28 @@ function boUpdateScope_() {
 function withStore_(o) { const p = { ...o }; if (!p.storeId) p.storeId = BO_HOME_STORE_; if (p.storeId === '__brand__' && !p.homeStore) p.homeStore = BO_HOME_STORE_; return p; }   // 11-16 (15d)：後端不再「沒帶店代號當培英」，品牌範本用所屬門市找客戶
 document.addEventListener('DOMContentLoaded', () => {   // 多店化第 3 段：店名從門市資料讀
   applyBoStoreProfile_();
+  if (BO_VENDOR_) return;   // 12-05 廠商模式：沒有「這間店」的門市資料（客戶名稱由 boVendorStart_ 從客戶清單讀）
   apiGet({ action: 'storeProfile' }).then(d => { if (d && d.status === 'ok' && d.profile) applyBoStoreProfile_(d.profile); }).catch(() => {});
 });
 // 2026-09-13發現：同一組查詢字串重複打會被瀏覽器/Google那邊快取住，改後台設定後同分頁沒重新整理
 // 還是讀到舊資料，過去交接記錄裡好幾次寫的「Google暫時性404/延遲」很可能有一部分其實是這個快取問題。
 // 補上_=時間戳記防快取參數，確保每次都真的打到最新資料
+// 12-05 (12h-16) 廠商模式：讀、寫都用 POST 帶廠商通行證（不放網址）；店代號固定品牌範本、不帶 boToken／homeStore
+function boVendorFetch_(payload) {
+  const p = { ...payload, storeId: '__brand__', vendorToken: (BO_VENDOR_.sess && BO_VENDOR_.sess.token) || '', vendorTenant: BO_VENDOR_.tenant, appKey: APP_KEY };
+  delete p.homeStore; delete p.boToken; delete p._;
+  return fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify(p) }).then(r => r.json())
+    .then(d => { if (d && d.code === 'vendor_auth') boVendorExpired_(d.message); return d; });
+}
 function apiGet(params) {
+  if (BO_VENDOR_) return boVendorFetch_(params);
   // 2026-09-29 讀資料 API 收緊：讀取也帶後台通行證(揪團清單、開關帳記錄要登入才回)
   const qs = new URLSearchParams({ ...withStore_(params), boToken: boSession ? boSession.token : '', appKey: APP_KEY, _: Date.now() }).toString();
   return fetch(`${ORDER_BACKEND_URL}?${qs}`, { cache: 'no-store' }).then(r => r.json());
 }
 function apiPost(payload) {
   const fb = boFeedbackStart_(payload);
+  if (BO_VENDOR_) return boVendorFetch_(payload).then(d => { boFeedbackEnd_(fb, d); return d; }, err => { boFeedbackEnd_(fb, null); throw err; });
   return fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify({ ...withStore_(payload), boToken: boSession ? boSession.token : '', appKey: APP_KEY }) })
     .then(r => r.json())
     .then(d => { if (d && d.code === 'bo_auth') { boSession = null; saveBoSession_(); showBoLogin_(d.message); } boFeedbackEnd_(fb, d); return d; },
@@ -5077,11 +5106,74 @@ function renderMonthReminder_(items) {
   box.style.display = 'block';
 }
 
+if (BO_VENDOR_) boVendorStart_(); else {   // 12-05 (12h-16) 廠商模式：不讀上下架、活動提醒，不跳門市登入
 loadAvailability();
 refreshMonthReminder_();
 // POS後台登入(2026-09-25)：沒登入就跳登入畫面；付款方式設定是動態載入的，內容一變就重新套用「店長唯讀」
 renderBoUser_();
 if (!boSession) showBoLogin_(); else boRefreshLicense_();   // 11-17 廠商授權：已登入就更新一次授權
+}
+// ---- 12-05 (12h-16) 廠商模式（設計：廠商後台設計_2026-12-04.md 第十節）----
+// 廠商通行證過期／沒效 → 清掉、回廠商後台登入（只跳一次）
+function boVendorExpired_(msg) {
+  if (boVendorExpired_.done) return;
+  boVendorExpired_.done = true;
+  try { sessionStorage.removeItem('bzVendorSession'); } catch (e) {}
+  alert((msg || '廠商登入已過期') + '\n請回廠商後台重新登入');
+  location.href = BO_VENDOR_.home;
+}
+function boVendorTick_() {
+  const s = BO_VENDOR_.sess, el = document.getElementById('bo-vendor-left');
+  const ms = s ? s.exp - Date.now() : 0;
+  if (ms <= 0) return boVendorExpired_('廠商登入已滿 4 小時');
+  const m = Math.ceil(ms / 60000);
+  if (el) el.textContent = (m >= 60 ? Math.floor(m / 60) + ' 小時 ' : '') + (m % 60) + ' 分後自動登出';
+}
+function boVendorStart_() {
+  const s = BO_VENDOR_.sess;
+  document.body.classList.add('bo-vendor');
+  const bar = document.createElement('div');
+  bar.id = 'bo-vendor-bar';
+  bar.innerHTML = '<b>🔧 廠商模式：正在操作〔<span id="bo-vendor-tenant">' + escapeHtml(BO_VENDOR_.tenant || '？') + '</span>〕的品牌範本</b>'
+    + '<span id="bo-vendor-left"></span><a href="' + escapeHtml(BO_VENDOR_.home) + '">← 回客戶清單</a>';
+  document.body.insertBefore(bar, document.body.firstChild);
+  if (!BO_VENDOR_.tenant) { alert('沒有指定客戶，請從廠商後台客戶清單按「🍽 進入品牌範本」'); location.href = BO_VENDOR_.home; return; }
+  if (!s || !s.token || !(s.exp > Date.now())) return boVendorExpired_('廠商登入已過期或還沒登入');
+  // 畫面上的「只限老闆」照老闆顯示（只在記憶體、不存 localStorage）；後端另外驗廠商通行證和白名單
+  boSession = { token: '', name: '廠商・' + (s.name || s.username || ''), role: '老闆', exp: s.exp, license: null };
+  document.getElementById('bo-user').style.display = 'block';
+  document.getElementById('bo-user-text').textContent = '廠商：' + (s.name || s.username || '');
+  applyBoRoleUi_();
+  boVendorTick_(); setInterval(boVendorTick_, 30000);
+  const target = document.getElementById('mc-target-hint');
+  if (target) target.textContent = '讀取客戶資料中…';
+  // 客戶名稱、門市（同步清單用）從廠商客戶清單讀（廠商動作，不走品牌路）
+  fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify({ action: 'vendorTenants', vendorToken: s.token, appKey: APP_KEY }) })
+    .then(r => r.json())
+    .then(d => {
+      if (d && d.code === 'vendor_auth') return boVendorExpired_(d.message);
+      if (!d || d.status !== 'ok') throw new Error((d && d.message) || '讀不到客戶清單');
+      const t = (d.tenants || []).find(x => x.id === BO_VENDOR_.tenant);
+      if (!t) { alert('找不到客戶「' + BO_VENDOR_.tenant + '」，請回廠商後台客戶清單重新進入'); location.href = BO_VENDOR_.home; return; }
+      const name = t.brandName || t.name || t.id;
+      BO_VENDOR_.tenantName = name;
+      document.getElementById('bo-vendor-tenant').textContent = name;
+      document.title = '廠商模式・' + name + ' 品牌範本';
+      BO_STORE_PROFILE_ = { storeId: '__brand__', brandName: name, displayName: name };   // 只在記憶體：選項文字、確認視窗用
+      MC_SYNC_TARGET_STORES = (t.stores || []).map(x => ({ id: x.id, label: (x.name || x.id) + (x.status === '籌備中' ? '（籌備中）' : '') }));
+      // 菜單管理第一次打開：同步清單換成這個客戶的門市，再切到品牌範本（mcSwitchStore 會讀菜單、顯示同步列、套範本／匯入）
+      mcLoaded = true;
+      document.getElementById('mc-sync-store-list').innerHTML = MC_SYNC_TARGET_STORES.length
+        ? MC_SYNC_TARGET_STORES.map(x => `<label><input type="checkbox" class="mc-sync-store-cb" value="${escapeHtml(x.id)}"> ${escapeHtml(x.label)}</label>`).join('')
+        : '<span style="color:var(--muted);">這個客戶還沒有門市</span>';
+      const sel = document.getElementById('mc-store-select');   // 下拉選單藏起來，「正在改：」後面直接寫客戶的品牌範本
+      if (sel && !document.getElementById('bo-vendor-target')) sel.insertAdjacentHTML('afterend', '<b id="bo-vendor-target" style="color:#6d28d9;"></b>');
+      document.getElementById('bo-vendor-target').textContent = name + ' 品牌範本';
+      mcSwitchStore('__brand__');
+      switchMcSubview('home');
+    })
+    .catch(err => { if (target) target.textContent = '讀取失敗：' + err.message + '（重新整理再試）'; });
+}
 new MutationObserver(() => { if (!isBoOwner_()) applyBoRoleUi_(); }).observe(document.getElementById('view-payment'), { childList: true, subtree: true });
 
 // ---------------------------------------------------------------
