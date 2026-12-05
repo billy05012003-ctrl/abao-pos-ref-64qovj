@@ -126,8 +126,9 @@
     <div class="row">
       <input id="q" class="grow" placeholder="搜尋客戶、品牌、門市名稱或代號" style="max-width:420px">
       <button id="b-reload">重新整理</button>
+      <button class="pri" id="b-new">➕ 開新客戶</button>
     </div>
-    <div class="note">這一頁只看、不能改。開新客戶、開門市、改授權在之後的第 3、4 段；授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
+    <div class="note">按「🍽 進入品牌範本」幫客戶建菜單；「➕ 開新客戶」一次建好客戶、第一間店、老闆帳號、授權。開門市、改授權在之後的第 3b、4 段；授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
     <div id="list"></div>
   </main>
 </div>
@@ -143,6 +144,55 @@
     <label for="p-code">手機驗證碼</label><input id="p-code" class="code6" inputmode="numeric" maxlength="6" placeholder="000000">
     <div id="m-pw" class="msg hide"></div>
     <div class="row" style="margin-top:16px"><button id="b-pw-cancel" class="grow">取消</button><button class="pri grow" id="b-pw-ok">改密碼</button></div>
+  </div>
+</div>
+
+<!-- 12-05 第 3a 段：開新客戶（SQL 76） -->
+<div id="v-new" class="modal hide">
+  <div class="card" style="max-width:560px;max-height:92vh;overflow:auto">
+    <div id="n-form">
+      <h1 style="font-size:18px;margin:0">➕ 開新客戶</h1>
+      <div class="sub" style="color:var(--mute);font-size:13px">一次建好：客戶＋第一間店（籌備中，不開線上點餐）＋老闆帳號＋授權。代號建好就不能改，請確認再送出。</div>
+      <h3 style="font-size:15px;margin:16px 0 0">客戶</h3>
+      <label for="n-name">客戶名稱（公司或負責人）</label><input id="n-name" maxlength="60" placeholder="例：某某咖啡有限公司">
+      <label for="n-brand">品牌名稱（畫面上顯示的）</label><input id="n-brand" maxlength="40" placeholder="例：某某咖啡">
+      <div class="row"><div class="grow"><label for="n-tid">客戶代號（小寫英數、底線）</label><input id="n-tid" maxlength="40" placeholder="例：bzcafe"></div>
+        <div class="grow"><label for="n-turl">網址代號（order.bzhouse.tw/這個/…）</label><input id="n-turl" maxlength="40" placeholder="例：bzcafe"></div></div>
+      <div class="row"><div class="grow"><label for="n-cname">聯絡人（選填）</label><input id="n-cname" maxlength="40"></div>
+        <div class="grow"><label for="n-cphone">聯絡電話（選填）</label><input id="n-cphone" maxlength="30"></div></div>
+      <h3 style="font-size:15px;margin:16px 0 0">第一間店</h3>
+      <label for="n-sname">店名</label><input id="n-sname" maxlength="60" placeholder="例：某某咖啡 一號店">
+      <div class="row"><div class="grow"><label for="n-sid">店代號（全系統不重複）</label><input id="n-sid" maxlength="40" placeholder="例：bzcafe_01"></div>
+        <div class="grow"><label for="n-surl">門市網址代號</label><input id="n-surl" maxlength="40" placeholder="例：store01"></div></div>
+      <label for="n-saddr">地址（選填）</label><input id="n-saddr" maxlength="120">
+      <label for="n-sphone">電話（選填）</label><input id="n-sphone" maxlength="30">
+      <h3 style="font-size:15px;margin:16px 0 0">老闆帳號（交給客戶，客戶之後在後台自己改 PIN）</h3>
+      <div class="row"><div class="grow"><label for="n-oname">老闆姓名</label><input id="n-oname" maxlength="20"></div>
+        <div class="grow"><label for="n-opin">4 碼 PIN</label><input id="n-opin" inputmode="numeric" maxlength="4" placeholder="不要 1111、1234"></div></div>
+      <h3 style="font-size:15px;margin:16px 0 0">授權</h3>
+      <div class="lic-pick" style="font-size:14px;line-height:2">
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" checked disabled style="width:auto"> POS（一定有）</label>：
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="pos" value="store_linepay" style="width:auto"> 門市 LINE Pay</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="pos" value="cup_label" style="width:auto"> 飲料杯貼</label><br>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" id="n-ord" checked style="width:auto"> 線上點餐</label>：
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="online_pay" style="width:auto"> 線上付款</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="group_order" style="width:auto"> 揪團</label><br>
+        品牌：
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="member" style="width:auto"> 會員</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="promo" style="width:auto"> 優惠活動</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="multistore" style="width:auto"> 多店</label>
+      </div>
+      <div class="row"><div class="grow"><label for="n-plan">方案名稱（選填）</label><input id="n-plan" maxlength="20" placeholder="例：標準"></div>
+        <div class="grow"><label for="n-exp">到期日（空白＝不限）</label><input id="n-exp" type="date"></div></div>
+      <div id="m-new" class="msg hide"></div>
+      <div class="row" style="margin-top:16px"><button id="b-new-cancel" class="grow">取消</button><button class="pri grow" id="b-new-ok">建立</button></div>
+    </div>
+    <div id="n-done" class="hide">
+      <h1 style="font-size:18px;margin:0">✅ 開好了</h1>
+      <div class="msg ok" id="n-done-text" style="white-space:pre-line;line-height:1.7"></div>
+      <div class="note">PIN 只顯示這一次，請現在記下來交給客戶。下一步：在客戶卡片按「🍽 進入品牌範本」建菜單；網頁網址在第 3c 段做好後才有。</div>
+      <div class="row"><button class="pri grow" id="b-new-close">知道了</button></div>
+    </div>
   </div>
 </div>
 
@@ -302,6 +352,49 @@ $('b-outall').onclick = async () => {
   if (!confirm('所有電腦、手機上的廠商登入都會登出，確定嗎？')) return;
   if (sess) await api({ action: 'vendorLogout', vendorToken: sess.token, all: true });
   expired('已全部登出');
+};
+
+// ---------- 12-05 第 3a 段：開新客戶 ----------
+const N_IDS_ = ['n-name', 'n-brand', 'n-tid', 'n-turl', 'n-cname', 'n-cphone', 'n-sname', 'n-sid', 'n-surl', 'n-saddr', 'n-sphone', 'n-oname', 'n-opin', 'n-plan', 'n-exp'];
+$('b-new').onclick = () => {
+  N_IDS_.forEach(id => { $(id).value = ''; });
+  document.querySelectorAll('.n-add').forEach(cb => { cb.checked = false; });
+  $('n-ord').checked = true;
+  $('n-form').classList.remove('hide'); $('n-done').classList.add('hide'); say('m-new', '');
+  $('v-new').classList.remove('hide'); $('n-name').focus();
+};
+// 客戶代號打好，網址代號、店代號空白時自動帶（可以改）
+$('n-tid').addEventListener('input', () => { const v = $('n-tid').value.trim().toLowerCase(); if (!$('n-turl').dataset.touched) $('n-turl').value = v; if (!$('n-sid').dataset.touched) $('n-sid').value = v ? v + '_01' : ''; });
+['n-turl', 'n-sid'].forEach(id => $(id).addEventListener('input', () => { $(id).dataset.touched = $(id).value ? '1' : ''; }));
+$('n-ord').addEventListener('change', () => document.querySelectorAll('.n-add[data-m="ord"]').forEach(cb => { cb.disabled = !$('n-ord').checked; if (cb.disabled) cb.checked = false; }));
+$('b-new-cancel').onclick = () => $('v-new').classList.add('hide');
+$('b-new-close').onclick = () => { $('v-new').classList.add('hide'); $('n-done-text').textContent = ''; load(); };
+$('b-new-ok').onclick = async () => {
+  const btn = $('b-new-ok'); if (btn.disabled) return;
+  const v = id => $(id).value.trim();
+  const adds = m => [...document.querySelectorAll('.n-add[data-m="' + m + '"]:checked')].map(cb => cb.value);
+  if (!v('n-name') || !v('n-brand') || !v('n-sname')) return say('m-new', '請填客戶名稱、品牌名稱和店名');
+  if (!/^[a-z0-9_]{2,40}$/.test(v('n-tid').toLowerCase()) || !/^[a-z0-9_]{2,40}$/.test(v('n-turl').toLowerCase())) return say('m-new', '客戶代號、網址代號要 2～40 個小寫英文、數字或底線');
+  if (!/^[A-Za-z0-9_]{2,40}$/.test(v('n-sid')) || !/^[a-z0-9_]{2,40}$/.test(v('n-surl').toLowerCase())) return say('m-new', '店代號、門市網址代號要 2～40 個英文、數字或底線');
+  if (!v('n-oname') || !/^\d{4}$/.test(v('n-opin'))) return say('m-new', '請填老闆姓名和 4 碼數字 PIN');
+  const tenant = {
+    name: v('n-name'), brandName: v('n-brand'), tenantId: v('n-tid'), tenantUrl: v('n-turl'), contactName: v('n-cname'), contactPhone: v('n-cphone'),
+    store: { displayName: v('n-sname'), id: v('n-sid'), urlPath: v('n-surl'), address: v('n-saddr'), phone: v('n-sphone') },
+    owner: { name: v('n-oname'), pin: v('n-opin') },
+    license: { plan: v('n-plan'), ordering: $('n-ord').checked, expiresOn: v('n-exp'), posAddons: adds('pos'), orderingAddons: adds('ord'), brandAddons: adds('brand') },
+  };
+  if (!confirm('確定建立客戶「' + tenant.brandName + '」（代號 ' + tenant.tenantId.toLowerCase() + '）和第一間店「' + tenant.store.displayName + '」？\n代號建好就不能改。')) return;
+  say('m-new', ''); busy(btn, true, '建立');
+  const d = await api({ action: 'vendorCreateTenant', vendorToken: sess.token, tenant });
+  busy(btn, false, '建立');
+  if (d.code === 'vendor_auth') { $('v-new').classList.add('hide'); return expired(d.message); }
+  if (d.status !== 'ok') return say('m-new', d.message || '建立失敗');
+  $('n-opin').value = '';
+  $('n-done-text').textContent = '客戶：' + d.brandName + '（' + d.name + '，代號 ' + d.tenantId + '）\n'
+    + '第一間店：' + tenant.store.displayName + '（店代號 ' + d.storeId + '，籌備中）\n'
+    + '網址（第 3c 段做好後）：order.bzhouse.tw/' + d.tenantUrl + '/' + d.storeUrl + '/\n'
+    + '老闆帳號：' + d.owner + '　PIN：' + tenant.owner.pin;
+  $('n-form').classList.add('hide'); $('n-done').classList.remove('hide');
 };
 
 // ---------- 改密碼 ----------
