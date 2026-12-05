@@ -132,7 +132,7 @@
       <button id="b-reload">重新整理</button>
       <button class="pri" id="b-new">➕ 開新客戶</button>
     </div>
-    <div class="note">按「🍽 進入品牌範本」幫客戶建菜單；「➕ 開新客戶」一次建好客戶、第一間店、老闆帳號、授權；「🏪 門市」新增、開通、正式開放門市。改授權在之後的第 4 段；授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
+    <div class="note">按「🍽 進入品牌範本」幫客戶建菜單；「➕ 開新客戶」一次建好客戶、第一間店、老闆帳號、授權；「🏪 門市」新增、開通、正式開放門市；「🔑 授權」改品牌、各店授權，暫停／恢復客戶。授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
     <div id="list"></div>
   </main>
 </div>
@@ -200,6 +200,16 @@
   </div>
 </div>
 
+<!-- 12-05 第 4 段：授權管理（SQL 78） -->
+<div id="v-lic" class="modal hide">
+  <div class="card" style="max-width:820px;max-height:92vh;overflow:auto">
+    <div class="row"><h1 id="lic-title" style="font-size:18px;margin:0" class="grow">🔑 授權</h1><button id="b-lic-close">關閉</button></div>
+    <div class="note" style="margin:6px 0 10px">改完最多 5 分鐘後生效。目前後端「只記不擋」：沒買的功能客戶後台按鈕會變灰，但不會真的停（真的擋要等授權第 2 段）。每次儲存都會記下改之前、改之後。</div>
+    <div id="m-lic" class="msg hide" style="white-space:pre-line"></div>
+    <div id="lic-body"></div>
+  </div>
+</div>
+
 <!-- 12-05 第 3b 段：門市（新增／開通／正式開放；SQL 77） -->
 <div id="v-st" class="modal hide">
   <div class="card" style="max-width:760px;max-height:92vh;overflow:auto">
@@ -237,7 +247,7 @@ const BACKEND_URL_ = "https://abao-api.billy05012003.workers.dev/"; // @@後端�
 const APP_KEY_ = 'bzpos-web-2026';
 const TOKEN_KEY_ = 'bzVendorSession';
 const BRAND_PAGE_ = 'backoffice.html';   // 12-05 第 2 段：廠商模式的後台頁（同一個 bz_vendor 資料夾、同一個分頁，通行證共用 sessionStorage） // @@廠商品牌頁@@
-const MOD_ = { pos: 'POS', ordering: '線上點餐', hr: '人資', office: '行政' };
+const MOD_ = { pos: 'POS', ordering: '線上點餐', hr: '人資', office: '行政', brand: '品牌' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 let sess = null, tenants = [], timer = null, setupCtx = null;
@@ -371,8 +381,10 @@ function render() {
     return '<div class="tenant"><div class="thead"><span class="nm">' + esc(t.brandName || t.name) + '</span>' +
       (t.brandName && t.brandName !== t.name ? '<span style="color:var(--mute);font-size:13px">' + esc(t.name) + '</span>' : '') +
       '<span class="id">' + esc(t.id) + '</span>' + kind + st + err + '<span class="grow"></span><span style="color:var(--mute);font-size:13px">' + (t.stores || []).length + ' 間店</span>' +
+      '<button data-lic="' + esc(t.id) + '" title="改品牌、各店的授權（選配、到期日、寬限、暫停），暫停／恢復整個客戶">🔑 授權</button>' +
       '<button data-stores="' + esc(t.id) + '" title="新增門市、開通（複製設定＋品牌菜單）、正式開放">🏪 門市</button>' +
       '<button class="pri" data-enter="' + esc(t.id) + '" title="用廠商身分打開這個客戶的品牌範本菜單（套範本、菜單匯入、同步到門市）">🍽 進入品牌範本</button></div>' +
+      '<div class="lic" style="padding:8px 16px;border-bottom:1px solid #f3f4f6"><span style="color:var(--mute);font-size:13px">品牌授權：</span>' + (t.brandLicense ? licChip(t.brandLicense) : '<span class="badge">沒有（會員、優惠活動、多店都沒開）</span>') + '</div>' +
       (rows ? '<table><thead><tr><th class="c-store">門市</th><th class="c-st hide-sm">狀態</th><th>授權</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="empty">還沒有門市</div>') + '</div>';
   }).join('');
 }
@@ -381,6 +393,8 @@ $('q').addEventListener('input', render);
 $('list').addEventListener('click', e => {
   const sb = e.target.closest && e.target.closest('[data-stores]');
   if (sb && sess) return stOpen(sb.getAttribute('data-stores'));
+  const lb = e.target.closest && e.target.closest('[data-lic]');
+  if (lb && sess) return licOpen(lb.getAttribute('data-lic'));
   const b = e.target.closest && e.target.closest('[data-enter]');
   if (!b || !sess) return;
   location.href = BRAND_PAGE_ + (BRAND_PAGE_.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(b.getAttribute('data-enter'));
@@ -558,6 +572,127 @@ $('b-add-ok').onclick = async () => {
 };
 $('b-st-close').onclick = () => { $('v-st').classList.add('hide'); load(); };
 $('b-st-reload').onclick = () => stLoad();
+
+// ---------- 12-05 第 4 段：授權管理（品牌、各店 POS／線上點餐、整個客戶暫停） ----------
+const LIC_ADD_ = { pos: [['store_linepay', '門市 LINE Pay'], ['cup_label', '飲料杯貼']], ordering: [['online_pay', '線上付款'], ['group_order', '揪團']],
+  brand: [['member', '會員'], ['promo', '優惠活動'], ['multistore', '多店']] };
+let licT = null, licBusy = false;
+function licOpen(tid) {
+  licT = tenants.find(t => t.id === tid); if (!licT) return;
+  say('m-lic', ''); $('v-lic').classList.remove('hide'); licRender();
+}
+// 續約快捷：還沒到期從原到期日往後加、已過期或不限期從今天起算（12-05 老闆定 6／12／24 個月）
+function addMonths(dateStr, n) {
+  const today = todayStr(), base = dateStr && dateStr >= today ? dateStr : today;
+  const [y, m, d] = base.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+}
+function licForm(key, module, storeId, row, title) {
+  const r = row || {}, add = Array.isArray(r.addons) ? r.addons : [], k = esc(key);
+  const head = '<div class="row"><b class="grow">' + esc(title) + (row ? '' : '　<span class="badge">還沒有</span>') + (r.suspended ? '　<span class="badge red">暫停中</span>' : '') + '</b>' +
+    (row && module !== 'pos' && !(module === 'brand' && licT && licT.kind === 'direct') ? '<button data-lic-rm="' + k + '" style="padding:4px 10px;font-size:13px">🗑 刪掉（＝沒買）</button>' : '') + '</div>';   // 78c：直營的品牌授權不能刪
+  if (!row && module !== 'pos') return '<div class="subbox" data-lic-box="' + k + '" data-m="' + module + '" data-s="' + esc(storeId || '') + '">' + head +
+    '<div style="margin-top:8px"><button data-lic-new="' + k + '">＋ 加' + esc(MOD_[module]) + '授權</button></div></div>';
+  return '<div class="subbox" data-lic-box="' + k + '" data-m="' + module + '" data-s="' + esc(storeId || '') + '"' + (row ? '' : ' data-new="1"') + '>' + head +
+    '<div style="font-size:14px;line-height:2;margin-top:6px">選配：' + LIC_ADD_[module].map(([v, n]) =>
+      '<label style="display:inline;color:var(--ink)"><input type="checkbox" class="lf-add" value="' + v + '"' + (add.includes(v) ? ' checked' : '') + ' style="width:auto"> ' + n + '</label>').join('　') + '</div>' +
+    '<div class="row"><div class="grow"><label>方案</label><input class="lf-plan" maxlength="20" value="' + esc(r.plan || '') + '"></div>' +
+    '<div class="grow"><label>到期日（空白＝不限）</label><input class="lf-exp" type="date" value="' + esc(r.expiresOn || '') + '"></div></div>' +
+    '<div class="row st-acts" style="margin-top:6px">續約：<button data-lic-plus="6">＋6 個月</button><button data-lic-plus="12">＋12 個月</button><button data-lic-plus="24">＋24 個月</button><button data-lic-plus="0">清成不限期</button></div>' +
+    '<div class="row" style="margin-top:6px;font-size:14px"><label style="display:inline;color:var(--ink);margin:0"><input type="checkbox" class="lf-ge"' + (r.graceEnabled === false ? '' : ' checked') + ' style="width:auto"> 到期後給寬限</label>' +
+    '<input class="lf-gd" inputmode="numeric" maxlength="3" value="' + esc(r.graceDays == null ? 7 : r.graceDays) + '" style="width:70px"> 天' +
+    '<span class="grow"></span><label style="display:inline;color:var(--red);margin:0"><input type="checkbox" class="lf-sus"' + (r.suspended ? ' checked' : '') + ' style="width:auto"> 暫停（欠款、違約）</label></div>' +
+    '<label>備註（選填）</label><input class="lf-note" maxlength="200" value="' + esc(r.note || '') + '">' +
+    '<div class="row" style="margin-top:10px"><span class="grow"></span>' + (row ? '' : '<button data-lic-cancel="' + k + '">取消</button>') + '<button class="pri" data-lic-save="' + k + '">儲存</button></div></div>';
+}
+function licRender() {
+  const t = licT, direct = t.kind === 'direct';
+  $('lic-title').textContent = '🔑 ' + (t.brandName || t.name) + ' 的授權';
+  const stBadge = t.status === 'active' ? '<span class="badge ok">使用中</span>' : t.status === 'suspended' ? '<span class="badge red">整個客戶暫停中</span>' : '<span class="badge">' + esc(t.status) + '</span>';
+  const forms = [];
+  forms.push('<h3 style="font-size:15px;margin:14px 0 0">品牌（整個客戶共用）</h3>' + licForm('brand', 'brand', null, t.brandLicense || null, '品牌：會員／優惠活動／多店'));
+  (t.stores || []).forEach(s => {
+    const pos = (s.licenses || []).find(l => l.module === 'pos'), ord = (s.licenses || []).find(l => l.module === 'ordering');
+    forms.push('<h3 style="font-size:15px;margin:16px 0 0">' + esc(s.name) + '　<span style="color:var(--mute);font-size:12px;font-weight:400">' + esc(s.id) + '</span></h3>' +
+      licForm('pos|' + s.id, 'pos', s.id, pos || null, 'POS') + licForm('ordering|' + s.id, 'ordering', s.id, ord || null, '線上點餐'));
+  });
+  $('lic-body').innerHTML = '<div class="subbox"><div class="row"><b class="grow">整個客戶：' + stBadge + (direct ? '　<span class="badge v">直營</span>' : '') + '</b>' +
+    (t.status === 'suspended' ? '<button class="pri" data-lic-status="active">恢復使用</button>' : t.status === 'closed' || direct ? '' : '<button data-lic-status="suspended" style="color:var(--red)">暫停整個客戶</button>') + '</div>' +
+    '<div class="note" style="margin:6px 0 0">' + (direct ? '直營不能整個暫停（會讓所有直營店一起停；5-1 建議、12-05 老闆定）。要停某間店請改那間店的授權。' : t.status === 'closed' ? '已結束的客戶不能從這裡改。' : '暫停＝這個客戶所有店、所有功能都算停（目前只記不擋）。') + '</div></div>' + forms.join('');
+}
+// 「＋ 加授權」：把那一格換成空白表單
+function licShowNew(key) {
+  const box = document.querySelector('[data-lic-box="' + CSS.escape(key) + '"]'); if (!box) return;
+  const m = box.getAttribute('data-m'), s = box.getAttribute('data-s') || null;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = licForm(key, m, s, { addons: [], graceEnabled: true, graceDays: 7 }, (s ? (licT.stores.find(x => x.id === s) || {}).name + '：' : '') + (m === 'brand' ? '品牌：會員／優惠活動／多店' : MOD_[m]));
+  const f = tmp.firstElementChild;
+  f.setAttribute('data-new', '1');
+  f.querySelectorAll('[data-lic-rm]').forEach(b => b.remove());
+  f.querySelector('[data-lic-save]').insertAdjacentHTML('beforebegin', '<button data-lic-cancel="' + esc(key) + '">取消</button>');
+  box.replaceWith(f);
+}
+function licConfirmDirect(stop) {   // stop＝這次會讓 A-Bao 的功能停掉（勾暫停、到期日設成過去）→ 再多警告一次（5-1 12-05 建議）
+  if (licT.kind !== 'direct') return true;
+  if (!confirm('這是 A-Bao 直營的授權，確定要改？\n（直營照同一套設定；改了 A-Bao 後台的按鈕也會跟著變）')) return false;
+  return !stop || confirm('⚠ 這次會讓 A-Bao 的功能停掉（' + stop + '）。\n真的要存嗎？');
+}
+function licAfter(d, okText) {
+  licBusy = false;
+  if (d.code === 'vendor_auth') { $('v-lic').classList.add('hide'); return expired(d.message); }
+  if (d.status !== 'ok') return say('m-lic', d.message || '儲存失敗');
+  say('m-lic', okText + '（最多 5 分鐘後生效）', true);
+  const tid = licT.id;
+  load().then(() => { licT = tenants.find(t => t.id === tid) || licT; licRender(); });
+}
+$('lic-body').addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('button'); if (!el || licBusy) return;
+  const box = el.closest('[data-lic-box]');
+  if (el.hasAttribute('data-lic-new')) return licShowNew(el.getAttribute('data-lic-new'));
+  if (el.hasAttribute('data-lic-cancel')) return licRender();
+  if (el.hasAttribute('data-lic-plus')) {
+    const n = Number(el.getAttribute('data-lic-plus')), inp = box.querySelector('.lf-exp');
+    inp.value = n ? addMonths(inp.value, n) : '';
+    return;
+  }
+  if (el.hasAttribute('data-lic-status')) {
+    const to = el.getAttribute('data-lic-status');
+    if (to === 'suspended') {
+      const typed = prompt('暫停整個客戶「' + (licT.brandName || licT.name) + '」：所有店、所有功能都算停（目前只記不擋）。\n確定的話請輸入客戶代號 ' + licT.id + '：');
+      if (typed == null) return;
+      if (typed.trim() !== licT.id) return say('m-lic', '客戶代號不對，沒有暫停');
+    } else if (!confirm('恢復「' + (licT.brandName || licT.name) + '」使用？')) return;
+    if (!licConfirmDirect()) return;
+    licBusy = true; say('m-lic', '');
+    const d = await api({ action: 'vendorTenantStatus', vendorToken: sess.token, tenant: licT.id, status: to });
+    return licAfter(d, to === 'suspended' ? '✅ 已暫停整個客戶' : '✅ 已恢復使用');
+  }
+  if (!box) return;
+  const module = box.getAttribute('data-m'), storeId = box.getAttribute('data-s') || null;
+  const label = (storeId ? ((licT.stores.find(x => x.id === storeId) || {}).name || storeId) + ' ' : '') + (module === 'brand' ? '品牌' : MOD_[module]);
+  if (el.hasAttribute('data-lic-rm')) {
+    if (!confirm('刪掉「' + label + '」授權？\n＝跟沒買一樣（客戶後台相關按鈕會變灰）。\n營業資料（訂單、菜單、會員、設定）不會動，刪之前的內容會記在廠商紀錄，之後重新授權照樣接得上。')) return;
+    if (!licConfirmDirect()) return;
+    licBusy = true; say('m-lic', '');
+    const d = await api({ action: 'vendorLicenseRemove', vendorToken: sess.token, tenant: licT.id, module, storeId });
+    return licAfter(d, '✅ 已刪掉「' + label + '」授權');
+  }
+  if (el.hasAttribute('data-lic-save')) {
+    const gd = box.querySelector('.lf-gd').value.trim();
+    if (!/^\d{1,3}$/.test(gd) || Number(gd) > 365) return say('m-lic', '寬限天數要 0～365');
+    const license = { plan: box.querySelector('.lf-plan').value.trim(), expiresOn: box.querySelector('.lf-exp').value, graceEnabled: box.querySelector('.lf-ge').checked,
+      graceDays: Number(gd), suspended: box.querySelector('.lf-sus').checked, note: box.querySelector('.lf-note').value.trim(),
+      addons: [...box.querySelectorAll('.lf-add:checked')].map(x => x.value) };
+    const stop = license.suspended ? '勾了暫停' : (license.expiresOn && license.expiresOn < todayStr() ? '到期日在今天以前' : '');
+    if (!licConfirmDirect(stop)) return;
+    licBusy = true; say('m-lic', '');
+    const d = await api({ action: 'vendorLicenseSet', vendorToken: sess.token, tenant: licT.id, module, storeId, license });
+    return licAfter(d, '✅ 已儲存「' + label + '」授權' + (license.suspended ? '（暫停中）' : ''));
+  }
+});
+$('b-lic-close').onclick = () => { $('v-lic').classList.add('hide'); };
 
 // ---------- 改密碼 ----------
 $('b-pw').onclick = () => { ['p-old', 'p-new', 'p-new2', 'p-code'].forEach(id => { $(id).value = ''; }); say('m-pw', ''); $('v-pw').classList.remove('hide'); };
