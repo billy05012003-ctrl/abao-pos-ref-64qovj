@@ -796,7 +796,9 @@ const APP_KEY = 'bzpos-web-2026';
 // 多店化第 3 段(2026-10-17)：同一份網頁看網址決定是哪間店(…/abao_xh/<網址路徑>/頁名)。培英網址 ab_xhpy＝歷史店代號 meibao，
 // 其他店網址路徑＝店代號(例 ab_xhzx)；正式網域對不到網址路徑就留空(後端會記錄／擋)不猜培英，本機預覽才當培英
 const STORE_PATH_ALIAS_ = { ab_xhpy: 'meibao' };
+const STORE_ID_FIXED_ = 'meibao', TENANT_URL_FIXED_ = 'abao_xh';   // @@部署寫入店代號@@ 12-05 (12h-16) 3c：部署腳本照「部署門市清單.json」寫進這間店的店代號、客戶網址代號；空白＝照舊看網址 /abao_xh/<網址路徑>/（本機預覽、舊部署）
 const STORE_ID = (function () {
+  if (STORE_ID_FIXED_) return STORE_ID_FIXED_;
   const m = location.pathname.match(/\/abao_xh\/([A-Za-z0-9_]+)\//);
   if (m) return STORE_PATH_ALIAS_[m[1]] || m[1];
   return /(^|\.)bzhouse\.tw$/.test(location.hostname) ? '' : (DEV_QS_.get('store') || 'meibao');
@@ -806,7 +808,9 @@ const STORE_ID = (function () {
 // 11-26 (12i) 選門市頁（老闆選做法 A）：每次打開哪間店的點餐頁就記成「上次選的店」（門市 QR 直接進來也算），
 //   圖文選單經過 ../stores.html 時直接進這間；門市清單（後端 onlineStores：啟用＋有 LIFF＋有正式版菜單）存在本機，
 //   兩間以上才顯示頁首「⇄ 換店」、我的訂單別間店的單標店名
-const LAST_STORE_KEY_ = 'abao_last_store_v1', STORE_LIST_KEY_ = 'abao_store_list_v1';
+// 12-05 (12h-16) 3c：別的客戶（品牌）的「上次選的店／門市清單」分開存，不然換店清單會列到 A-Bao 的店（A-Bao 沿用舊鍵）
+const IS_ABAO_ = !TENANT_URL_FIXED_ || TENANT_URL_FIXED_ === 'abao_xh', TENANT_SFX_ = IS_ABAO_ ? '' : '_' + TENANT_URL_FIXED_;
+const LAST_STORE_KEY_ = 'abao_last_store_v1' + TENANT_SFX_, STORE_LIST_KEY_ = 'abao_store_list_v1' + TENANT_SFX_;
 // 11-26 (12i) 第二版：圖文選單「線上點餐／我的訂單」直接連培英的 LIFF 並帶 ?rm=1（原本先開 stores.html 再跳 LIFF，
 //   LINE 會把 LIFF 開成新的一層、選門市頁留在下面，要按兩次 X 才關得掉）。這頁自己判斷：
 //   只有一間店、從我的訂單來（本來就列全品牌的單）、上次選的就是這間 → 留下；上次選別間 → 換到那間的 LIFF；兩間以上還沒選過 → 去選門市頁
@@ -819,7 +823,7 @@ const RM_PARAMS_ = (function () {
 const FROM_RICHMENU_ = RM_PARAMS_.get('rm') === '1';
 let PREV_LAST_STORE_ = '';
 try { PREV_LAST_STORE_ = localStorage.getItem(LAST_STORE_KEY_) || ''; } catch (e) {}
-function rememberStore_() { try { if (STORE_ID && /\/abao_xh\/[A-Za-z0-9_]+\//.test(location.pathname)) localStorage.setItem(LAST_STORE_KEY_, STORE_ID); } catch (e) {} }
+function rememberStore_() { try { if (STORE_ID && (STORE_ID_FIXED_ || /\/abao_xh\/[A-Za-z0-9_]+\//.test(location.pathname))) localStorage.setItem(LAST_STORE_KEY_, STORE_ID); } catch (e) {} }
 if (!FROM_RICHMENU_) rememberStore_();   // 從圖文選單來的等 richMenuRoute_ 決定留不留下再記
 var ONLINE_STORES_ = (function () { try { const c = JSON.parse(localStorage.getItem(STORE_LIST_KEY_) || 'null'); return c && Array.isArray(c.stores) ? c.stores : null; } catch (e) { return null; } })();
 function storeShortName_(id) { const s = (ONLINE_STORES_ || []).find(x => x.storeId === id); return s ? (s.shortName || s.displayName) : '其他門市'; }
@@ -857,7 +861,7 @@ const STORE_PROFILE_KEY_ = 'abao_store_profile_' + STORE_ID;
 let STORE_PROFILE_ = null;
 try { STORE_PROFILE_ = JSON.parse(localStorage.getItem(STORE_PROFILE_KEY_) || 'null'); } catch (e) {}
 function applyStoreProfile_(p) {
-  if (p && p.storeId) { STORE_PROFILE_ = p; try { localStorage.setItem(STORE_PROFILE_KEY_, JSON.stringify(p)); } catch (e) {} }
+  if (p && p.storeId) { STORE_PROFILE_ = Object.assign({}, STORE_PROFILE_ && STORE_PROFILE_.storeId === p.storeId && STORE_PROFILE_.brandName ? { brandName: STORE_PROFILE_.brandName } : {}, p); try { localStorage.setItem(STORE_PROFILE_KEY_, JSON.stringify(STORE_PROFILE_)); } catch (e) {} }
   const prof = STORE_PROFILE_;
   if (!prof && STORE_ID === 'meibao') { renderConfirmStore_(); return; }
   document.querySelectorAll('[data-store]').forEach(el => { el.textContent = prof ? (prof[el.dataset.store] || '') : ''; });
@@ -886,9 +890,11 @@ function renderConfirmStore_() {
 function svcPhone_() { return (STORE_PROFILE_ && STORE_PROFILE_.servicePhone) || (STORE_ID === 'meibao' ? '0909-504662' : ''); }
 function svcText_() { const p = svcPhone_(); return p ? '客服 ' + p : '門市'; }
 applyStoreProfile_();   // 先套上次存的(或別店先清空)；最新的跟商店時段設定一起回來再套一次
+// 12-05 (12h-16) 3c：分享文字的品牌名稱——A-Bao 的店照舊寫 A-Bao；別的客戶讀門市資料的品牌名稱，讀不到用店名
+function brandLabel_() { return IS_ABAO_ ? 'A-Bao' : ((STORE_PROFILE_ && (STORE_PROFILE_.brandName || STORE_PROFILE_.displayName)) || ''); }
 function storeNameForOrder_() {   // 訂單摘要／藍新商品名稱：「登記名稱（顯示店名）」
   const p = STORE_PROFILE_;
-  if (!p) return STORE_ID === 'meibao' ? '美寶美食館（A-Bao溪湖培英店）' : 'A-Bao';
+  if (!p) return STORE_ID === 'meibao' ? '美寶美食館（A-Bao溪湖培英店）' : (brandLabel_() || '線上點餐');
   return p.legalName ? p.legalName + '（' + p.displayName + '）' : p.displayName;
 }
 // 多店化第 1 段(2026-10-15，規格 多店化設計_2026-10-15.md)：呼叫後端沒帶店代號就補本店的，防後端「沒帶就當培英」把別店的單算到培英；有明確指定的(例如品牌範本 __brand__)照舊
@@ -1310,7 +1316,7 @@ function applyPromoSettings_(data) {
   POINT_REDEMPTION_CATALOG = (data.pointGifts || []).filter(g => g.status !== '停用' && isPromoInPeriod_(promoByName_[g.voucherType])).map(g => ({ points: g.points, voucherType: g.voucherType, desc: g.desc || '' }));
 }
 
-const PROMO_SETTINGS_CACHE_KEY = 'abao_pos_promo_settings_cache_v1';
+const PROMO_SETTINGS_CACHE_KEY = 'abao_pos_promo_settings_cache_v1' + (STORE_ID === 'meibao' ? '' : '_' + STORE_ID);   // 12-05 3c：每店分開（培英沿用舊鍵）
 function loadPromoSettings() {
   return apiGet_({ action: 'promoSettings' }).then(resp => {
     if (!resp || resp.status !== 'ok') throw new Error('promoSettings回傳格式異常');
@@ -1610,7 +1616,7 @@ const DRINK_FAMILY = ['FRESH FRUIT TEA_鮮果茶 Cool', 'TIGER BROWN SUGAR SERIE
   'TEA LATTES_茶拿鐵', 'ITALIAN STYLE COFFEE_義式咖啡', 'FRESH FRUIT TEA COOL 2_果然鮮粹 Cool'];
 const SET_MEAL_CATEGORY = '美式狂想套餐 SET MEALS ($129)';
 // 菜單照片資料夾位置：部署後本頁在 /abao_xh/{店代號}/ 兩層資料夾裡，照片共用放在網站根目錄的images/，所以要往上兩層；本機預覽(頁面不在該路徑)維持原本的相對路徑
-const IMG_BASE = location.pathname.indexOf('/abao_xh/') >= 0 ? '../../images/' : 'images/';
+const IMG_BASE = (STORE_ID_FIXED_ || location.pathname.indexOf('/abao_xh/') >= 0) ? '../../images/' : 'images/';   // 12-05 3c：別的客戶也是兩層（<客戶>/<門市>/）
 // 分類短名稱：對應images/資料夾名稱（老闆的照片資料夾用短名稱命名）。
 // 美式狂想套餐這個分類key本身沒有底線分隔(跟其他"英文_中文"格式的分類不同)，要特別處理
 function shortCatName(cat) {
@@ -1639,7 +1645,7 @@ function comboOnlyGroupsFor(cat, itemName) {
 // combo_drink(套餐飲料)原本用buildComboDrinkOptions()即時算「飲料原價-25」，老闆定案改成雲端維護的固定清單，
 // 讀回來後在rebuildDrinkComboDerivedData_()裡重建COMBO_DRINK_PRICES。
 // 斷網/API異常時退回localStorage上次成功抓到的快取，避免整個點餐頁打不開；兩者都失敗才是真的沒有菜單資料。
-const MENU_CMS_CACHE_KEY = 'abao_order_menu_cms_cache_v2';   // v2(10-07)：{t: 存的時間, d: 菜單}，先秀存的再背景更新
+const MENU_CMS_CACHE_KEY = 'abao_order_menu_cms_cache_v2' + (STORE_ID === 'meibao' ? '' : '_' + STORE_ID);   // 12-05 3c：每店分開（培英沿用舊鍵），別家店不會先閃 A-Bao 的菜單   // v2(10-07)：{t: 存的時間, d: 菜單}，先秀存的再背景更新
 let ITEM_GROUPS_MAP = {};
 let COMBO_DRINK_PRICES = {}; // name -> {m: delta|null, l: delta|null, single: delta|null}
 let DRINK_ITEM_CATEGORY = {}; // name -> 所屬飲品分類，用於套餐內選定飲料後帶出該分類專屬的冰量/甜度
@@ -2690,7 +2696,7 @@ function giftVoucherSend_(voucherId) {
     loadCheckoutVouchers();
     const url = location.origin + location.pathname + '?gift=' + d.token;
     const who = verifiedMember && verifiedMember.name ? verifiedMember.name : '朋友';
-    const text = `${who} 送你一張 A-Bao「${d.type}」🎁 7 天內點連結領取 👉 ${url}`;
+    const text = `${who} 送你一張 ${brandLabel_()}「${d.type}」🎁 7 天內點連結領取 👉 ${url}`;
     if (confirm('連結已產生！\n\n按「確定」用 LINE 傳給朋友\n按「取消」複製連結（自己貼給朋友）')) {
       window.open('https://line.me/R/msg/text/?' + encodeURIComponent(text), '_blank');
     } else {
@@ -5881,7 +5887,7 @@ function copyGroupHostLink() {
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => alert('已複製團主管理連結，請只傳給自己')).catch(() => prompt('請長按複製（只傳給自己）：', url));
 }
 function shareGroupToLine() {
-  const text = `${groupView.hostName} 揪你一起點 A-Bao 早餐（${groupView.payModeText}）！${groupView.deadlineText} 前點好喔 👉 ${groupShareUrl_()}`;
+  const text = `${groupView.hostName} 揪你一起點 ${IS_ABAO_ ? 'A-Bao 早餐' : brandLabel_()}（${groupView.payModeText}）！${groupView.deadlineText} 前點好喔 👉 ${groupShareUrl_()}`;
   window.open('https://line.me/R/msg/text/?' + encodeURIComponent(text), '_blank');
 }
 function removeGroupMember(memberId) {
@@ -6599,7 +6605,7 @@ if (HOME_TABS_ON) initHomeTabs_();
 // 線上點餐顯示開關(10-03)：上下架狀態跟菜單一起抓，等兩個都回來才畫菜單(不然不顯示的分類會先閃一下)；
 // 狀態 4 秒還沒回來就先畫，晚到的時候 applyItemAvailability 發現有變再重畫
 // 10-07：菜單先用手機裡存的時，上下架狀態也先用上次存的立刻畫(不等 3～4 秒)，雲端狀態回來 applyItemAvailability 有變再重畫
-const STORE_STATUS_SAVE_KEY_ = 'abao_order_store_status_v1';
+const STORE_STATUS_SAVE_KEY_ = 'abao_order_store_status_v1' + (STORE_ID === 'meibao' ? '' : '_' + STORE_ID);   // 12-05 3c：每店分開（培英沿用舊鍵）
 const storeStatusReady = apiGet_({ action: 'storeStatus', storeId: STORE_ID }).then(d => {
   if (d && d.status === 'ok') { try { localStorage.setItem(STORE_STATUS_SAVE_KEY_, JSON.stringify(d)); } catch (e) {} }
   return d;

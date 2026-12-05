@@ -45,7 +45,8 @@ const BACKEND_URL_SET_ = "https://abao-api.billy05012003.workers.dev/";
 const APP_KEY = 'bzpos-web-2026';
 const ENTRY_STORE = 'meibao';     // 問後端用的入口門市（決定是哪個品牌；後端只回同一個品牌的店）
 const ENTRY_PATH = 'ab_xhpy';     // 後端讀不到、手機也沒存過清單時，直接進這間店
-const LAST_STORE_KEY_ = 'abao_last_store_v1', STORE_LIST_KEY_ = 'abao_store_list_v1';   // 點餐頁也用這兩個
+const TENANT_SFX_ = '';   // @@部署寫入客戶@@ 12-05 (12h-16) 3c：別的客戶由部署腳本寫成 '_<客戶網址代號>'（連同上面兩行入口門市），A-Bao 空白＝沿用舊鍵
+const LAST_STORE_KEY_ = 'abao_last_store_v1' + TENANT_SFX_, STORE_LIST_KEY_ = 'abao_store_list_v1' + TENANT_SFX_;   // 點餐頁也用這兩個（同樣照客戶分開）
 const qs = new URLSearchParams(location.search);
 const GO = ['order', 'mine', 'info'].includes(qs.get('go')) ? qs.get('go') : 'order';
 const CHANGE = qs.get('change') === '1', PICK = qs.get('pick') || '';

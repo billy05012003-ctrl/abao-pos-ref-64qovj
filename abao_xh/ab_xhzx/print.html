@@ -66,7 +66,9 @@ const APP_KEY = 'bzpos-web-2026';   // 跟線上點餐頁同一把公開的appKe
 // 多店化第 3 段(2026-10-17)：看網址決定是哪間店(…/abao_xh/<網址路徑>/頁名)；培英網址 ab_xhpy＝歷史店代號 meibao，其他店網址路徑＝店代號；
 // 正式網域對不到就留空(後端記錄／擋)不猜培英，本機才當培英。店名用門市設定的簡稱(後端 storeProfile，存在本機)
 const STORE_PATH_ALIAS_ = { ab_xhpy: 'meibao' };
+const STORE_ID_FIXED_ = 'ab_xhzx', TENANT_URL_FIXED_ = 'abao_xh';   // @@部署寫入店代號@@ 12-05 (12h-16) 3c：部署腳本照「部署門市清單.json」寫進這間店的店代號、客戶網址代號；空白＝照舊看網址 /abao_xh/<網址路徑>/（本機預覽、舊部署）
 const STORE_ID = (function () {
+  if (STORE_ID_FIXED_) return STORE_ID_FIXED_;
   const m = location.pathname.match(/[/]abao_xh[/]([A-Za-z0-9_]+)[/]/);
   if (m) return STORE_PATH_ALIAS_[m[1]] || m[1];
   return /(^|[.])bzhouse[.]tw$/.test(location.hostname) ? '' : (DEV_QS_.get('store') || 'meibao');
