@@ -514,7 +514,7 @@ async function stSubmit(id, prep) {
   $('st-form').innerHTML = '';
   const c = d.copied || {};
   say('m-st', '✅ ' + (d.displayName || d.storeId) + (prep ? ' 已重新抓最新設定' : ' 已開通') + '（籌備中）：營業／接單時段 ' + (c.hours || 0) + ' 筆、收款清單 ' + (c.offlineMethods || 0)
-    + ' 筆、飲品升級 ' + (c.upgradeRules || 0) + ' 筆、權限 ' + (c.permissions || 0) + ' 筆；菜單、優惠已同步並發布。接下來：客戶老闆登入這間店後台建店長／夥伴帳號、檢查付款方式，平板內部測試好了再回來按「✅ 正式開放」。', true);
+    + ' 筆、飲品升級 ' + (c.upgradeRules || 0) + ' 筆、權限 ' + (c.permissions || 0) + ' 筆；' + (d.promosSkipped ? '菜單已同步並發布（品牌範本還沒有優惠，略過）' : '菜單、優惠已同步並發布') + '。接下來：客戶老闆登入這間店後台建店長／夥伴帳號、檢查付款方式，平板內部測試好了再回來按「✅ 正式開放」。', true);
   stLoad();
 }
 async function stRelease(id) {
