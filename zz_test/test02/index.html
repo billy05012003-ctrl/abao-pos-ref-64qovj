@@ -264,6 +264,18 @@
   .mo-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; }
   .mo-btn { flex: none; border: none; background: var(--brand); color: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
   .mo-note { font-size: 0.76rem; color: var(--muted); }
+  /* 12-06 一休和尚欄（顧客點子）：結帳完成頁、我的訂單最下面；只有 LINE 會員看得到 */
+  .ikkyu { margin: 14px 0 6px; padding: 12px; border: 1.5px solid #d4a017; background: #fdf6e3; border-radius: 12px; text-align: left; }
+  .ikkyu .ik-h { font-weight: 700; color: #633806; font-size: 0.98rem; }
+  .ikkyu .ik-d { font-size: 0.8rem; color: #7a5a1e; line-height: 1.6; margin: 4px 0 8px; }
+  .ikkyu textarea { width: 100%; box-sizing: border-box; border: 1px solid #e3cf9a; border-radius: 8px; padding: 8px; font-size: 0.9rem; font-family: inherit; resize: vertical; background: #fff; }
+  .ikkyu .ik-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+  .ikkyu .ik-cnt { font-size: 0.75rem; color: var(--muted); }
+  .ikkyu .ik-row button { border: none; background: #b8860b; color: #fff; border-radius: 8px; padding: 7px 16px; font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+  .ikkyu .ik-row button:disabled { opacity: 0.6; cursor: default; }
+  .ikkyu .ik-msg { font-size: 0.8rem; margin-top: 6px; min-height: 1em; }
+  .ikkyu .ik-msg.err { color: #c0392b; }
+  .ikkyu .ik-done { font-size: 0.88rem; color: #633806; line-height: 1.6; }
   body.home-tabs:not(.tab-order) #store-strip, body.home-tabs:not(.tab-order) #closed-notice, body.home-tabs:not(.tab-order) #store-status-notice,
   body.home-tabs:not(.tab-order) #group-banner, body.home-tabs:not(.tab-order) nav#tabs, body.home-tabs:not(.tab-order) main#menu,
   body.home-tabs:not(.tab-order) #cart-bar { display: none !important; }
@@ -706,6 +718,7 @@
       <pre id="order-summary"></pre>
       <button class="btn-primary" onclick="closeAll()">完成，關閉視窗</button>
       <button type="button" id="confirm-mine-btn" onclick="closeAll(); openMyOrdersTab_()" style="display:block;width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);background:#fff;border-radius:10px;font-weight:700;color:var(--brand);">查看我的訂單</button>
+      <div id="confirm-ikkyu"></div>
       <a id="confirm-friend" href="#" target="_blank" rel="noopener" style="display:none;margin-top:14px;padding:10px;border-radius:10px;background:#06C755;color:#fff;font-weight:700;text-decoration:none;">加入 LINE 好友，收優惠與活動通知<span style="display:block;font-size:0.75rem;font-weight:400;opacity:0.9;margin-top:2px;">下次從官方帳號選單就能直接點餐</span></a>
     </div>
   </div>
@@ -4696,6 +4709,7 @@ function completeOrderConfirmation_(ctx, skipConfirmPayment) {
     if (msg && ctx.payAtPickup) msg.textContent = '訂單已成立，請於取餐時完成付款。';   // 12-01 (19l) 老闆：拿掉「如需協助請來電客服…」，電話看下面「打電話給門市」
     document.getElementById('confirm-view').style.display = 'block';
     showFriendPromo_();
+    ikkyuMount_('confirm-ikkyu', 'c', true);   // 12-06 一休和尚欄（每次完成頁都重新一張空白的）
   };
   // 核銷失敗不擋訂單完成流程(顧客已經看到折抵後金額，不應該卡在這裡)，只記log供事後排查
   const redeemAppliedVouchers = () => {
@@ -5099,6 +5113,7 @@ function pollMpgOrderStatus_(orderId, ctx, attempt) {
         document.getElementById('order-summary').textContent = '付款已完成，取餐時請至現場出示此畫面。';
         document.getElementById('confirm-view').style.display = 'block';
         showFriendPromo_();
+        ikkyuMount_('confirm-ikkyu', 'c', true);
       }
       try { localStorage.removeItem('abao_mpg_pending_' + orderId); } catch (e) {}
       cart = [];
@@ -6037,10 +6052,63 @@ function myLiveSchedule_() {
     loadMyOrders_(true, true);
   }, 15000);
 }
+// ---- 12-06 一休和尚欄（老闆定：只有 LINE 會員能寫；後端 submitSuggestion 用 LINE 通行證查電話，不信前端）----
+const IKKYU_MAX_ = 300;
+function ikkyuHtml_(slot) {
+  return `<div class="ikkyu">
+    <div class="ik-h">💡 一休和尚欄</div>
+    <div class="ik-d">有什麼「要是有這個就好了」的想法嗎？想吃的品項、希望多的服務、點餐哪裡不順手，都可以告訴我們。每一則我們都會看，好點子會真的做出來！</div>
+    <div id="ik-form-${slot}">
+      <textarea id="ik-text-${slot}" rows="3" maxlength="${IKKYU_MAX_}" placeholder="例如：希望週末也能預約隔天的早餐" oninput="ikkyuCount_('${slot}')"></textarea>
+      <div class="ik-row"><span class="ik-cnt" id="ik-cnt-${slot}">0 / ${IKKYU_MAX_}</span><button type="button" id="ik-btn-${slot}" onclick="ikkyuSend_('${slot}')">送出點子</button></div>
+      <div class="ik-msg" id="ik-msg-${slot}"></div>
+    </div>
+  </div>`;
+}
+// fresh＝重新放一張空白的（結帳完成頁每次都重來）；沒有 LINE 會員就整塊不出現
+function ikkyuMount_(id, slot, fresh) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const show = !!(lineSession_ && verifiedMember);
+  if (!show) { box.innerHTML = ''; box.dataset.on = ''; return; }
+  if (box.dataset.on === '1' && !fresh) return;
+  box.dataset.on = '1';
+  box.innerHTML = ikkyuHtml_(slot);
+}
+function ikkyuCount_(slot) {
+  const t = document.getElementById('ik-text-' + slot), c = document.getElementById('ik-cnt-' + slot);
+  if (t && c) c.textContent = [...t.value].length + ' / ' + IKKYU_MAX_;
+  const m = document.getElementById('ik-msg-' + slot);
+  if (m) { m.textContent = ''; m.className = 'ik-msg'; }
+}
+function ikkyuSend_(slot) {
+  const t = document.getElementById('ik-text-' + slot), b = document.getElementById('ik-btn-' + slot), m = document.getElementById('ik-msg-' + slot);
+  if (!t || !b || !m) return;
+  const text = t.value.trim();
+  const bad = msg => { m.textContent = msg; m.className = 'ik-msg err'; };
+  if ([...text].length < 2) return bad('多寫幾個字吧，至少 2 個字');
+  if ([...text].length > IKKYU_MAX_) return bad('最多 ' + IKKYU_MAX_ + ' 個字');
+  b.disabled = true; b.textContent = '送出中…';
+  apiPost_({ action: 'submitSuggestion', storeId: STORE_ID, content: text }).then(d => {
+    if (!d || d.status !== 'ok') { b.disabled = false; b.textContent = '送出點子'; return bad((d && d.message) || '送出失敗，請稍後再試'); }
+    const left = Math.max(0, (Number(d.perDay) || 3) - (Number(d.todayCount) || 1));
+    const form = document.getElementById('ik-form-' + slot);
+    if (form) form.innerHTML = `<div class="ik-done">🙏 收到了！謝謝你的點子，我們每一則都會看。</div>`
+      + (left > 0 ? `<div class="ik-row" style="justify-content:flex-end;"><button type="button" onclick="ikkyuAgain_('${slot}')">再寫一則</button></div>` : `<div class="ik-cnt" style="margin-top:4px;">今天的點子已經送滿了，明天再來分享吧！</div>`);
+  }).catch(() => { b.disabled = false; b.textContent = '送出點子'; bad('網路不穩，請稍後再試'); });
+}
+function ikkyuAgain_(slot) {
+  const box = document.getElementById(slot === 'c' ? 'confirm-ikkyu' : 'mine-ikkyu');
+  if (box) { box.innerHTML = ikkyuHtml_(slot); box.dataset.on = '1'; }
+}
 function myWhen_(ymd, hm) { return ymd ? `${homeMd_(ymd)}（${homeWd_(ymd)}）${hm ? ' ' + hm : ''}` : ''; }
 function renderMyOrdersPane_() {
-  const el = document.getElementById('home-pane-mine');
-  if (!el) return;
+  const root = document.getElementById('home-pane-mine');
+  if (!root) return;
+  // 12-06 一休和尚欄放在訂單下面：訂單區（每 15 秒重畫）和一休和尚欄分開放，重畫訂單不會把顧客正在打的字清掉
+  let el = document.getElementById('mine-body');
+  if (!el) { root.innerHTML = '<div id="mine-body"></div><div id="mine-ikkyu"></div>'; el = document.getElementById('mine-body'); }
+  ikkyuMount_('mine-ikkyu', 'm');
   const tabs = `<div class="mo-tabs"><button type="button" class="${mySub_ === 'orders' ? 'on' : ''}" onclick="mySub_='orders';renderMyOrdersPane_()">個人紀錄</button><button type="button" class="${mySub_ === 'groups' ? 'on' : ''}" onclick="mySub_='groups';renderMyOrdersPane_()">揪團紀錄</button></div>`;
   if (!lineSession_) {
     el.innerHTML = tabs + `<div class="hp-empty">用 LINE 登入後，就看得到最近 30 天的訂單和揪團<br><button type="button" class="mo-btn" style="margin-top:10px;background:#06C755;" onclick="lineLoginRedirect_()">用 LINE 登入</button></div>`;
