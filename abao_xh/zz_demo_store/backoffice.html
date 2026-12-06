@@ -426,7 +426,9 @@
   document.body.appendChild(gate);
   // 2026-11-16 (15h) 去寫死：標題先用這台裝置存過的門市資料(abao_store_profile_店代號)的店名，例如「A-Bao溪湖培英店 POS後台」；
   //   沒存過(新裝置)就顯示傳進來的中性標題。只改顯示，AUTH_KEY 不變，已經輸過密碼的裝置不用重輸
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('abao_store_profile_')===0){const p=JSON.parse(localStorage.getItem(k)||'null');if(p&&p.displayName){document.getElementById('gate-title').textContent=p.displayName+' POS後台';break;}}}}catch(e){}
+  // 12-06 主幹：原本抓「這台裝置存過的任何一間店」→ 老闆電腦開過 zz_test 二號店，平和閘門寫成「測試二號店」；
+  //   改成只讀這一頁那間店（店代號從 AUTH_KEY＝mk_auth_<店代號>_<頁名> 拿；示範門市 mk_auth_zzdemo_ 讀不到就保持原標題）
+  try{const sid=AUTH_KEY.replace(/^mk_auth_/,'').replace(/_(tablet|backoffice)$/,'');const p=JSON.parse(localStorage.getItem('abao_store_profile_'+sid)||'null');if(p&&p.displayName)document.getElementById('gate-title').textContent=p.displayName+' POS後台';}catch(e){}
   function trySubmit(){
     const val=document.getElementById('gate-pw').value;
     if(val===SITE_PASSWORD){
