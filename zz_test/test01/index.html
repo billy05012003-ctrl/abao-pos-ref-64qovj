@@ -1666,7 +1666,11 @@ function comboOnlyGroupsFor(cat, itemName) {
 // 斷網/API異常時退回localStorage上次成功抓到的快取，避免整個點餐頁打不開；兩者都失敗才是真的沒有菜單資料。
 const MENU_CMS_CACHE_KEY = 'abao_order_menu_cms_cache_v2' + (STORE_ID === 'meibao' ? '' : '_' + STORE_ID);   // 12-05 3c：每店分開（培英沿用舊鍵），別家店不會先閃 A-Bao 的菜單   // v2(10-07)：{t: 存的時間, d: 菜單}，先秀存的再背景更新
 let ITEM_GROUPS_MAP = {};
-let COMBO_DRINK_PRICES = {}; // name -> {m: delta|null, l: delta|null, single: delta|null}
+let COMBO_DRINK_PRICES = {}; // 12-08 改成 群組代號 -> 飲料名 -> {m: delta|null, l: delta|null, single: delta|null}（套餐飲料一整類：combo_drink＋複製出來的 combo_drink_…）
+// 12-08 套餐飲料一整類：原本的 combo_drink（$25飲品）＋後台「複製群組」複製出來的 combo_drink_…（例 $20飲品）；跟後端 menu.js isComboDrink 同一條規則
+function isComboDrink_(gk) { return gk === 'combo_drink' || /^combo_drink_/.test(String(gk || '')); }
+function comboDrinkPrices_(gk, name) { const t = COMBO_DRINK_PRICES[gk || 'combo_drink']; return t ? t[name] : undefined; }
+function isWizDrink_(gk) { return isComboDrink_(gk) || gk === 'small_drink'; }   // 套餐分步驟裡「飲料那一步」（套餐飲料一整類＋小飲料）
 let DRINK_ITEM_CATEGORY = {}; // name -> 所屬飲品分類，用於套餐內選定飲料後帶出該分類專屬的冰量/甜度
 
 function rebuildDrinkComboDerivedData_() {
@@ -1675,21 +1679,23 @@ function rebuildDrinkComboDerivedData_() {
     (CATALOG[cat] || []).forEach(item => { DRINK_ITEM_CATEGORY[item.name] = cat; });
   });
   COMBO_DRINK_PRICES = {};
-  const comboOpts = (OPTION_GROUPS.combo_drink && OPTION_GROUPS.combo_drink.options) || [];
-  comboOpts.forEach(opt => {
-    COMBO_DRINK_PRICES[opt.name] = {
-      m: opt.priceM != null ? opt.priceM : null,
-      l: opt.priceL != null ? opt.priceL : null,
-      single: opt.price != null ? opt.price : null
-    };
+  Object.keys(OPTION_GROUPS || {}).filter(isComboDrink_).forEach(gk => {   // 12-08：每組套餐飲料各一份價格表
+    const table = COMBO_DRINK_PRICES[gk] = {};
+    ((OPTION_GROUPS[gk] && OPTION_GROUPS[gk].options) || []).forEach(opt => {
+      table[opt.name] = {
+        m: opt.priceM != null ? opt.priceM : null,
+        l: opt.priceL != null ? opt.priceL : null,
+        single: opt.price != null ? opt.price : null
+      };
+    });
   });
   // 重要：combo_drink的實際加價完全走comboDrinkPrice/COMBO_DRINK_PRICES這條專屬路徑(選飲料→彈出M/L份量彈窗→
   // confirmDrinkCustom設定comboDrinkPrice)，比照原本buildComboDrinkOptions()產出的選項一律是price:0。
   // 這裡把選項本身的priceM/priceL歸零，避免calcModalUnitPrice()裡「逐一掃過所有已選選項疊加金額」的
   // 通用邏輯又把同一筆飲料加價重複疊加一次(通用邏輯原本是為drink_topping這種選項設計的，combo_drink不該套用)
-  if (OPTION_GROUPS.combo_drink) {
-    OPTION_GROUPS.combo_drink.options = comboOpts.map(opt => ({ name: opt.name, price: 0 }));
-  }
+  Object.keys(COMBO_DRINK_PRICES).forEach(gk => {
+    OPTION_GROUPS[gk].options = OPTION_GROUPS[gk].options.map(opt => ({ name: opt.name, price: 0 }));
+  });
 }
 
 function applyMenuCmsData_(data) {
@@ -3007,7 +3013,7 @@ let otherNeedsNone = false;   // 勾了「無須加價購」
 const ADDON_STATUS_PREFIX = '加價購｜';   // 平板「本日售完」存在品項狀態表的前綴，跟後端一致
 function cartHasDrink_() {
   return cart.some(c => DRINK_ITEM_CATEGORY[c.baseName] || (c.edit && (DRINK_FAMILY.includes(c.edit.cat) || c.edit.comboDrinkName
-    || ((c.edit.groups || {}).small_drink || []).length || ((c.edit.groups || {}).combo_drink || []).length)));
+    || Object.keys(c.edit.groups || {}).some(gk => isWizDrink_(gk) && (c.edit.groups[gk] || []).length))));
 }
 // 揪團也問(2026-09-27老闆追加)：每個人在自己的購物車畫面選(開團的團主、朋友送出餐點時)，跟著自己的餐點存進揪團；
 // 只有請客團主「前往結帳」那一步不再問(全團的選擇已經在各人的餐點裡)
@@ -3468,7 +3474,7 @@ function renderOptionGroup(container, gKey) {
       // 價格包在.opt-price：套餐分步驟裡「點了才顯示價格」(見.wiz-hide-price)，一般單點照常顯示
       let priceLabel = opt.price ? `<span class="opt-price"> ${opt.price < 0 ? '-$' + Math.abs(opt.price) : '+$' + opt.price}</span>` : '';
       // 套餐飲料(美式狂想/定食)：選項本身價格是0，實際加價在份量(M/L)，點了先顯示兩種份量的加價
-      const cdp = gKey === 'combo_drink' && COMBO_DRINK_PRICES[opt.name];
+      const cdp = isComboDrink_(gKey) && comboDrinkPrices_(gKey, opt.name);
       if (cdp) {
         const parts = cdp.single != null ? (cdp.single ? ['+$' + cdp.single] : []) : ['m', 'l'].filter(sz => cdp[sz] != null).map(sz => sz.toUpperCase() + ' +$' + cdp[sz]);
         if (parts.length) priceLabel = `<span class="opt-price"> ${parts.join('／')}</span>`;
@@ -3498,7 +3504,7 @@ function renderOptionGroup(container, gKey) {
           setTimeout(() => {
             inp.checked = false;
             currentModal.groups[gKey] = [];
-            if (gKey === 'combo_drink' || gKey === 'small_drink') clearDrinkCustom();
+            if (isWizDrink_(gKey)) clearDrinkCustom();
             updateItemModalTotal();
           }, 0);
         }
@@ -3511,14 +3517,14 @@ function renderOptionGroup(container, gKey) {
         if (inp.checked) currentModal.groups[gKey].push(inp.value);
         else currentModal.groups[gKey] = currentModal.groups[gKey].filter(v => v !== inp.value);
       }
-      if ((gKey === 'combo_drink' || gKey === 'small_drink') && currentModal.wiz) {
+      if (isWizDrink_(gKey) && currentModal.wiz) {
         // 套餐分步驟(2026-09-28老闆定案)：點飲料只選取＋顯示價格，不馬上跳冰塊甜度；
         // 下面出現「冰塊甜度（必選）›」，一定要按它設定完，「下一步」才會亮(見wizMissing_/wizUpdateDrinkLink_)
         clearDrinkCustom();
         currentModal.drinkDone = false;
         if (inp.checked) { currentModal.comboDrinkName = inp.value; currentModal.activeDrinkGroupKey = gKey; }
-      } else if (gKey === 'combo_drink') {
-        if (inp.checked) openDrinkCustom(inp.value);
+      } else if (isComboDrink_(gKey)) {
+        if (inp.checked) openDrinkCustom(inp.value, gKey);
         else clearDrinkCustom();
       } else if (gKey === 'small_drink') {
         // 2026-08-28新增：特酥系列/熱帶鳳梨雞排堡/私房炒麵系列附贈的飲料，選定後也要跳新頁選溫度/甜度
@@ -3577,11 +3583,11 @@ function clearDrinkCustom() {
   currentModal.comboDrinkExtraGroups = [];
 }
 
-function openDrinkCustom(drinkName) {
+function openDrinkCustom(drinkName, gk) {
   clearDrinkCustom();
-  currentModal.activeDrinkGroupKey = 'combo_drink';
+  currentModal.activeDrinkGroupKey = gk || 'combo_drink';   // 12-08：哪一組套餐飲料（$25／$20…）
   currentModal.comboDrinkName = drinkName;
-  const prices = COMBO_DRINK_PRICES[drinkName];
+  const prices = comboDrinkPrices_(currentModal.activeDrinkGroupKey, drinkName);
   document.getElementById('drink-modal-title').textContent = drinkName;
   const body = document.getElementById('drink-modal-body');
   body.innerHTML = '';
@@ -3654,7 +3660,7 @@ function openSmallDrinkCustom(drinkName) {
 }
 
 function confirmDrinkCustom() {
-  const prices = COMBO_DRINK_PRICES[currentModal.comboDrinkName];
+  const prices = comboDrinkPrices_(currentModal.activeDrinkGroupKey, currentModal.comboDrinkName);
   if (prices && prices.single == null && !currentModal.comboDrinkSize) {
     alert('請選擇飲料的「份量」（M/L）');
     return;
@@ -3671,7 +3677,7 @@ function confirmDrinkCustom() {
   updateItemModalTotal();
   // 套餐分步驟：飲料那一步只有選飲料一件事，冰塊甜度按「確定」後直接進下一步，不用回清單再按一次(2026-09-28老闆要求)
   const w = currentModal && currentModal.wiz;
-  if (w && WIZ_DRINK_GROUPS.includes(w.steps[w.idx].key) && !wizMissing_(w.steps[w.idx])) wizNext_();
+  if (w && isWizDrink_(w.steps[w.idx].key) && !wizMissing_(w.steps[w.idx])) wizNext_();
 }
 
 function cancelDrinkCustom() {
@@ -3735,7 +3741,7 @@ function updateItemModalTotal() {
 // 兩種品項走分步驟：①有套餐價、選套餐會多出選項的(炒麵/鳳梨/特酥)：第一頁是單點，兩顆按鈕「加入購物車／升級套餐 +$差價」，
 // 升級才進步驟；②本身就是套餐的(掛了套餐飲料combo_drink：美式狂想/定食)。其他品項維持原本一頁選完。
 // 只改畫面(每一步顯示哪些群組)，選項、價格計算、送出、購物車都沿用原本的renderOptionGroup/calcModalUnitPrice/confirmAddToCart
-const WIZ_DRINK_GROUPS = ['combo_drink', 'small_drink'];
+const WIZ_DRINK_GROUPS = ['combo_drink', 'small_drink'];   // 12-08 起程式改用 isWizDrink_（套餐飲料一整類），這行留著當說明
 const WIZ_EXCLUSIVE_GROUPS = ['deluxe_upgrade', 'dine_set_addon'];   // 套餐專屬加購：要選一項或勾「無須加價購」
 function wizGroupTitle_(gk) { return String((OPTION_GROUPS[gk] || {}).label || gk).replace('*必選', '').replace(/[（(].*$/, '').trim(); }
 function wizEl_(id) { return document.getElementById(id); }
@@ -3829,9 +3835,9 @@ function setupSetWizard_() {
   const gAll = groupsForCategory(m.cat, m.item.name);
   if (m.item.price_set && comboOnlyGroupsFor(m.cat, m.item.name).length) {
     m.wiz = { mode: 'upgrade', steps: [{ key: 'single', title: '餐點特製', gkeys: gAll.slice(), size: true }], idx: 0, none: {}, fromConfirm: false };
-  } else if (gAll.some(gk => WIZ_DRINK_GROUPS.includes(gk))) {
-    const steps = [{ key: 'main', title: '餐點特製', gkeys: gAll.filter(gk => !WIZ_DRINK_GROUPS.includes(gk) && !WIZ_EXCLUSIVE_GROUPS.includes(gk)), size: true }];
-    gAll.filter(gk => WIZ_DRINK_GROUPS.includes(gk)).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk] }));
+  } else if (gAll.some(isWizDrink_)) {
+    const steps = [{ key: 'main', title: '餐點特製', gkeys: gAll.filter(gk => !isWizDrink_(gk) && !WIZ_EXCLUSIVE_GROUPS.includes(gk)), size: true }];
+    gAll.filter(isWizDrink_).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk] }));
     gAll.filter(gk => WIZ_EXCLUSIVE_GROUPS.includes(gk)).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], exclusive: true }));
     wizPushX1Step_(steps);
     steps.push({ key: 'confirm', title: '確認您的餐點' });
@@ -3846,8 +3852,8 @@ function wizBuildUpgradeSteps_() {
   const m = currentModal;
   const extra = comboOnlyGroupsFor(m.cat, m.item.name);
   m.wiz.steps = [m.wiz.steps[0]];
-  extra.filter(gk => !WIZ_DRINK_GROUPS.includes(gk)).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
-  extra.filter(gk => WIZ_DRINK_GROUPS.includes(gk)).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
+  extra.filter(gk => !isWizDrink_(gk)).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
+  extra.filter(isWizDrink_).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
   wizPushX1Step_(m.wiz.steps);
   m.wiz.steps.push({ key: 'confirm', title: '確認您的餐點' });
   wizSyncX1Steps_();
@@ -3888,8 +3894,8 @@ function wizMissing_(step) {
   const m = currentModal;
   if (step.key === 'x1' && !m.x1 && !m.wiz.none.x1) return '請選一項，不需要的話請勾「無須加價購」';
   if (step.key === 'x1sauce' && !((m.x1Sauces || {})[step.group] || []).length && !m.wiz.none['x1s:' + step.group]) return '請選擇「' + step.group + '」，不需要的話請勾「無須加價購」';
-  if (WIZ_DRINK_GROUPS.includes(step.key) && (m.groups[step.key] || []).length && !m.drinkDone) {
-    const dn = (m.groups[step.key] || [])[0], dp = step.key === 'combo_drink' ? COMBO_DRINK_PRICES[dn] : null;
+  if (isWizDrink_(step.key) && (m.groups[step.key] || []).length && !m.drinkDone) {
+    const dn = (m.groups[step.key] || [])[0], dp = isComboDrink_(step.key) ? comboDrinkPrices_(step.key, dn) : null;
     return '請按飲料下面的「餐點特製」選好' + (drinkNeedText_(step.key, dn, !!(dp && dp.single == null)) || '飲料設定');
   }
   for (const gk of (step.gkeys || [])) {
@@ -3897,8 +3903,8 @@ function wizMissing_(step) {
     const sel = m.groups[gk] || [];
     if (step.exclusive) { if (!sel.length && !m.wiz.none[gk]) return '請選一項，不需要的話請勾「無須加價購」'; continue; }
     if ((g.required || step.required) && !sel.length) return '請選擇「' + wizGroupTitle_(gk) + '」';
-    if (WIZ_DRINK_GROUPS.includes(gk) && sel.length) {
-      if (gk === 'combo_drink') { const p = COMBO_DRINK_PRICES[sel[0]]; if (p && p.single == null && !m.comboDrinkSize) return '請選擇飲料的份量（M/L）'; }
+    if (isWizDrink_(gk) && sel.length) {
+      if (isComboDrink_(gk)) { const p = comboDrinkPrices_(gk, sel[0]); if (p && p.single == null && !m.comboDrinkSize) return '請選擇飲料的份量（M/L）'; }
       for (const dgk of (m.comboDrinkExtraGroups || [])) {
         const dg = OPTION_GROUPS[dgk];
         if (dg && dg.required && !(m.groups[dgk] || []).length) return '請選擇飲料的「' + dg.label + '」';
@@ -3947,7 +3953,7 @@ function wizClearStep_(step) {
     (step.gkeys || []).forEach(gk => {
       m.groups[gk] = [];
       document.querySelectorAll(`#item-modal-groups input[name="${gk}"]`).forEach(i => { i.checked = false; });
-      if (WIZ_DRINK_GROUPS.includes(gk)) { clearDrinkCustom(); m.drinkDone = false; }
+      if (isWizDrink_(gk)) { clearDrinkCustom(); m.drinkDone = false; }
       if (step.exclusive) delete m.wiz.none[gk];
     });
   }
@@ -3956,7 +3962,7 @@ function wizClearStep_(step) {
 // 飲料那一步：選了的飲料下面放「冰塊甜度（必選）›」，一定要按它設定(2026-09-28老闆定案)；設定完顯示選了什麼、可再按修改
 // 12-01 (17c) 易用性：「餐點特製」視窗裡要選哪些群組（視窗和下面的必選提示共用，提示照客製化資料庫的名稱和必選）
 function drinkCustomGroupsFor_(gk, drinkName) {
-  if (gk === 'combo_drink') return drinkGroupsFor(drinkName);
+  if (isComboDrink_(gk)) return drinkGroupsFor(drinkName);
   return ['temperature_choice', 'sweetness', 'drink_topping'].filter(k => (OPTION_GROUPS[k] || {}).onlineVisible !== false);
 }
 // 必選提示文字：例「份量、冰量、甜度」（群組名稱去掉「選擇」和括號說明；沒有必選的回空字串）
@@ -3971,19 +3977,19 @@ function drinkNeedText_(gk, drinkName, needSize) {
 function wizOpenDrinkCustom_(gk) {
   const name = (currentModal.groups[gk] || [])[0];
   if (!name) return;
-  if (gk === 'combo_drink') openDrinkCustom(name); else openSmallDrinkCustom(name);
+  if (isComboDrink_(gk)) openDrinkCustom(name, gk); else openSmallDrinkCustom(name);
 }
 function wizUpdateDrinkLink_() {
   const m = currentModal;
   document.querySelectorAll('.wiz-drink-link').forEach(e => e.remove());
   const step = m.wiz.steps[m.wiz.idx];
-  if (!WIZ_DRINK_GROUPS.includes(step.key)) return;
+  if (!isWizDrink_(step.key)) return;
   const gk = step.key, sel = (m.groups[gk] || [])[0];
   if (!sel) return;
   const inp = [...document.querySelectorAll(`#item-modal-groups input[name="${gk}"]`)].find(i => i.value === sel);
   const label = inp && inp.closest('label');
   if (!label) return;
-  const p = gk === 'combo_drink' ? COMBO_DRINK_PRICES[sel] : null;
+  const p = isComboDrink_(gk) ? comboDrinkPrices_(gk, sel) : null;
   const needSize = !!(p && p.single == null);
   const picks = (m.comboDrinkExtraGroups || []).flatMap(g => m.groups[g] || []);
   const done = m.drinkDone;
@@ -4080,9 +4086,9 @@ function wizSummaryHtml_() {
     } else {
       const gk = s.gkeys[0], sel = m.groups[gk] || [];
       let v = sel.join('、');
-      if (WIZ_DRINK_GROUPS.includes(gk) && sel.length) {
+      if (isWizDrink_(gk) && sel.length) {
         const extra = (m.comboDrinkExtraGroups || []).flatMap(dgk => m.groups[dgk] || []);
-        v = sel[0] + (gk === 'combo_drink' && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '') + (extra.length ? '（' + extra.join('、') + '）' : '');
+        v = sel[0] + (isComboDrink_(gk) && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '') + (extra.length ? '（' + extra.join('、') + '）' : '');
       }
       if (!sel.length && s.exclusive) v = '無須加價購';
       text = `<span style="color:var(--muted);font-size:0.78rem;">${escapeHtml_(s.title)}</span><br>${escapeHtml_(v || '（未選）')}`;
@@ -4132,11 +4138,11 @@ function comboOptionParts_(m) {
   const extras = m.comboDrinkExtraGroups || [];
   const has = gk => m.groups[gk] && m.groups[gk].length;
   const isDrinkPart = gk => gk === drinkKey || (drinkKey && extras.includes(gk));
-  const plain = gk => (gk === 'combo_drink' && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : m.groups[gk].join('/');
+  const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : m.groups[gk].join('/');
   const keys = Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk));
   const parts = keys.filter(gk => !WIZ_EXCLUSIVE_GROUPS.includes(gk)).map(plain);
   if (drinkKey && has(drinkKey)) {
-    const drink = m.groups[drinkKey][0] + (drinkKey === 'combo_drink' && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '');
+    const drink = m.groups[drinkKey][0] + (isComboDrink_(drinkKey) && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '');
     const ex = extras.filter(has).map(gk => m.groups[gk].join('/'));
     parts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
@@ -4146,7 +4152,7 @@ function comboOptionParts_(m) {
 // 11-22 (19c)：單頁品項必選漏選，alert 之後捲到那一題、標紅框（比照其他需求 otherNeedsReady_）；點了裡面的選項紅框就拿掉
 function flagMissingGroup_(gk) {
   const box = gk === '__size__' ? document.getElementById('item-modal-size')
-    : document.querySelector('#item-modal-groups [data-gkey="' + gk + '"]') || document.querySelector('#item-modal-groups [data-gkey="combo_drink"]');
+    : document.querySelector('#item-modal-groups [data-gkey="' + gk + '"]') || [...document.querySelectorAll('#item-modal-groups [data-gkey]')].find(e => isComboDrink_(e.dataset.gkey));
   if (!box) return;
   box.style.outline = '2px solid #c0392b'; box.style.outlineOffset = '4px'; box.style.borderRadius = '8px';
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4162,8 +4168,8 @@ function confirmAddToCart() {
       flagMissingGroup_(gKey);
       return;
     }
-    if (gKey === 'combo_drink' && currentModal.groups[gKey].length) {
-      const prices = COMBO_DRINK_PRICES[currentModal.groups[gKey][0]];
+    if (isComboDrink_(gKey) && currentModal.groups[gKey].length) {
+      const prices = comboDrinkPrices_(gKey, currentModal.groups[gKey][0]);
       if (prices && prices.single == null && !currentModal.comboDrinkSize) {
         alert('請選擇飲料的「份量」（M/L）');
         flagMissingGroup_('__size__');
@@ -4187,8 +4193,17 @@ function confirmAddToCart() {
         flagMissingGroup_(gk);
         return;
       }
-      // small_drink選定後還要確認溫度/甜度也選了（防止使用者跳過確定按鈕直接送出）
-      if (gk === 'small_drink') {
+      // 12-08：套餐限定掛套餐飲料（早安BaoBao 的 $20飲品、豪華海陸的 $25飲品）也要選好份量
+      if (isComboDrink_(gk)) {
+        const prices = comboDrinkPrices_(gk, currentModal.groups[gk][0]);
+        if (prices && prices.single == null && !currentModal.comboDrinkSize) {
+          alert('請選擇飲料的「份量」（M/L）');
+          flagMissingGroup_(gk);
+          return;
+        }
+      }
+      // small_drink選定後還要確認溫度/甜度也選了（防止使用者跳過確定按鈕直接送出）；12-08 套餐飲料一樣
+      if (gk === 'small_drink' || isComboDrink_(gk)) {
         for (const dgk of (currentModal.comboDrinkExtraGroups || [])) {
           const dg = OPTION_GROUPS[dgk];
           if (dg.required && (!currentModal.groups[dgk] || !currentModal.groups[dgk].length)) {
@@ -6283,7 +6298,7 @@ function reorderLine_(line) {
     const vals = snap.groups[gKey] || [];
     const g = OPTION_GROUPS[gKey];
     if (!g) { if (vals.length) return '部分選項已經沒有'; continue; }
-    if (!vals.every(v => g.options.some(o => o.name === v) && !itemAvailabilityMap[v])) return gKey === 'combo_drink' ? '套餐飲料已經沒有' : '部分選項已經沒有或售完';
+    if (!vals.every(v => g.options.some(o => o.name === v) && !itemAvailabilityMap[v])) return isComboDrink_(gKey) ? '套餐飲料已經沒有' : '部分選項已經沒有或售完';
     currentModal.groups[gKey] = vals.slice();
   }
   // 3) 套餐飲料：用現在的份量加價重算，不用快照裡的舊價格
@@ -6293,8 +6308,8 @@ function reorderLine_(line) {
   currentModal.comboDrinkExtraGroups = (snap.comboDrinkExtraGroups || []).filter(gk => OPTION_GROUPS[gk]);
   currentModal.comboDrinkBasePrice = snap.comboDrinkBasePrice;
   currentModal.comboDrinkUpgradeFee = 0; currentModal.appliedUpgradeRule = null; currentModal.comboDrinkPrice = 0;
-  if (snap.comboDrinkName && snap.activeDrinkGroupKey === 'combo_drink') {
-    const p = COMBO_DRINK_PRICES[snap.comboDrinkName];
+  if (snap.comboDrinkName && isComboDrink_(snap.activeDrinkGroupKey)) {
+    const p = comboDrinkPrices_(snap.activeDrinkGroupKey, snap.comboDrinkName);
     if (!p) return '套餐飲料已經沒有';
     if (itemAvailabilityMap[snap.comboDrinkName]) return '套餐飲料今日售完';
     if (p.single != null) currentModal.comboDrinkPrice = p.single;
