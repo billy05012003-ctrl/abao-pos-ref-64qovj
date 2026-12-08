@@ -788,7 +788,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.14.1","b":38};
+const POS_VERSION_ = {"v":"1.14.2","b":39};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -858,8 +858,11 @@ function netFetch_(url, opts, ms) {
 }
 function apiGet(params) {
   // 2026-09-29 讀資料 API 收緊：讀取也帶平板通行證(今日訂單/營收/查會員等要有效通行證才回)
-  const qs = new URLSearchParams({ ...withStore_(params), posDevice: posDeviceToken_(), appKey: APP_KEY, _: Date.now() }).toString();
-  return netFetch_(`${ORDER_BACKEND_URL}?${qs}`, { cache: 'no-store' }, 20000).then(r => r.json()).then(d => {
+  const sp = new URLSearchParams({ ...withStore_(params), posDevice: posDeviceToken_(), appKey: APP_KEY, _: Date.now() });
+  // 12-08 資安 Y10：平板通行證不放網址（網址會留在紀錄裡）→ 新後端改用 POST 送（readVia:'post'，後端照讀資料那條路跑；值先轉成跟網址一樣的文字）
+  const req = NEW_API_ ? netFetch_(ORDER_BACKEND_URL, { method: 'POST', cache: 'no-store', body: JSON.stringify({ ...Object.fromEntries(sp), readVia: 'post' }) }, 20000)
+    : netFetch_(`${ORDER_BACKEND_URL}?${sp.toString()}`, { cache: 'no-store' }, 20000);
+  return req.then(r => r.json()).then(d => {
     if (d && d.code === 'pos_device') { setPosDeviceToken_(''); showPosDeviceBanner_(true); }
     return d;
   });

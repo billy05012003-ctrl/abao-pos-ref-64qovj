@@ -921,8 +921,10 @@ function withStore_(o) { const p = { ...o }; if (!p.storeId) p.storeId = STORE_I
 // 補上_=時間戳記防快取參數，確保每次都真的打到最新資料
 // 2026-09-29 LINE 登入：登入後每個請求自動帶 LINE 通行證(lineSession)，後端以 LINE 綁定的會員為準
 function apiGet_(params) {
-  const qs = new URLSearchParams({ ...withStore_(params), ...(lineSession_ ? { lineSession: lineSession_ } : {}), appKey: APP_KEY, _: Date.now() }).toString();
-  return fetch(`${ORDER_BACKEND_URL}?${qs}`, { cache: 'no-store' }).then(r => r.json()).then(lineSessionCheck_);
+  const sp = new URLSearchParams({ ...withStore_(params), ...(lineSession_ ? { lineSession: lineSession_ } : {}), appKey: APP_KEY, _: Date.now() });
+  // 12-08 資安 Y10：有 LINE 通行證時不放網址（網址會留在紀錄裡）→ 新後端改用 POST 送（readVia:'post'，後端照讀資料那條路跑；值先轉成跟網址一樣的文字）；沒登入照舊 GET
+  if (lineSession_ && NEW_API_) return fetch(ORDER_BACKEND_URL, { method: 'POST', cache: 'no-store', body: JSON.stringify({ ...Object.fromEntries(sp), readVia: 'post' }) }).then(r => r.json()).then(lineSessionCheck_);
+  return fetch(`${ORDER_BACKEND_URL}?${sp.toString()}`, { cache: 'no-store' }).then(r => r.json()).then(lineSessionCheck_);
 }
 function apiPost_(payload) {
   return fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify({ ...withStore_(payload), ...(lineSession_ ? { lineSession: lineSession_ } : {}), appKey: APP_KEY }) }).then(r => r.json()).then(lineSessionCheck_);
