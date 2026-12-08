@@ -790,7 +790,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://abao-api.billy05012003.workers.dev/' : BACKEND_URL_SET_;
 const NEW_API_ = ORDER_BACKEND_URL.indexOf('workers.dev') >= 0;   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.12.1","b":33};
+const POS_VERSION_ = {"v":"1.14.0","b":37};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2399,7 +2399,8 @@ function applyPromoSettings_(data) {
         : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
             requireCat: p.requireCat || '', requireItem: p.requireItem || '', exclusive: !!p.exclusive,
             pairMode: p.pairMode || '', targetCat: p.targetCat || '', spendStep: Number(p.spendStep) || 0, amount: Number(p.amount) || 0, targetItem2: p.targetItem2 || '',   // 12-04：同款組數上限、冬至每滿額折一份要用
-            setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐') };   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
+            setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐'),   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
+            reqOpts: String(p.requireOpts || '').split('、').map(t => t.trim()).filter(t => t && t !== '套餐') };   // 12-08 (6a)：限定選項（節氣要豪華經濟升級餐）
     // 等級優惠(2026-09-25)結帳自動套用，不放成手動按鈕(避免店員再按一次重複折)
     if (p.showAsButton && !isTierPerkPromo_(p) && isPromoInPeriod_(p)) DIRECT_DISCOUNT_TYPES.push(p.name);   // 期間外不顯示按鈕
     if (p.manualGrantable && isPromoInPeriod_(p)) MANUAL_GRANT_VOUCHER_TYPES.push(p.name);                     // 期間外不能再贈送
@@ -3106,8 +3107,28 @@ function posImplicitAutoAdd_(p) {
 }
 // 自動加購的活動要搭配的東西有幾份（需搭配品項優先，其次需搭配分類；只算套餐的活動，單點不算）
 function posReqQty_(b) {
-  return posCart.filter(c => (b.requireItem ? c.baseName === b.requireItem : c.cat === b.requireCat) && !(b.setOnly && posLineIsSingle_(c))).reduce((s, c) => s + c.qty, 0);
+  return posCart.filter(c => (b.requireItem ? c.baseName === b.requireItem : c.cat === b.requireCat) && !(b.setOnly && posLineIsSingle_(c)) && posOptsOk_(b, c)).reduce((s, c) => s + c.qty, 0);
 }
+// 12-08 (6a) 老闆選 A：節氣升級加碼（買美X＋豪華經濟升級餐送贈品）門市也自動檢查——要搭配的那份要選了「限定選項」其中一樣才算
+//   （跟點餐頁 promoOptsOk_、後端一樣看品名括號裡的選項）；沒設限定選項＝不檢查（照舊）
+function posOptsOk_(b, c) {
+  if (!b.reqOpts || !b.reqOpts.length) return true;
+  const s = String((c && c.name) || ''), i = s.indexOf('（'), j = s.lastIndexOf('）');
+  if (i < 0 || j < i) return false;
+  const parts = s.slice(i + 1, j).split('、').map(x => x.trim());
+  return b.reqOpts.some(t => parts.indexOf(t) !== -1);
+}
+// 限定選項顯示用的名字：找選項群組的標題（例「豪華經濟升級餐」），找不到就列選項
+function posOptsLabel_(b) {
+  const t = (b.reqOpts || [])[0];
+  if (!t) return '';
+  const g = Object.values(OPTION_GROUPS || {}).find(x => x && Array.isArray(x.options) && x.options.some(o => o && o.name === t));
+  return g && g.label ? String(g.label).split('（')[0].trim() : b.reqOpts.join('／');
+}
+// 「先點○○」小字：要搭配的東西＋只算套餐＋限定選項
+function posReqTag_(b) { return '先點' + posShortName_(posReqLabel_(b)) + (b.setOnly ? '套餐' : '') + (b.reqOpts && b.reqOpts.length ? '＋' + posOptsLabel_(b) : ''); }
+// 送贈品的份數上限：自動加購的（週四雞塊、雞塊日）＋ 12-08 每份送一份的二選一贈品（節氣）＝要搭配的份數
+function posGiftCapped_(b) { return posAutoCapped_(b) || !!(b.pairMode === '每份送一份' && (b.requireItem || b.requireCat)); }
 // 12-04 (1A) 老闆：同款配對類活動（八大節氣同款六折、加一元多一件、買一送一）同一張單最多按「每人組數」次——
 //   活動「每人」沒填＝1 組（跟線上 homeActPerPerson_ 一樣）；這張券沒綁今天的門市活動＝不限（照舊）。分兩張單擋不住（老闆選 A）
 function posPairCap_(type) {
@@ -3144,9 +3165,11 @@ function posCouponState_(type) {
   const b = VOUCHER_BEHAVIOR[type] || {};
   if (type === '活動飲品升級' || b.mode !== 'item') return { tag: '', lines: null };
   if (b.autoAddItem) {
-    if ((b.requireItem || b.requireCat) && !posReqQty_(b)) return { tag: '先點' + posShortName_(posReqLabel_(b)) + (b.setOnly ? '套餐' : ''), cls: 'need', lines: [] };
+    if ((b.requireItem || b.requireCat) && !posReqQty_(b)) return { tag: posReqTag_(b), cls: 'need', lines: [] };
     return { tag: '', lines: null };
   }
+  // 12-08 (6a)：二選一贈品（節氣）要先有搭配的那份（含豪華經濟升級餐）才能送
+  if (posGiftCapped_(b) && !posReqQty_(b)) return { tag: posReqTag_(b), cls: 'need', lines: [] };
   if (isPosSpend_(b)) {
     const t = posSpendTargets_(b);
     if (!posCart.some(c => t.includes(c.baseName))) return { tag: '先點' + t.join('或'), cls: 'need', lines: [] };
@@ -3205,7 +3228,7 @@ function posTrimDiscounts_() {
   });
   new Set(directDiscounts.map(d => d.type)).forEach(type => {
     const b = VOUCHER_BEHAVIOR[type] || {};
-    if (!posAutoCapped_(b)) return;
+    if (!posGiftCapped_(b)) return;   // 12-08 (6a)：節氣二選一贈品也一樣
     const extra = directDiscounts.filter(d => d.type === type).length - posReqQty_(b);
     if (extra > 0) take(directDiscounts, d => d.type === type, extra);
   });
@@ -3225,7 +3248,12 @@ function posDiscountPrecheck_(type) {
   if (!posActDayOk_(type)) { alert(`今天不是「${type}」的活動日`); return false; }
   if (posMemberOnlyToday_(type) && !selectedMember) { alert(`「${type}」限會員使用，請先在上方查詢會員`); return false; }
   if (b.requireCat && !posCart.some(c => c.cat === b.requireCat && !(b.setOnly && posLineIsSingle_(c)))) { alert(`「${type}」要搭配「${posCatShort_(b.requireCat)}」的${b.setOnly ? '套餐（單點不算）' : '餐點'}，請先點一份`); return false; }
-  if (b.requireItem && !posCart.some(c => c.baseName === b.requireItem)) { alert(`「${type}」要搭配「${b.requireItem}」，請先點一份`); return false; }
+  if (b.requireItem && !posCart.some(c => c.baseName === b.requireItem)) { alert(`「${type}」要搭配「${b.requireItem}」${b.reqOpts && b.reqOpts.length ? '＋' + posOptsLabel_(b) : ''}，請先點一份`); return false; }
+  // 12-08 (6a)：有點但沒選限定選項（節氣要豪華經濟升級餐）→ 擋下
+  if ((b.requireItem || b.requireCat) && b.reqOpts && b.reqOpts.length && !posReqQty_(b)) {
+    alert(`「${type}」要點「${posShortName_(posReqLabel_(b))}」＋${posOptsLabel_(b)}（${b.reqOpts.map(t => t.replace(/^.* x /, '')).join('／')} 選一樣）才送。\n\n單上的「${posShortName_(posReqLabel_(b))}」沒有加${posOptsLabel_(b)}，點一下那一項就能修改。`);
+    return false;
+  }
   // 不併用：新按的是不併用、或訂單裡已經有不併用的 → 問店員要留哪一個
   const others = directDiscounts.map(d => d.type).concat(appliedVouchers.map(v => v.type)).filter(t => t !== type);
   const exclOld = directDiscounts.filter(d => (VOUCHER_BEHAVIOR[d.type] || {}).exclusive).map(d => d.type)
@@ -3261,8 +3289,8 @@ async function applyDirectDiscount(type) {
   if (!pre) return;
   // 12-03 老闆：自動加購的活動（週四雞塊、雞塊日）按幾次送幾份，但不能超過要搭配的東西（定食、美12…）的份數
   const sent = directDiscounts.filter(d => d.type === type).length;
-  if (posAutoCapped_(behavior) && sent >= posReqQty_(behavior)) {
-    alert(`這張單只有 ${posReqQty_(behavior)} 份「${posReqLabel_(behavior)}」，「${type}」最多送 ${posReqQty_(behavior)} 份，已經送了 ${sent} 份`);
+  if (posGiftCapped_(behavior) && sent >= posReqQty_(behavior)) {   // 12-08 (6a)：節氣二選一贈品也是點幾份送幾份
+    alert(`這張單只有 ${posReqQty_(behavior)} 份「${posReqLabel_(behavior)}」${behavior.reqOpts && behavior.reqOpts.length ? '＋' + posOptsLabel_(behavior) : ''}，「${type}」最多送 ${posReqQty_(behavior)} 份，已經送了 ${sent} 份`);
     return;
   }
   // 12-04 (1A)：同款配對類活動同一張單最多按每人組數
