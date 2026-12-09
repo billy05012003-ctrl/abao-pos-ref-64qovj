@@ -7,6 +7,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<!-- 12-09 平板殼健檢 K20：只准自己網域的網頁內嵌（出單模組 print_tablet_fully.html）。BZ POS 殼的藍牙功能每個內嵌網頁都叫得到，
+     別人的網頁嵌不進來就叫不到；GitHub Pages 不能設標頭，用 meta。之後真的要嵌第三方網頁，要加進這裡的白名單 -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
 <title>【測試版】POS功能（店家端）</title>
 <style>
   :root { --brand: #e8632c; --bg: #f5f5f5; --muted: #666; --border: #dcc6b3; --card: #fff; }   /* 11-22 (19x) 灰字 #888→#666、框線 #eee0d4→#dcc6b3 加深，店裡光線下看得清楚 */
@@ -25,6 +28,12 @@
   .pos-col-categories { width:130px; flex:none; background:#faf6f1; border-right:1px solid var(--border); padding:6px; }
   .pos-cat-btn { display:block; width:100%; text-align:left; border:none; background:none; padding:10px 8px; font-size:0.83rem; border-radius:8px; cursor:pointer; margin-bottom:2px; color:#333; }
   .pos-cat-btn.active { background:var(--brand); color:#fff; font-weight:600; }
+  /* 12-09 SQL 86 單品／飲品大標籤：左上凍結（上下架管理、優惠券）、大標籤、中間凍結的分類小標籤（跟左上同一條線起頭） */
+  .pos-cat-frozen { position:sticky; top:-6px; z-index:3; background:#faf6f1; margin:-6px -6px 6px; padding:6px 6px 4px; border-bottom:1px solid var(--border); }
+  .pos-cat-big { text-align:center; font-size:1rem; font-weight:700; border:1px solid var(--border) !important; background:#fff; padding:12px 6px; margin-bottom:6px; }
+  .pos-grp-tabs { position:sticky; top:-10px; z-index:3; background:var(--bg); margin:-10px -10px 10px; padding:6px 10px 8px; border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; gap:6px; }
+  .pos-grp-tab { border:1px solid var(--border); background:#fff; border-radius:8px; padding:8px 12px; font-size:0.85rem; cursor:pointer; color:#333; }
+  .pos-grp-tab.active { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
   .pos-col-items { flex:1 1 auto; min-width:180px; border-right:1px solid var(--border); }
   .pos-item-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; align-content:start; }
   .pos-grid-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; }
@@ -152,12 +161,38 @@
   .pmg-tile:disabled { background:#f2f2f2; color:#999; border-style:dashed; cursor:default; }
   .pmg-soon { display:inline-block; font-size:0.68rem; background:#ddd; color:#666; padding:1px 6px; border-radius:6px; margin-top:4px; }
   .pmg-sub { display:none; margin:8px 0 0; padding:0; box-shadow:none; }
-  /* 11-13 今日報表 */
-  .tr-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-  .tr-card { border:1px solid var(--border); border-radius:8px; padding:8px; } .tr-card .t { font-size:0.72rem; color:var(--muted); } .tr-card .v { font-size:1.1rem; font-weight:700; }
-  .tr-h { font-size:0.85rem; font-weight:600; margin:12px 0 4px; }
-  .tr-table { width:100%; border-collapse:collapse; font-size:0.82rem; } .tr-table th { text-align:right; color:var(--muted); font-weight:400; padding:3px 4px; border-bottom:1px solid var(--border); }
-  .tr-table td { text-align:right; padding:3px 4px; border-bottom:1px solid #f2f2f2; } .tr-table td:first-child, .tr-table th:first-child { text-align:left; }
+  /* 12-09 老闆「做成跟後台一樣」：報表內容照後台 POS管理 →「📊 報表」（11-13 原本只有今日報表）；打開報表時 POS管理 視窗放寬，按鈕放大好按 */
+  #pos-manage-overlay .pos-sheet.pmg-wide { max-width:min(1100px, 96vw) !important; max-height:92vh; }
+  .rpt-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0 10px; font-size:0.85rem; }
+  .rpt-bar input[type=date], .rpt-bar select { padding:7px 6px; border:1px solid var(--border); border-radius:6px; font-family:inherit; font-size:0.85rem; }
+  .rpt-presets, .rpt-seg { display:inline-flex; flex-wrap:wrap; gap:4px; font-weight:400; }
+  .rpt-presets button, .rpt-seg button, .rpt-tabs button { border:1px solid var(--border); background:#fff; color:#333; padding:8px 12px; border-radius:6px; font-family:inherit; cursor:pointer; font-size:0.82rem; }
+  .rpt-presets button.active, .rpt-seg button.active { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .rpt-go { background:var(--brand); color:#fff; border:0; border-radius:6px; padding:8px 18px; cursor:pointer; font-family:inherit; font-size:0.85rem; }
+  .rpt-tabs { display:flex; gap:6px; margin:4px 0 8px; }
+  .rpt-tabs button { border-radius:8px; padding:10px 16px; font-size:0.9rem; }
+  .rpt-tabs button.active { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+  .rpt-meta { font-size:0.76rem; color:var(--muted); line-height:1.5; }
+  .rpt-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(115px,1fr)); gap:8px; margin-top:6px; }
+  .rpt-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+  .rpt-card .t { font-size:0.76rem; color:var(--muted); } .rpt-card .v { font-size:1.3rem; font-weight:700; margin-top:2px; }
+  .rpt-box { background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin:10px 0; }
+  .rpt-box-h { font-weight:700; margin-bottom:8px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:0.9rem; }
+  .rpt-two { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:760px) { .rpt-two { grid-template-columns:1fr; } }
+  .rpt-rank-row { display:grid; grid-template-columns:26px 1fr auto; gap:8px; align-items:center; padding:4px 0; font-size:0.86rem; }
+  .rpt-rank-no { width:22px; height:22px; border-radius:50%; background:#999; color:#fff; text-align:center; line-height:22px; font-size:0.8rem; }
+  .rpt-bar-track { height:6px; background:#eee; border-radius:3px; margin-top:3px; } .rpt-bar-fill { height:6px; background:var(--brand); border-radius:3px; }
+  .rpt-hbar { display:grid; grid-template-columns:90px 1fr 120px; gap:8px; align-items:center; font-size:0.84rem; padding:4px 0; }
+  .rpt-cols { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:0.8rem; color:#555; margin-bottom:6px; } .rpt-cols label { cursor:pointer; white-space:nowrap; padding:2px 0; }
+  .rpt-cols input { width:18px; height:18px; vertical-align:middle; accent-color:var(--brand); }
+  .rpt-table-wrap { overflow-x:auto; }
+  .rpt-table { border-collapse:collapse; width:100%; font-size:0.84rem; white-space:nowrap; }
+  .rpt-table th { background:#343a40; color:#fff; padding:7px 9px; font-weight:600; border:1px solid #4a5056; } .rpt-table td { padding:6px 9px; border-bottom:1px solid #eee; text-align:right; }
+  .rpt-table td:first-child { text-align:center; } .rpt-table tr.total td { font-weight:700; background:#fdf3ec; }
+  .rpt-table th.grp { background:#5a6268; }
+  .rpt-export { margin-left:auto; background:#343a40; color:#fff; border:0; border-radius:6px; padding:7px 14px; cursor:pointer; font-family:inherit; font-weight:400; font-size:0.82rem; }
+  .rpt-more { display:block; margin:6px auto 0; background:none; border:1px solid var(--border); border-radius:6px; padding:6px 14px; cursor:pointer; font-family:inherit; }
+  .rpt-help { margin-top:6px; font-size:0.8rem; } .rpt-help summary { cursor:pointer; }
   .pmg-kv { display:grid; grid-template-columns:110px 1fr; gap:6px 8px; font-size:0.86rem; }
   .pmg-kv div:nth-child(odd) { color:var(--muted); }
   .soon-card { opacity:.6; border:1px dashed #ccc; }
@@ -631,10 +666,45 @@
       <div id="pmg-ver-body"><div class="empty-hint">載入中...</div></div>
     </section>
 
-    <!-- 11-13 今日報表：平板只看今天、不匯出；完整的營業銷售／收款方式報表在後台 POS管理 → 報表 -->
+    <!-- 12-09 老闆「做成跟後台一樣」：內容照後台 POS管理 →「📊 報表」（營業銷售報表＋收款方式報表、選日期）；同一支 reportRows／reportItems。11-13 原本只看今天、不匯出 -->
     <section class="pmg-sub" id="pmg-sub-report">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span id="tr-date" style="font-size:0.78rem;color:var(--muted)"></span><span class="refresh-link" onclick="loadTabReport_()">重新整理</span></div>
-      <div id="tr-body"><div class="empty-hint">載入中...</div></div>
+      <div class="rpt-bar">
+        <span class="rpt-presets"><button type="button" data-p="today" onclick="rptPreset_('today')">今天</button><button type="button" data-p="yday" onclick="rptPreset_('yday')">昨天</button><button type="button" data-p="week" onclick="rptPreset_('week')">本週</button><button type="button" data-p="month" onclick="rptPreset_('month')">本月</button><button type="button" data-p="lmonth" onclick="rptPreset_('lmonth')">上個月</button></span>
+        <span style="white-space:nowrap;"><input type="date" id="rpt-from" onchange="rptDatesEdited_()"> ～ <input type="date" id="rpt-to" onchange="rptDatesEdited_()"></span>
+        <button type="button" class="rpt-go" onclick="loadReport_()">查詢</button>
+      </div>
+      <div class="rpt-tabs"><button type="button" id="rpt-tab-sales" class="active" onclick="rptTab_('sales')">營業銷售報表</button><button type="button" id="rpt-tab-pay" onclick="rptTab_('pay')">收款方式報表</button></div>
+      <div id="rpt-msg" class="rpt-meta"></div>
+      <div id="rpt-sales">
+        <div class="rpt-cards" id="rpt-cards"></div>
+        <div class="rpt-meta" id="rpt-cards-note" style="margin-top:4px;"></div>
+        <div id="rpt-adj"></div>
+        <div class="rpt-box"><div class="rpt-box-h">銷售概況</div><div id="rpt-chart"></div></div>
+        <div class="rpt-two">
+          <div class="rpt-box"><div class="rpt-box-h">人氣排行 <span class="rpt-seg"><button type="button" class="active" onclick="rptRankKind_('qty',false,this)">餐點</button><button type="button" onclick="rptRankKind_('qty',true,this)">套餐</button></span></div><div id="rpt-rank-qty"></div></div>
+          <div class="rpt-box"><div class="rpt-box-h">銷售額排行 <span class="rpt-seg"><button type="button" class="active" onclick="rptRankKind_('amount',false,this)">餐點</button><button type="button" onclick="rptRankKind_('amount',true,this)">套餐</button></span></div><div id="rpt-rank-amount"></div></div>
+        </div>
+        <div class="rpt-two">
+          <div class="rpt-box"><div class="rpt-box-h">取餐方式銷售淨額</div><div id="rpt-bar-src"></div></div>
+          <div class="rpt-box"><div class="rpt-box-h">結帳單來源銷售淨額</div><div id="rpt-bar-ch"></div></div>
+        </div>
+        <div class="rpt-box">
+          <div class="rpt-box-h">營業銷售明細 <span class="rpt-seg"><button type="button" class="active" onclick="rptView_('sales','hour',this)">時段</button><button type="button" onclick="rptView_('sales','day',this)">日期</button><button type="button" onclick="rptView_('sales','month',this)">月份</button></span>
+            <button type="button" class="rpt-export" onclick="rptExport_('sales')">匯出</button></div>
+          <div id="rpt-sales-cols" class="rpt-cols"></div>
+          <div class="rpt-table-wrap" id="rpt-sales-table"></div>
+        </div>
+      </div>
+      <div id="rpt-pay" style="display:none;">
+        <div class="rpt-bar">取餐方式 <select id="rpt-pay-src" onchange="renderRptPay_()"><option value="">所有取餐方式</option><option value="門市">門市（內用＋外帶）</option><option>門市內用</option><option>門市外帶</option><option>線上自取</option><option>外送平台</option></select></div>
+        <div id="rpt-pay-methods" class="rpt-cols"></div>
+        <div class="rpt-meta">整段都沒有金額的收款方式不會出現；取餐付款的單照到店實際收的方式算；佔比＝佔該列銷售淨額。</div>
+        <div class="rpt-box">
+          <div class="rpt-box-h">收款方式報表 <span class="rpt-seg"><button type="button" class="active" onclick="rptView_('pay','hour',this)">時段</button><button type="button" onclick="rptView_('pay','day',this)">日期</button><button type="button" onclick="rptView_('pay','month',this)">月份</button></span>
+            <button type="button" class="rpt-export" onclick="rptExport_('pay')">匯出</button></div>
+          <div class="rpt-table-wrap" id="rpt-pay-table"></div>
+        </div>
+      </div>
     </section>
 
     <section class="pmg-sub" id="pmg-sub-printer">
@@ -790,7 +860,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.15.0","b":40};
+const POS_VERSION_ = {"v":"1.19.0","b":46};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1532,13 +1602,14 @@ function closePosManageOverlay() {
   document.getElementById('pos-manage-overlay').classList.remove('open');
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
-const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '今日報表', einv: '電子發票', aftercare: '售後服務' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
+const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
 let pmgCurrent_ = null;
 function pmgOpen_(name) {
   pmgCurrent_ = name;
   document.getElementById('pmg-home').style.display = name ? 'none' : 'block';
   Object.keys(PMG_TITLES_).forEach(k => { document.getElementById('pmg-sub-' + k).style.display = k === name ? 'block' : 'none'; });
   document.getElementById('pos-manage-title').textContent = name ? 'POS管理 ／ ' + PMG_TITLES_[name] : 'POS管理';
+  document.querySelector('#pos-manage-overlay .pos-sheet').classList.toggle('pmg-wide', name === 'report');   // 12-09 報表表格寬，視窗放寬
   if (name === 'log') loadRegisterLog();
   if (name === 'ver') loadPmgCfgStatus_();
   if (name === 'printer') prnLoad_();
@@ -1657,47 +1728,264 @@ function confirmContactSet_() {
     }).catch(() => { alert('網路異常，不確定有沒有補到，請重新整理再看'); done(); });
   }, done);
 }
-// ---------- 11-13 今日報表(規格 報表設計_2026-11-13.md)：要「查看報表」權限(reportView，預設店長，純畫面控制)；只看今天、不匯出 ----------
-// 跟後台報表同一支 GET reportRows／reportItems；營業日＝取餐日，待付款、待收款、沒付成就作廢的單不算進營收
+// ---------- 報表：要「查看報表」權限(reportView，預設店長，純畫面控制) ----------
+// 12-09 老闆「做成跟後台一樣」：內容照後台 POS管理 →「📊 報表」（POS後台_美寶美食館.html 的 rpt* 函式搬過來；改後台報表時這裡要一起改）
+//   後端同一支 GET reportRows／reportItems（只回彙總數字）；平板多帶 storeId。11-13 原本只看今天、不匯出（規格 報表設計_2026-11-13.md）
+//   規則（老闆 11-13 定）：營業日＝取餐日；時段＝下單時間；待收款不算進營收、另外列；作廢和退款分兩欄
+//   跟後台不同的只有：匯出在平板殼（BZ POS／Fully）存不了檔 → 跳提示請到後台匯出；折線圖用手指點不出數字，改看下方明細
 function openTabReport_() { withPosPerm_('reportView', '查看報表', () => pmgOpen_('report')); }
+let rptOpened_ = false, rptData_ = null, rptItems_ = [], rptSeq_ = 0;
+const rptState_ = { view: { sales: 'hour', pay: 'hour' }, combo: { qty: false, amount: false }, more: { qty: false, amount: false }, cols: null, payOff: new Set() };
+const RPT_COLS_ = [['net', '銷售淨額'], ['disc', '折扣淨額'], ['voidAmt', '作廢金額'], ['voidN', '作廢結帳單量'], ['refAmt', '退款金額'], ['refN', '退款單量'], ['gross', '銷售總額'], ['n', '實際結帳單量'], ['allN', '結帳單總量'], ['avg', '平均單價']];
+const RPT_MONEY_ = new Set(['net', 'disc', 'voidAmt', 'refAmt', 'gross', 'avg']);
+const RPT_ONLINE_ = ['線上信用卡', '線上Apple Pay', '線上Google Pay', '線上LINEPay'];
+const RPT_OFFLINE_FIRST_ = ['現金', '線下LINEPay', 'LINEPay mini', '其他'];
+const RPT_CH_NAME_ = { 'POS': '門市 POS', '門市': '門市 POS', '線上': '線上點餐', '揪團': '揪團' };
+const RPT_WD_ = ['日', '一', '二', '三', '四', '五', '六'];
+const rptMoney_ = v => '$' + Math.round(v).toLocaleString('en-US');
+const rptPad_ = n => String(n).padStart(2, '0');
+const rptDay_ = (s, add) => { const t = new Date(s + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + (add || 0)); return t.toISOString().slice(0, 10); };
+const rptToday_ = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+
+// 打開報表：第一次＝今天；之後照上次按的快選重算日期（隔天打開「今天」會換成新的今天），自己選日期的就照原日期重查
 function loadTabReport_() {
-  const body = document.getElementById('tr-body');
-  body.innerHTML = '<div class="empty-hint">載入中...</div>';
-  Promise.all([apiGet({ action: 'reportRows', storeId: STORE_ID }), apiGet({ action: 'reportItems', storeId: STORE_ID })]).then(([a, b]) => {
-    if (!a || a.status !== 'ok') { body.innerHTML = '<div class="empty-hint">' + escapeHtml_((a && a.message) || '讀取失敗') + '</div>'; return; }
-    document.getElementById('tr-date').textContent = a.from + '（取餐日）';
-    const $ = v => '$' + Math.round(v).toLocaleString('en-US');
-    const s = { net: 0, disc: 0, n: 0, voidAmt: 0, voidN: 0, refAmt: 0, refN: 0, unsAmt: 0, unsN: 0 }, hours = {}, srcs = {};
-    a.rows.forEach(r => {
-      if (r.k === 'sale') {
-        s.net += r.total; s.disc += r.disc; s.n += r.n;
-        const h = hours[r.h] || (hours[r.h] = { net: 0, n: 0 }); h.net += r.total; h.n += r.n;
-        const g = srcs[r.src] || (srcs[r.src] = { net: 0, n: 0 }); g.net += r.total; g.n += r.n;
-      } else if (r.k === 'void') { s.voidAmt += r.total; s.voidN += r.n; }
-      else if (r.k === 'refund') { s.refAmt += r.refunded; s.refN += r.n; }
-      else if (r.k === 'unsettled') { s.unsAmt += r.total; s.unsN += r.n; }
-    });
-    const card = (t, v) => `<div class="tr-card"><div class="t">${t}</div><div class="v">${v}</div></div>`;
-    let h = '<div class="tr-cards">' + card('銷售淨額', $(s.net)) + card('結帳單量', s.n) + card('平均單價', $(s.n ? s.net / s.n : 0))
-      + card('折扣金額', $(s.disc)) + card('作廢 ' + s.voidN + ' 張', $(s.voidAmt)) + card('退款 ' + s.refN + ' 張', $(s.refAmt)) + '</div>';
-    if (s.unsN) h += `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">待收款 ${s.unsN} 張 ${$(s.unsAmt)}（取餐付款還沒收，未算入）</div>`;
-    // 11-30 老闆（模擬日）：取餐方式固定列出，沒有單也顯示 $0／0 張；SQL 53 起門市單分「門市內用／門市外帶」，舊單沒記才是「門市現場」（有才列）
-    const srcRow = ['門市內用', '門市外帶', '門市現場', '線上自取', '外送平台'].filter(k => k !== '門市現場' || srcs[k])
-      .map(k => { const g = srcs[k] || { net: 0, n: 0 }; return `<span style="white-space:nowrap;">${k} ${$(g.net)}／${g.n} 張</span>`; }).join('　');
-    h += `<div style="font-size:0.8rem;margin-top:6px;line-height:1.7;">${srcRow}</div>`;
-    const hs = Object.keys(hours).map(Number).sort((p, q) => p - q);
-    if (hs.length) {
-      const pad = n => String(n).padStart(2, '0');
-      h += '<div class="tr-h">每小時（下單時間）</div><table class="tr-table"><tr><th>時段</th><th>銷售淨額</th><th>單量</th></tr>'
-        + hs.map(x => `<tr><td>${pad(x)}:00-${pad(x + 1)}:00</td><td>${$(hours[x].net)}</td><td>${hours[x].n}</td></tr>`).join('') + '</table>';
-    }
-    const items = (b && b.status === 'ok' ? b.items : []).slice(0, 10);
-    if (items.length) h += '<div class="tr-h">人氣排行（前 10）</div><table class="tr-table"><tr><th>品項</th><th>份數</th><th>金額</th></tr>'
-      + items.map((i, n) => `<tr><td>${n + 1}. ${escapeHtml_(i.name)}${i.size ? ' ' + escapeHtml_(i.size) : ''}</td><td>${i.qty}</td><td>${$(i.amount)}</td></tr>`).join('') + '</table>';
-    if (!s.n && !s.voidN && !s.refN && !s.unsN) h += '<div class="empty-hint" style="margin-top:8px;">今天還沒有營收</div>';
-    h += '<div style="font-size:0.74rem;color:var(--muted);margin-top:10px;">看其他日期、收款方式報表、匯出 Excel → 後台側欄「📊 報表」</div>';
-    body.innerHTML = h;
-  }).catch(() => { body.innerHTML = '<div class="empty-hint">連線失敗，請稍後再試</div>'; });
+  const act = document.querySelector('#pmg-sub-report .rpt-presets button.active');
+  if (!rptOpened_) { rptOpened_ = true; rptTab_('sales'); rptPreset_('today'); }
+  else if (act) rptPreset_(act.dataset.p);
+  else loadReport_();
+}
+function rptPreset_(p) {
+  const t = rptToday_(); let f = t, e = t;
+  if (p === 'yday') { f = e = rptDay_(t, -1); }
+  else if (p === 'week') { const wd = new Date(t + 'T00:00:00Z').getUTCDay(); f = rptDay_(t, -((wd + 6) % 7)); }   // 週一開始
+  else if (p === 'month') { f = t.slice(0, 8) + '01'; }
+  else if (p === 'lmonth') { e = rptDay_(t.slice(0, 8) + '01', -1); f = e.slice(0, 8) + '01'; }
+  document.getElementById('rpt-from').value = f; document.getElementById('rpt-to').value = e;
+  document.querySelectorAll('#pmg-sub-report .rpt-presets button').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+  loadReport_();
+}
+function rptDatesEdited_() { document.querySelectorAll('#pmg-sub-report .rpt-presets button').forEach(b => b.classList.remove('active')); }
+function rptTab_(t) {
+  document.getElementById('rpt-tab-sales').classList.toggle('active', t === 'sales');
+  document.getElementById('rpt-tab-pay').classList.toggle('active', t === 'pay');
+  document.getElementById('rpt-sales').style.display = t === 'sales' ? 'block' : 'none';
+  document.getElementById('rpt-pay').style.display = t === 'pay' ? 'block' : 'none';
+}
+function loadReport_() {
+  const from = document.getElementById('rpt-from').value, to = document.getElementById('rpt-to').value || from;
+  const msg = document.getElementById('rpt-msg');
+  if (!from) { msg.textContent = '請選開始日'; return; }
+  if (to < from) { msg.textContent = '結束日要在開始日之後'; return; }
+  const seq = ++rptSeq_;
+  msg.textContent = '載入中...';
+  Promise.all([apiGet({ action: 'reportRows', storeId: STORE_ID, from, to }), apiGet({ action: 'reportItems', storeId: STORE_ID, from, to })]).then(([a, b]) => {
+    if (seq !== rptSeq_) return;   // 連按查詢只畫最後一次
+    if (!a || a.status !== 'ok') { msg.textContent = (a && a.message) || '讀取失敗'; return; }
+    rptData_ = a; rptItems_ = (b && b.status === 'ok') ? b.items : [];
+    msg.textContent = (a.from === a.to ? a.from : a.from + ' ～ ' + a.to) + '｜營業日照取餐日、時段照下單時間；待付款、待收款、沒付成就作廢的單不算進營收'
+      + ((b && b.status === 'ok') ? '' : '｜品項排行讀取失敗');
+    renderRptSales_(); renderRptPay_();
+  }).catch(() => { if (seq === rptSeq_) msg.textContent = '連線失敗，請稍後再試'; });
+}
+function rptAgg_(rows) {
+  const a = { net: 0, disc: 0, n: 0, voidAmt: 0, voidN: 0, refAmt: 0, refN: 0, unsAmt: 0, unsN: 0 };
+  for (const r of rows) {
+    if (r.k === 'sale') { a.net += r.total; a.disc += r.disc; a.n += r.n; }
+    else if (r.k === 'void') { a.voidAmt += r.total; a.voidN += r.n; }
+    else if (r.k === 'refund') { a.refAmt += r.refunded; a.refN += r.n; }
+    else if (r.k === 'unsettled') { a.unsAmt += r.total; a.unsN += r.n; }
+  }
+  a.gross = a.net + a.disc; a.allN = a.n + a.voidN + a.refN; a.avg = a.n ? a.net / a.n : 0;
+  return a;
+}
+// 依看法分組：hour＝下單小時（有資料的第一個到最後一個小時）；day＝區間每一天；month＝區間每個月
+function rptBuckets_(rows, view, from, to) {
+  const keyOf = view === 'hour' ? r => r.h : view === 'day' ? r => r.d : r => r.d.slice(0, 7);
+  const map = new Map();
+  rows.forEach(r => { const k = keyOf(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+  const keys = [];
+  if (view === 'hour') { const hs = [...map.keys()]; if (hs.length) for (let h = Math.min(...hs); h <= Math.max(...hs); h++) keys.push(h); }
+  else if (view === 'day') { for (let d = from; d <= to; d = rptDay_(d, 1)) keys.push(d); }
+  else { for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = rptDay_(m + '-28', 5).slice(0, 7)) keys.push(m); }
+  return keys.map(k => ({ key: k, label: rptLabel_(view, k), rows: map.get(k) || [] }));
+}
+function rptLabel_(view, k) {
+  if (view === 'hour') return rptPad_(k) + ':00-' + rptPad_(k + 1) + ':00';
+  if (view === 'day') return k.slice(5).replace('-', '/') + '（' + RPT_WD_[new Date(k + 'T00:00:00Z').getUTCDay()] + '）';
+  return k.replace('-', '/');
+}
+function rptView_(tab, v, btn) {
+  rptState_.view[tab] = v;
+  btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  if (tab === 'sales') renderRptSalesTable_(); else renderRptPay_();
+}
+
+// ---- 營業銷售報表 ----
+function renderRptSales_() {
+  if (!rptData_) return;
+  const a = rptAgg_(rptData_.rows);
+  const card = (t, v, sub) => `<div class="rpt-card"><div class="t">${t}</div><div class="v">${v}</div>${sub ? `<div class="rpt-meta">${sub}</div>` : ''}</div>`;
+  document.getElementById('rpt-cards').innerHTML = card('銷售淨額', rptMoney_(a.net), '銷售總額 ' + rptMoney_(a.gross)) + card('實際結帳單量', a.n.toLocaleString())
+    + card('平均單價', rptMoney_(a.avg)) + card('折扣金額', rptMoney_(a.disc)) + card('作廢金額', rptMoney_(a.voidAmt), a.voidN + ' 張') + card('退款金額', rptMoney_(a.refAmt), a.refN + ' 張');
+  document.getElementById('rpt-cards-note').textContent = a.unsN ? `待收款 ${a.unsN} 張 ${rptMoney_(a.unsAmt)}（取餐付款還沒收，未算入）` : '';
+  renderRptAdj_();
+  renderRptChart_();
+  ['qty', 'amount'].forEach(renderRptRank_);
+  renderRptHbars_();
+  renderRptSalesTable_();
+}
+// 外送平台改金額（快速出單→紀錄／改金額；SQL 55）：這段期間有調整就列出來
+function renderRptAdj_() {
+  const el = document.getElementById('rpt-adj');
+  const list = (rptData_ && rptData_.quickAdjusts) || [];
+  if (!list.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<details class="rpt-help" open><summary>⚠ 這段期間有 ${list.length} 筆外送平台調整（數字已算回原本那天）</summary><div>`
+    + list.map(x => `<div class="rpt-meta">${escapeHtml_(String(x.date || '').slice(5).replace('-', '/'))}　${escapeHtml_(x.source)}　${rptMoney_(x.oldTotal)} → ${x.newTotal ? rptMoney_(x.newTotal) : '整筆退掉'}　${escapeHtml_(x.reason)}　（${escapeHtml_(x.by || '')} ${escapeHtml_(x.at)} 改，單號 ${escapeHtml_(x.orderId)}）</div>`).join('')
+    + '</div></details>';
+}
+// 銷售概況折線圖：一天看每小時；超過一天看每天；超過兩個月看每月
+function renderRptChart_() {
+  const { rows, from, to } = rptData_;
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000;
+  const view = days === 0 ? 'hour' : days > 62 ? 'month' : 'day';
+  const bs = rptBuckets_(rows.filter(r => r.k === 'sale'), view, from, to).map(b => ({ label: b.label, ...rptAgg_(b.rows) }));
+  const el = document.getElementById('rpt-chart');
+  if (!bs.some(b => b.n)) { el.innerHTML = '<div class="empty-hint">這段期間沒有營收</div>'; return; }
+  const W = 760, H = 240, L = 60, R = 40, T = 14, B = 30, iw = W - L - R, ih = H - T - B;
+  const maxV = Math.max(...bs.map(b => b.net), 1), maxN = Math.max(...bs.map(b => b.n), 1);
+  const x = i => L + (bs.length === 1 ? iw / 2 : i * iw / (bs.length - 1));
+  const yv = v => T + ih - v / maxV * ih, yn = v => T + ih - v / maxN * ih;
+  const step = Math.ceil(bs.length / 12);
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const yy = T + ih * i / 4;
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eee"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#888">${rptMoney_(maxV * (4 - i) / 4)}</text>`
+      + `<text x="${W - R + 6}" y="${yy + 4}" font-size="11" fill="#888">${Math.round(maxN * (4 - i) / 4)}</text>`;
+  }
+  bs.forEach((b, i) => { if (i % step === 0) g += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#888">${escapeHtml_(b.label.split('（')[0].split('-')[0])}</text>`; });
+  const line = (f, color, dash) => `<polyline fill="none" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="5 4"' : ''} points="${bs.map((b, i) => x(i) + ',' + f(b)).join(' ')}"/>`;
+  g += line(b => yn(b.n), '#3b7dd8', true) + line(b => yv(b.net), '#e8632c', false);
+  bs.forEach((b, i) => { g += `<circle cx="${x(i)}" cy="${yv(b.net)}" r="3.5" fill="#e8632c"><title>${escapeHtml_(b.label)}：${rptMoney_(b.net)}，${b.n} 張</title></circle>`; });
+  el.innerHTML = `<div class="rpt-meta" style="margin-bottom:4px;"><span style="color:#e8632c;">━ 銷售淨額（左）</span>　<span style="color:#3b7dd8;">╍ 結帳單量（右）</span>　${view === 'hour' ? '每小時（下單時間）' : view === 'day' ? '每天' : '每月'}；每一段的數字看下面「營業銷售明細」</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">${g}</svg>`;
+}
+function rptRankKind_(kind, combo, btn) {
+  rptState_.combo[kind] = combo; rptState_.more[kind] = false;
+  btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  renderRptRank_(kind);
+}
+function rptRankMore_(kind) { rptState_.more[kind] = !rptState_.more[kind]; renderRptRank_(kind); }
+function renderRptRank_(kind) {
+  const other = kind === 'qty' ? 'amount' : 'qty';
+  const list = rptItems_.filter(i => i.combo === rptState_.combo[kind]).slice().sort((p, q) => q[kind] - p[kind] || q[other] - p[other]);
+  const el = document.getElementById('rpt-rank-' + kind);
+  if (!list.length) { el.innerHTML = '<div class="empty-hint">沒有資料</div>'; return; }
+  const show = rptState_.more[kind] ? list : list.slice(0, 10), max = list[0][kind] || 1;
+  const colors = ['#e8632c', '#f0a03c', '#f3c04a'];
+  el.innerHTML = show.map((i, n) => `<div class="rpt-rank-row"><span class="rpt-rank-no"${n < 3 ? ` style="background:${colors[n]}"` : ''}>${n + 1}</span>`
+    + `<div>${escapeHtml_(i.name)}${i.size ? ' <span class="rpt-meta">' + escapeHtml_(i.size) + '</span>' : ''}<div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${Math.max(2, i[kind] / max * 100)}%"></div></div></div>`
+    + `<span>${kind === 'qty' ? i.qty + ' 份' : rptMoney_(i.amount)}</span></div>`).join('')
+    + (list.length > 10 ? `<button type="button" class="rpt-more" onclick="rptRankMore_('${kind}')">${rptState_.more[kind] ? '收起' : '查看更多（共 ' + list.length + ' 項）'}</button>` : '');
+}
+function renderRptHbars_() {
+  const sale = rptData_.rows.filter(r => r.k === 'sale'), quick = rptData_.quickSources || [];
+  const draw = (id, keyOf, order, nameOf) => {
+    const m = new Map();
+    sale.forEach(r => { const k = keyOf(r) || '未記錄'; const o = m.get(k) || { net: 0, n: 0 }; o.net += r.total; o.n += r.n; m.set(k, o); });
+    const pos = k => { const i = order.indexOf(k); return i < 0 ? 99 : i; };
+    const keys = [...m.keys()].sort((p, q) => pos(p) - pos(q) || p.localeCompare(q));
+    const max = Math.max(1, ...[...m.values()].map(o => o.net));
+    document.getElementById(id).innerHTML = keys.length ? keys.map(k => {
+      const o = m.get(k);
+      return `<div class="rpt-hbar"><span>${escapeHtml_(nameOf(k))}</span><div class="rpt-bar-track" style="height:14px;margin:0;"><div class="rpt-bar-fill" style="height:14px;width:${Math.max(1, o.net / max * 100)}%"></div></div><span style="text-align:right;">${rptMoney_(o.net)}／${o.n} 張</span></div>`;
+    }).join('') : '<div class="empty-hint">沒有資料</div>';
+  };
+  // 門市底下分內用、外帶（SQL 53）；之前的單沒記＝「門市現場」
+  draw('rpt-bar-src', r => r.src, ['門市內用', '門市外帶', '門市現場', '線上自取', '外送平台'], k => (k === '門市現場' ? '門市（沒分內用外帶）' : k));
+  draw('rpt-bar-ch', r => r.ch, ['POS', '門市', '線上', '揪團', ...quick], k => RPT_CH_NAME_[k] || k);
+}
+function rptSalesTableData_() {
+  const { rows, from, to } = rptData_, v = rptState_.view.sales;
+  if (!rptState_.cols) rptState_.cols = new Set(RPT_COLS_.map(c => c[0]));
+  const cols = RPT_COLS_.filter(c => rptState_.cols.has(c[0]));
+  const head = [v === 'hour' ? '時段' : v === 'day' ? '日期' : '月份', ...cols.map(c => c[1])];
+  const line = (label, a) => [label, ...cols.map(c => RPT_MONEY_.has(c[0]) ? Math.round(a[c[0]]) : a[c[0]])];
+  const body = [line('總計', rptAgg_(rows)), ...rptBuckets_(rows, v, from, to).map(b => line(b.label, rptAgg_(b.rows)))];
+  return { head, body, money: [false, ...cols.map(c => RPT_MONEY_.has(c[0]))] };
+}
+function renderRptSalesTable_() {
+  if (!rptData_) return;
+  if (!rptState_.cols) rptState_.cols = new Set(RPT_COLS_.map(c => c[0]));
+  document.getElementById('rpt-sales-cols').innerHTML = RPT_COLS_.map(c => `<label><input type="checkbox"${rptState_.cols.has(c[0]) ? ' checked' : ''} onchange="rptToggleCol_('${c[0]}', this.checked)"> ${c[1]}</label>`).join('');
+  const t = rptSalesTableData_();
+  document.getElementById('rpt-sales-table').innerHTML = `<table class="rpt-table"><tr>${t.head.map(h => `<th>${escapeHtml_(h)}</th>`).join('')}</tr>`
+    + t.body.map((r, i) => `<tr${i === 0 ? ' class="total"' : ''}>${r.map((c, j) => `<td>${j === 0 ? escapeHtml_(c) : t.money[j] ? rptMoney_(c) : Number(c).toLocaleString()}</td>`).join('')}</tr>`).join('') + '</table>';
+}
+function rptToggleCol_(k, on) { if (on) rptState_.cols.add(k); else rptState_.cols.delete(k); renderRptSalesTable_(); }
+
+// ---- 收款方式報表：分組照後台「付款方式設定」分頁（線上收款／第三方收款／線下收款）；整段沒金額的方式不出現 ----
+function rptMethodGroup_(m, quick) { return quick.includes(m) ? '第三方收款' : (RPT_ONLINE_.includes(m) || /^線上/.test(m)) ? '線上收款' : '線下收款'; }
+function rptMethodsOf_(rows, quick) {
+  const tot = new Map(); rows.forEach(r => tot.set(r.m, (tot.get(r.m) || 0) + r.total));
+  const G = ['線上收款', '第三方收款', '線下收款'];
+  const rank = m => {
+    const g = rptMethodGroup_(m, quick), list = g === '線上收款' ? RPT_ONLINE_ : g === '第三方收款' ? quick : RPT_OFFLINE_FIRST_, i = list.indexOf(m);
+    return G.indexOf(g) * 1000 + (i >= 0 ? i : m === '取餐付款' ? 900 : m === '未記錄' ? 950 : 500);
+  };
+  return [...tot.keys()].filter(m => tot.get(m) !== 0).sort((p, q) => rank(p) - rank(q) || p.localeCompare(q));
+}
+function rptPayTableData_() {
+  const { from, to } = rptData_, quick = rptData_.quickSources || [], v = rptState_.view.pay;
+  const src = document.getElementById('rpt-pay-src').value;
+  const sale = rptData_.rows.filter(r => r.k === 'sale' && (!src || r.src === src || (src === '門市' && r.src.indexOf('門市') === 0)));   //「門市」＝內用＋外帶＋沒分的
+  const all = rptMethodsOf_(sale, quick), ms = all.filter(m => !rptState_.payOff.has(m));
+  const line = (label, rs) => {
+    const by = {}; let net = 0, n = 0;
+    rs.forEach(r => { const o = by[r.m] || (by[r.m] = { amt: 0, n: 0 }); o.amt += r.total; o.n += r.n; net += r.total; n += r.n; });
+    return [label, ...ms.flatMap(m => { const o = by[m] || { amt: 0, n: 0 }; return [o.amt, o.n, net ? Math.round(o.amt / net * 1000) / 10 : 0]; }), net, n];
+  };
+  const body = [line('總計', sale), ...rptBuckets_(sale, v, from, to).map(b => line(b.label, b.rows))];
+  return { all, ms, quick, src, first: v === 'hour' ? '時段' : v === 'day' ? '日期' : '月份', body };
+}
+function renderRptPay_() {
+  if (!rptData_) return;
+  const t = rptPayTableData_();
+  document.getElementById('rpt-pay-methods').innerHTML = t.all.length ? '收款方式 ' + t.all.map(m => `<label><input type="checkbox"${rptState_.payOff.has(m) ? '' : ' checked'} data-m="${escapeHtml_(m)}" onchange="rptTogglePay_(this.dataset.m, this.checked)"> ${escapeHtml_(m)}</label>`).join('') : '';
+  const el = document.getElementById('rpt-pay-table');
+  if (!t.all.length) { el.innerHTML = '<div class="empty-hint">這段期間沒有營收</div>'; return; }
+  if (!t.ms.length) { el.innerHTML = '<div class="empty-hint">請至少勾一個收款方式</div>'; return; }
+  const groups = [];
+  t.ms.forEach(m => { const g = rptMethodGroup_(m, t.quick), last = groups[groups.length - 1]; if (last && last.g === g) last.n++; else groups.push({ g, n: 1 }); });
+  let h = `<table class="rpt-table"><tr><th rowspan="3">${t.first}</th>${groups.map(x => `<th class="grp" colspan="${x.n * 3}">${x.g}</th>`).join('')}<th rowspan="3">銷售淨額</th><th rowspan="3">結帳單量</th></tr>`
+    + `<tr>${t.ms.map(m => `<th colspan="3">${escapeHtml_(m)}</th>`).join('')}</tr><tr>${t.ms.map(() => '<th>金額</th><th>單量</th><th>佔比</th>').join('')}</tr>`;
+  h += t.body.map((r, i) => `<tr${i === 0 ? ' class="total"' : ''}><td>${escapeHtml_(r[0])}</td>`
+    + t.ms.map((m, j) => `<td>${rptMoney_(r[1 + j * 3])}</td><td>${r[2 + j * 3]}</td><td>${r[3 + j * 3]}%</td>`).join('')
+    + `<td>${rptMoney_(r[r.length - 2])}</td><td>${r[r.length - 1]}</td></tr>`).join('');
+  el.innerHTML = h + '</table>';
+}
+function rptTogglePay_(m, on) { if (on) rptState_.payOff.delete(m); else rptState_.payOff.add(m); renderRptPay_(); }
+
+// ---- 匯出 CSV（Excel 打得開：前面加 BOM；= + - @ 開頭的字加 ' 防 Excel 當公式）----
+// 平板殼（BZ POS 殼 UA 帶 BZPosShell／Fully）沒有存檔功能，按了會沒反應 → 先提示到後台匯出；用一般瀏覽器開的才直接下載
+function rptExport_(tab) {
+  if (!rptData_) return;
+  if (/BZPosShell\//.test(navigator.userAgent || '') || typeof fully !== 'undefined') {
+    alert('這台平板的 App 不能存檔案。\n要匯出 Excel，請用電腦到 POS後台 →「📊 報表」，選一樣的日期再按「匯出」。');
+    return;
+  }
+  let rows, name;
+  if (tab === 'sales') { const t = rptSalesTableData_(); rows = [t.head, ...t.body]; name = '營業銷售明細'; }
+  else {
+    const t = rptPayTableData_();
+    rows = [[t.first, ...t.ms.flatMap(m => { const g = rptMethodGroup_(m, t.quick); return [`${g}-${m}-金額`, `${g}-${m}-單量`, `${g}-${m}-佔比%`]; }), '銷售淨額', '結帳單量'], ...t.body];
+    name = '收款方式報表' + (t.src ? '_' + t.src : '');
+  }
+  const cell = c => { let s = String(c); if (typeof c === 'string' && /^[=+\-@]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${name}_${rptData_.from}_${rptData_.to}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 // ---------- 出單機設定(10-13)：每台平板自己選藍牙／網路出單機(填 IP)；設定存在這台平板，出單模組(iframe)照著送 ----------
 let prnPickedMode_ = 'net', lblPickedMode_ = 'off';
@@ -3460,6 +3748,8 @@ function comboOnlyGroupsFor(cat, itemName) {
 const MENU_CMS_CACHE_KEY = 'abao_pos_menu_cms_cache_v1';
 let ITEM_GROUPS_MAP = {};
 let ITEM_MAX_SELECT_MAP = {};
+let POS_SINGLE_CATS_ = [], POS_DRINK_CATS_ = [];   // 12-09 SQL 86：平板「單品」「飲品」大標籤底下的分類
+const POS_GROUP_LAST_ = {};   // 每個大標籤上次看的分類
 // 12-01 多選最多選幾項（同點餐頁 maxSelectFor_、後端 pricing.js maxOf）：這道餐自己有設就用它的，沒有才用群組的；都沒有＝不限
 function posMaxSelectFor_(gKey) {
   const g = OPTION_GROUPS[gKey];
@@ -3517,6 +3807,8 @@ function applyMenuCmsData_(data) {
   ITEM_GROUPS_MAP = data.itemGroups;
   ITEM_COMBO_GROUPS_MAP = data.itemComboGroups || {};
   ITEM_MAX_SELECT_MAP = data.itemMaxSelect || {};   // 12-01 品項自己的「最多選幾項」（多店化 SQL 65）
+  POS_SINGLE_CATS_ = Array.isArray(data.singleCategories) ? data.singleCategories : [];   // 12-09 SQL 86 平板單品分類
+  POS_DRINK_CATS_ = Array.isArray(data.drinkCategories) ? data.drinkCategories : [];
   rebuildDrinkComboDerivedData_();
 }
 
@@ -3659,7 +3951,16 @@ function renderPosMenu() {
   manageBtn.style.cssText = 'color:var(--brand);font-weight:700;border-bottom:1px solid var(--border);margin-bottom:6px;padding-bottom:10px;';
   manageBtn.textContent = '⚙ 上下架管理';
   manageBtn.onclick = openPosLocalItemStatusManager;
-  catCol.appendChild(manageBtn);
+  // 12-09 老闆（SQL 86）：後台有勾「單品」的分類＝左邊改成「單品」「飲品」兩個大標籤＋其他分類照舊；
+  //   上下架管理、優惠券凍結在左邊最上面（往下捲不會被捲走）。沒勾任何單品＝版面照舊
+  const grouped = posGroupedLayout_();
+  let topBox = catCol;
+  if (grouped) {
+    topBox = document.createElement('div');
+    topBox.className = 'pos-cat-frozen';
+    catCol.appendChild(topBox);
+  }
+  topBox.appendChild(manageBtn);
   // 「優惠券」涵蓋全部門市活動折抵/加價按鈕，2026-09-03改成分類瀏覽（不嵌在購物車欄位）；
   // 11-22 (19n)：原本排在約 27 個分類最下面要捲很久，移到最上面（上下架管理下面）
   const discountBtn = document.createElement('button');
@@ -3668,9 +3969,26 @@ function renderPosMenu() {
   discountBtn.style.cssText = 'color:var(--brand);font-weight:700;';
   discountBtn.textContent = '🎟 優惠券';
   discountBtn.onclick = () => goToPosDiscountCategory();
-  catCol.appendChild(discountBtn);
+  topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
+  if (grouped) {
+    ['single', 'drink'].forEach(g => {
+      const first = cats.findIndex(c => posCatGroupOf_(c) === g);
+      if (first < 0) return;
+      const big = document.createElement('button');
+      big.id = 'pos-cat-btn-grp-' + g;
+      big.className = 'pos-cat-btn pos-cat-big';
+      big.textContent = g === 'single' ? '單品' : '飲品';
+      // 回到這一類上次看的分類（後台改上下架後重畫也停在同一個小標籤）
+      big.onclick = () => { const k = POS_GROUP_LAST_[g]; goToPosCategory(k != null && cats[k] && posCatGroupOf_(cats[k]) === g ? k : first); };
+      catCol.appendChild(big);
+    });
+    const sep = document.createElement('div');
+    sep.style.cssText = 'height:1px;background:var(--border);margin:6px 2px;';
+    catCol.appendChild(sep);
+  }
   cats.forEach((cat, i) => {
+    if (grouped && posCatGroupOf_(cat)) return;   // 收進大標籤的不在左邊另列
     const btn = document.createElement('button');
     btn.id = 'pos-cat-btn-' + i;
     btn.className = 'pos-cat-btn';
@@ -4073,13 +4391,40 @@ function updateMobileCartBar() {
   document.getElementById('pos-mobile-cart-total').textContent = '$' + total;
 }
 
+// 12-09 SQL 86：分類屬於哪個大標籤（'single'／'drink'／null）；只有後台勾了單品才分組（沒勾＝版面照舊，飲料也照舊一類一格）
+function posGroupedLayout_() { return POS_SINGLE_CATS_.some(c => Object.prototype.hasOwnProperty.call(CATALOG, c)); }
+function posCatGroupOf_(cat) {
+  if (!posGroupedLayout_()) return null;
+  if (POS_DRINK_CATS_.includes(cat)) return 'drink';
+  if (POS_SINGLE_CATS_.includes(cat)) return 'single';
+  return null;
+}
+// 大標籤底下的分類小標籤（凍結在中間最上面，跟左邊「上下架管理」同一條線起頭＝老闆選 B）
+function posGroupTabs_(g, activeIdx) {
+  const cats = Object.keys(CATALOG);
+  const bar = document.createElement('div');
+  bar.className = 'pos-grp-tabs';
+  cats.forEach((c, i) => {
+    if (posCatGroupOf_(c) !== g) return;
+    const t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'pos-grp-tab' + (i === activeIdx ? ' active' : '');
+    t.textContent = shortCatName(c);
+    t.onclick = () => goToPosCategory(i);
+    bar.appendChild(t);
+  });
+  return bar;
+}
 function goToPosCategory(i) {
   document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('pos-cat-btn-' + i).classList.add('active');
-
   const cat = Object.keys(CATALOG)[i];
+  const grp = posCatGroupOf_(cat);
+  if (grp) { POS_GROUP_LAST_[grp] = i; document.getElementById('pos-cat-btn-grp-' + grp).classList.add('active'); }
+  else document.getElementById('pos-cat-btn-' + i).classList.add('active');
+
   const itemsCol = document.getElementById('pos-col-items');
   itemsCol.innerHTML = '';
+  if (grp) itemsCol.appendChild(posGroupTabs_(grp, i));
   // 切換分類時，右側客製化欄位如果還停留在上一個品項的內容要清掉，避免跟新分類的品項對不上
   document.getElementById('pos-col-detail').innerHTML = '<div class="pos-detail-empty">請選擇品項</div>';
   currentPosModal = null;
@@ -4128,7 +4473,10 @@ function goToPosCategory(i) {
       card.onclick = () => {   // 11-16 (2n)
         posAutoNewOrder_();
         openPosItemModal(cat, key, item);
-        if (posQuickAddable_(cat, item)) { confirmAddToPosCart(); card.classList.remove('quick-added'); void card.offsetWidth; card.classList.add('quick-added'); }   // 11-22 (19u)
+        if (posQuickAddable_(cat, item)) {   // 11-22 (19u)
+          const lk = confirmAddToPosCart(); card.classList.remove('quick-added'); void card.offsetWidth; card.classList.add('quick-added');
+          if (lk && posQuickStayable_(cat, item)) posQuickStay_(lk);   // 12-09 加完留著可勾
+        }
       };
     }
     grid.appendChild(card);
@@ -4141,6 +4489,58 @@ function goToPosCategory(i) {
 function posQuickAddable_(cat, item) {
   if ((item.price_m && item.price_l) || item.price_alt || item.price_set) return false;
   return !groupsForCategory(cat, item.name).some(gk => { const g = OPTION_GROUPS[gk]; return g && g.required && !(g.type === 'single' && g.options.length === 1); });
+}
+// 12-09 老闆：(19u) 點一下直接加之後，右邊客製化欄原本馬上清空＝選填加料（例：法包「加蛋」）整格看不到，要找訂單上的「變更」。
+//   改成「加完留著可勾」：照樣一點就加 1 份，右邊留著剛加那一份的選項；勾選＝直接改那一份（那一行有 2 份以上就分 1 份出來改，
+//   不會整行都變），不用加料就直接點下一樣（右邊換成下一樣，勾選不會帶過去）。有套餐飲料／小杯飲料的不留（要跳飲料小視窗）
+function posQuickStayable_(cat, item) {
+  const gs = groupsForCategory(cat, item.name).filter(gk => OPTION_GROUPS[gk]);
+  return gs.length > 0 && !gs.some(gk => isComboDrink_(gk) || gk === 'small_drink');
+}
+function posGroupsSig_(groups) {   // 只比有勾的，順序不影響
+  return JSON.stringify(Object.keys(groups || {}).filter(k => (groups[k] || []).length).sort().map(k => [k, groups[k].slice().sort()]));
+}
+let posQuickTimer_ = null;
+function posQuickStay_(lineKey) {
+  const line = posCart.find(c => c.lineKey === lineKey);
+  if (!line || !line.edit) return;
+  editPosCartLine(lineKey);
+  const m = currentPosModal;
+  if (!m) return;
+  m.quickLineKey = lineKey;
+  const title = document.getElementById('pos-item-modal-title');
+  title.innerHTML = escapeHtml_(line.edit.itemName) + ' <span style="font-size:0.75rem;color:#2e7d32;font-weight:normal;white-space:nowrap;">✓ 已加入訂單</span>';
+  const hint = document.createElement('div');
+  hint.style.cssText = 'font-size:0.78rem;color:var(--muted);margin:0 0 6px;';
+  hint.textContent = line.qty > 1 ? `要加料直接勾：只改剛加的這 1 份（訂單上這項共 ${line.qty} 份）；不用就點下一樣` : '要加料直接勾，會改剛加的這一份；不用就點下一樣';
+  title.parentNode.insertAdjacentElement('afterend', hint);
+  const qtyEl = document.getElementById('pos-item-modal-qty');
+  if (qtyEl && qtyEl.parentNode) qtyEl.parentNode.style.display = 'none';   // 份數在訂單上用 ＋／－ 改
+  const btn = document.querySelector('#pos-col-detail button.btn-primary');
+  if (btn) { btn.innerHTML = '完成　<span id="pos-item-modal-total"></span>'; updatePosItemModalTotal(); btn.onclick = () => { if (posQuickApply_()) closePosItemModal(); }; }
+  // click 之後才輪到各選項自己的 change（更新 currentPosModal.groups）；單選再點一次取消也是 setTimeout(0) 才清，所以晚一點再套用
+  document.getElementById('pos-item-modal-groups').addEventListener('click', () => {
+    clearTimeout(posQuickTimer_);
+    posQuickTimer_ = setTimeout(posQuickApply_, 30);
+  });
+}
+function posQuickApply_() {
+  const m = currentPosModal;
+  if (!m || !m.quickLineKey) return false;
+  const line = posCart.find(c => c.lineKey === m.quickLineKey);
+  if (!line || !line.edit) { closePosItemModal(); return false; }   // 那一行已經從訂單刪掉了
+  const note = document.getElementById('pos-item-modal-note').value.trim();
+  if (posGroupsSig_(m.groups) === posGroupsSig_(line.edit.groups) && note === (line.edit.note || '')) return true;   // 沒改
+  for (const gk of groupsForCategory(m.cat, m.item.name)) {
+    const g = OPTION_GROUPS[gk];
+    if (g && g.required && !(m.groups[gk] || []).length) { alert('「' + g.label + '」要選一個'); posQuickStay_(line.lineKey); return false; }
+  }
+  m.qty = 1;
+  if (line.qty > 1) { line.qty -= 1; line.edit.qty = line.qty; m.editingLineKey = null; }   // 分 1 份出來改
+  else m.editingLineKey = line.lineKey;
+  const newKey = confirmAddToPosCart();
+  if (newKey) posQuickStay_(newKey);
+  return !!newKey;
 }
 // 大麥POS參考版面：點品項不跳彈窗，直接在右側「客製化」欄位就地展開
 function openPosItemModal(cat, key, item) {
@@ -4718,6 +5118,7 @@ function confirmAddToPosCart() {
   }
   closePosItemModal();
   renderPosCart();
+  return lineKey;   // 12-09 加完留著可勾：要知道剛加的是哪一行
 }
 
 // 點訂單上的品項 → 打開客製化畫面並還原當初的選擇(2026-09-27)。沒有快照的列(自動加購/活動飲品升級換過的)不能這樣改
@@ -5270,7 +5671,7 @@ function tryApplyItemStatus_() {
   itemStatusDirty_ = false;
   // 只重畫一般品項分類（優惠券、快速出單不重畫：快速出單打到一半的金額會被清掉；那兩頁也不顯示售完）
   const activeBtn = document.querySelector('.pos-cat-btn.active');
-  if (activeBtn && /^pos-cat-btn-\d+$/.test(activeBtn.id)) activeBtn.click();
+  if (activeBtn && /^pos-cat-btn-(\d+|grp-\w+)$/.test(activeBtn.id)) activeBtn.click();   // 12-09 單品／飲品大標籤也重畫（停在同一個小標籤）
 }
 setInterval(pollPosItemStatus_, CFG_POLL_MS);
 setInterval(tryApplyItemStatus_, 10000);

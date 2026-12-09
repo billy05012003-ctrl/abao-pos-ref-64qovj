@@ -4,7 +4,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>【測試版】出單頁（平板Fully Kiosk）</title>
+<!-- 12-09 平板殼健檢 K20：這頁不嵌任何網頁；只准自己網域，別人的網頁嵌不進來就叫不到殼的藍牙功能 -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
+<title>【測試版】出單頁（平板）</title>
 <style>
   :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --mute:#777; --line:#e4ddd2; --accent:#d9622b; --ok:#2e8b57; --bad:#c0392b; }
   * { box-sizing: border-box; }
@@ -34,9 +36,9 @@
 <div style="background:#ff9800;color:#fff;font-size:12px;padding:4px 10px;text-align:center;">🧪 示範門市測試版：資料寫進新後端，不是正式營業用</div>
 <div class="wrap">
   <div id="linkBanner">⚠ 出單機斷線！請確認印表機電源已開，系統會自動重連</div>
-  <h1>出單頁（平板・Fully Kiosk）　<span id="storeLabel"></span></h1>
-  <div class="sub">要用「Fully Kiosk Browser」開這一頁（不是Chrome），並在Fully設定開啟「Enable JavaScript Interface」。開著這一頁、保持在前景、螢幕不要關，會自動把線上訂單印到出單機。</div>
-  <div class="warnbox"><b>出單方式在 POS 頁「POS管理 → 出單機設定」切換（藍牙／網路出單機）。</b>網路出單機：平板經店裡路由器直接送到出單機 IP，不經外網（斷網照印）；會回報沒紙、上蓋打開。以下說明是藍牙：Fully 收不到印表機回傳資料（沒有缺紙/上蓋偵測），但「送出失敗」會即時回報，所以抓得到印表機關機/藍牙斷線：斷線時頁面變紅＋嗶聲、暫停領單（單子留在佇列不會漏），每15秒自動重連，恢復後自動補印。</div>
+  <h1>出單頁（平板）　<span id="storeLabel"></span></h1>
+  <div class="sub">用 BZ POS App 開 POS 頁（舊平板用 Fully Kiosk Browser，要在 Fully 設定開「Enable JavaScript Interface」；不能用 Chrome）。POS 頁開著、螢幕不要關，會自動把訂單印到出單機。</div>
+  <div class="warnbox"><b>出單方式在 POS 頁「POS管理 → 出單機設定」切換（藍牙／網路出單機）。</b>網路出單機：平板經店裡路由器直接送到出單機 IP，不經外網（斷網照印）；會回報沒紙、上蓋打開。藍牙出單機：目前沒有缺紙／上蓋偵測，但送不出去會馬上發現，所以抓得到印表機關機／藍牙斷線：斷線時頁面變紅＋嗶聲、暫停領單（單子留在佇列不會漏），每15秒自動重連，恢復後自動補印。</div>
 
   <div class="card">
     <div class="grid">
@@ -57,9 +59,9 @@
     <button id="btnTest" class="sec">印一張測試單</button>
     <div style="margin-top:6px;font-size:14px">印表機藍牙名稱 <input id="btName" type="text" style="width:190px"></div>
     <div style="margin-top:6px;font-size:14px">每 <input id="interval" type="number" min="5" value="10" style="width:64px"> 秒查詢一次新訂單
-      <label style="margin-left:12px"><input type="checkbox" id="optCut"> 送切紙指令（這台手撕，預設不送）</label></div>
+      <label style="margin-left:12px"><input type="checkbox" id="optCut"> 送切紙指令（藍牙出單機有切刀才勾；網路出單機一律會切）</label></div>
     <div style="margin-top:6px;font-size:14px">每 <input id="heartbeatMin" type="number" min="5" value="30" style="width:64px"> 分鐘印一張心跳單（斷線已能自動偵測，心跳單是額外保險）</div>
-    <div class="hint">前置：平板系統藍牙先配對好印表機；Fully設定開啟「Enable JavaScript Interface」；Kiosk Browser Lockdown 要「結束執行」（兩個App會搶同一台印表機）。第一次依序按①②③，之後重開頁面會自動連線、自動開始。<b>重開頁面後請點一下畫面任一處</b>，嗶聲才會啟用。</div>
+    <div class="hint">前置（藍牙出單機）：平板先在系統藍牙配對好印表機；用 Fully 的平板要開「Enable JavaScript Interface」；其他會連這台印表機的 App 要關掉（會搶同一台印表機）。網路出單機不用配對，到 POS 頁「POS管理 → 出單機設定」選網路。第一次依序按①②③，之後重開頁面會自動連線、自動開始。<b>重開頁面後請點一下畫面任一處</b>，嗶聲才會啟用。</div>
   </div>
 
   <div class="card"><div id="log"></div></div>
@@ -220,6 +222,9 @@ function getF() {
   return null;
 }
 function hasF() { const F = getF(); return !!(F && typeof F.btSendHexData === 'function'); }
+// 12-09：BZ POS App（自己的殼，有 getShellVersion）和 Fully 都提供同一套藍牙介面；畫面文字照實際是哪個寫
+function shellName_() { const F = getF(); try { return F && typeof F.getShellVersion === 'function' ? 'BZ POS App' : 'Fully'; } catch (e) { return 'Fully'; } }
+const NO_BT_TEXT_ = '找不到藍牙介面：要用 BZ POS App 或 Fully 開（Fully 要開 Enable JavaScript Interface）';
 // 送一段資料，回傳 true=送出成功 / false=送出失敗(斷線)
 function fullySend(hex) {
   try { return getF().btSendHexData(hex) !== false; } catch (e) { return false; }
@@ -304,7 +309,7 @@ function startLinkMonitor() {
 // 送印：送出失敗就重連一次再試；還是失敗就回傳 false（呼叫端把單子留在佇列）
 let printing = false;
 async function fullyPrint(bytes) {
-  if (!hasF()) { log('找不到Fully藍牙介面，無法送印', 'e'); return false; }
+  if (!hasF()) { log('找不到平板藍牙介面，無法送印', 'e'); return false; }
   printing = true;
   try {
     const hex = toHex(bytes);
@@ -564,13 +569,13 @@ function printerReady() { return isNet() ? !!getIp() : hasF(); }
 
 function refreshIfaceState() {
   if (isNet()) { setState('stIface', getIp() ? '網路出單機 ' + getIp() : '網路出單機（還沒設定 IP）', getIp() ? 'ok' : 'bad'); refreshButtons(); return; }
-  setState('stIface', hasF() ? 'Fully藍牙已偵測' + (window.fully ? '' : '（透過上層頁面）') : '找不到Fully介面（要用Fully Kiosk開、且設定要開Enable JavaScript Interface）', hasF() ? 'ok' : 'bad');
+  setState('stIface', hasF() ? '藍牙已偵測（' + shellName_() + '）' + (window.fully ? '' : '（透過上層頁面）') : NO_BT_TEXT_, hasF() ? 'ok' : 'bad');
   refreshButtons();
 }
 function refreshButtons() { $('btnToggle').disabled = !(printerReady() && getKey()); }
 $('btnConnect').onclick = async () => {
   if (isNet()) { const ok = await reconnect('手動按①'); log(ok ? '網路出單機連線正常' : '網路出單機連不上，請確認 IP、電源、網路線', ok ? 'g' : 'e'); startLinkMonitor(); return; }
-  if (!hasF()) { log('找不到Fully藍牙介面，確認是用Fully Kiosk開這頁、且已開啟Enable JavaScript Interface', 'e'); return; }
+  if (!hasF()) { log(NO_BT_TEXT_, 'e'); return; }
   try { localStorage.setItem('abao_print_btname', getBtName()); } catch (e) {}
   lastReconnectAt = 0;
   const ok = await reconnect('手動按①');
@@ -586,7 +591,7 @@ $('btnKey').onclick = async () => {
 };
 $('btnTest').onclick = async () => {
   const now = new Date().toLocaleString('zh-TW', { hour12: false });
-  const { data } = buildTicketBytes(['== 出單頁測試(' + (isNet() ? '網路' : 'Fully藍牙') + ') ==', STORE_LABEL, now, '中文、English、$123 ○']);
+  const { data } = buildTicketBytes(['== 出單頁測試(' + (isNet() ? '網路' : '藍牙') + ') ==', STORE_LABEL, now, '中文、English、$123 ○']);
   const ok = await printerSend(data);
   log(ok ? '測試單已送出' : '測試單送出失敗（出單機斷線？）', ok ? 'g' : 'e');
 };
@@ -924,13 +929,13 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- 啟動 ----------
 (async function init() {
-  log('出單頁(平板Fully)已載入（' + STORE_LABEL + '）');
+  log('出單頁(平板)已載入（' + STORE_LABEL + '）');
   try { $('btName').value = localStorage.getItem('abao_print_btname') || DEFAULT_BT_NAME; } catch (e) { $('btName').value = DEFAULT_BT_NAME; }
   refreshIfaceState();
   try { wantRun = localStorage.getItem('abao_print_run') === '1'; } catch (e) {}
   if (isNet()) log('出單方式：網路出單機 ' + (getIp() || '（還沒設定 IP，請到 POS管理→出單機設定）'));
   refreshLabelState();
-  if (!isNet() && !hasF()) { log('尚未偵測到Fully藍牙介面，確認：①是用Fully Kiosk開的這一頁 ②Fully設定裡「Enable JavaScript Interface」已開啟', 'y'); return; }
+  if (!isNet() && !hasF()) { log(NO_BT_TEXT_, 'y'); return; }
   // 重開頁面自動連線＋開始監控（不用人按①）
   await reconnect('頁面載入');
   startLinkMonitor();
