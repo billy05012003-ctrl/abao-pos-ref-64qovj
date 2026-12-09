@@ -514,6 +514,29 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
+
+  /* ===== 各門市顏色（12-09 老闆定混合做法；設計範本庫/_試做/點餐頁_1209/stores_color.html）=====
+     底色＝品牌米白（不變）；認店的地方（頁首、分類列選中、分類選單選中、分類標題底線、底部分頁選中、我的訂單分頁鈕）＝門市色；
+     點餐的地方（加入、價格、付款、熱銷、活動日…原本 --brand 的）＝深橘 #c94f1f，每間店一樣；「必選」＝琥珀膠囊。
+     門市色由下一行決定：部署時產生正式部署檔.mjs 照部署門市清單.json 的 color 換掉（沒寫 color 的店＝預設深橘 #c94f1f、頁首字 #a8401a）。
+     下一行要剛好一行、不要改寫法（產生器靠它整行比對） */
+  :root{--store:#c94f1f;--store-ink:#a8401a}/*STORE_COLOR_FIXED_*/
+  :root { --brand: #c94f1f; --brand-dark: #a8401a; }
+  /* 頁首：白底、門市色字＋3px 門市色底線（K1 一行 46px 不變：底線畫在裡面） */
+  header { background: #fff; color: var(--store-ink); box-shadow: inset 0 -3px 0 var(--store); }
+  #cat-menu-btn { color: var(--store-ink); }
+  header .hd-tag { border-color: var(--store); color: var(--store-ink); opacity: 1; }
+  #store-switch { color: var(--store-ink) !important; border-color: var(--store) !important; }
+  nav#tabs button.active { background: var(--store); border-color: var(--store); color: #fff; }
+  .cat-list-item.active { color: var(--store-ink); }
+  section.category h2 { border-bottom-color: var(--store); }
+  #home-tabbar button.on { color: var(--store-ink); }
+  .mo-tabs button.on { background: var(--store); border-color: var(--store); color: #fff; }
+  /* 寫死的橘色跟著換深橘：呼吸光、新品大圖沒照片時的底色 */
+  @keyframes breath1201 { 0%, 100% { box-shadow: 0 0 0 0 rgba(201, 79, 31, 0.45); } 50% { box-shadow: 0 0 0 7px rgba(201, 79, 31, 0); } }
+  .hp-hero { background-image: linear-gradient(135deg, #ffcf8a, #c94f1f); }
+  /* 「必選」琥珀膠囊（六間店一樣；不跟忠孝的紅色撞） */
+  .req-pill { display: inline-block; background: #fff4d6; color: #7a4f00; border: 1px solid #f0d58a; border-radius: 999px; padding: 0 7px; font-size: 0.72rem; font-weight: 700; line-height: 1.5; vertical-align: 1px; }
 </style>
 
 </head>
@@ -3111,7 +3134,7 @@ function otherNeedsReady_() {
   if (!otherNeedsOptions_().length || otherNeedsNone || otherNeedsChosen_().length) return true;
   alert('請選擇「其他需求」，不需要的話請勾「無須加價購」');
   const box = document.getElementById('otherneeds-box');
-  if (box) { box.scrollIntoView({ behavior: scrollBehavior_(), block: 'center' }); box.style.borderColor = '#c0392b'; }
+  if (box) { box.scrollIntoView({ behavior: scrollBehavior_(), block: 'center' }); box.style.border = '3px solid #b97a00'; box.style.background = '#fffaeb'; }   // 12-09 各門市顏色：漏選框改琥珀 3px＋淡黃底（勾了會重畫回原樣）
   return false;
 }
 // 揪團：其他需求當成自己的品項(帶x2)送進揪團，金額後端會照後台價重算
@@ -3132,7 +3155,7 @@ function renderOtherNeeds_() {
       <span style="flex:1;">${label}</span><span style="color:var(--muted);font-size:0.85rem;">${price}</span>
     </label>`;
   el.innerHTML = `<div id="otherneeds-box" style="margin:10px 0;padding:8px 12px;border:1px solid var(--border);border-radius:10px;">
-      <div style="font-weight:600;font-size:0.92rem;margin:2px 0 4px;">其他需求（可複選）<span style="color:#c0392b;font-size:0.78rem;font-weight:normal;">*必選</span></div>
+      <div style="font-weight:600;font-size:0.92rem;margin:2px 0 4px;">其他需求（可複選） <span class="req-pill">⚠ 必選</span></div>
       ${opts.map(a => row(otherNeedsSel.includes(a.name), blocked(a), escapeHtml_(a.name), otherNeedPriceText_(a.amount), `toggleOtherNeed_(${JSON.stringify(a.name).replace(/"/g, '&quot;')}, this.checked)`)).join('')}
       ${row(otherNeedsNone, false, '✕ 無須加價購', '', 'toggleOtherNeedNone_(this.checked)')}
     </div>`;
@@ -3197,7 +3220,7 @@ function updateCheckoutTotalDisplay() {
   if (!gn) { gn = document.createElement('div'); gn.id = 'giftpick-notice'; el.parentNode.insertBefore(gn, el); }
   const gpp = giftPickPending_;
   const sh = spendActHint_();
-  gn.innerHTML = (sh ? `<div style="margin:6px 0;padding:8px 10px;border:1px dashed #e8632c;border-radius:8px;color:#b4501f;font-size:0.85rem;">${escapeHtml_(sh)}</div>` : '') + (gpp ? `<button type="button" class="btn-secondary" style="margin:6px 0;border-color:#e8632c;color:#e8632c;" onclick="openGiftPick_('${gpp.voucherId}')">🎁 還有 ${gpp.left} 份節氣贈品可以選（二選一）</button>` : '');
+  gn.innerHTML = (sh ? `<div style="margin:6px 0;padding:8px 10px;border:1px dashed #c94f1f;border-radius:8px;color:#a8401a;font-size:0.85rem;">${escapeHtml_(sh)}</div>` : '') + (gpp ? `<button type="button" class="btn-secondary" style="margin:6px 0;border-color:#e8632c;color:#e8632c;" onclick="openGiftPick_('${gpp.voucherId}')">🎁 還有 ${gpp.left} 份節氣贈品可以選（二選一）</button>` : '');
   if (inGroupOwnShare_()) refreshGroupCartUi_();   // 揪團點自己那份：「送出並付款（$X）」按鈕／活動優惠提示跟著券更新
   if (!d.discount && !d.perks.total && !d.needs && !d.groupAct) { el.textContent = ''; return; }
   const parts = [];
@@ -3495,7 +3518,7 @@ function renderOptionGroup(container, gKey) {
   wrap.style.marginTop = '12px';
   wrap.dataset.gkey = gKey;   // 套餐分步驟(2026-09-27)用來決定每一步顯示哪些群組
   if (gKey === 'drink_topping') wrap.id = 'option-group-drink_topping'; // 供尺寸切換時定位重繪
-  wrap.innerHTML = `<div style="font-size:0.85rem;color:var(--muted);margin-bottom:4px;">${g.label}${g.required ? ' <span style=\"color:#c94f1f\">*必選</span>' : ''}</div>`;
+  wrap.innerHTML = `<div style="font-size:0.85rem;color:var(--muted);margin-bottom:4px;">${g.label}${g.required ? ' <span class=\"req-pill\">⚠ 必選</span>' : ''}</div>`;
   const optWrap = document.createElement('div');
   // 部分選項只在特定尺寸才有賣（例如茶珠只有L），依目前已知尺寸過濾掉不適用的選項
   const sizeForFilter = (currentModal.comboDrinkSize != null && currentModal.comboDrinkSize !== '') ? currentModal.comboDrinkSize.toUpperCase() : currentModal.size;
@@ -3687,7 +3710,7 @@ function openDrinkCustom(drinkName, gk) {
     const sizeLabel = prices.single != null ? '' : `限${availSizes[0].toUpperCase()} `;
     sizeEl.innerHTML = `<div style="font-size:0.8rem;color:var(--muted);">${sizeLabel}+$${only}</div>`;
   } else {
-    sizeEl.innerHTML = `<div style="font-size:0.8rem;color:var(--muted);margin-bottom:4px;">份量 <span style="color:#c94f1f">*必選</span></div>`;
+    sizeEl.innerHTML = `<div style="font-size:0.8rem;color:var(--muted);margin-bottom:4px;">份量 <span class="req-pill">⚠ 必選</span></div>`;
     confirmBtn.disabled = true;
     confirmBtn.style.opacity = '0.5';
     ['m', 'l'].forEach(sz => {
@@ -4073,7 +4096,7 @@ function wizUpdateDrinkLink_() {
   // 樣式參照麥當勞：選了的飲料下面一個藍色底線「餐點特製」連結；沒設定時標必選，設定完顯示選了什麼
   const info = done
     ? `<span style="color:var(--muted);font-size:0.8rem;">${escapeHtml_((needSize && m.comboDrinkSize ? m.comboDrinkSize.toUpperCase() + '・' : '') + (picks.join('、') || '已設定'))}</span>　`
-    : (t => `<span style="color:#c94f1f;font-size:0.88rem;">${t ? '必選：' + escapeHtml_(t) : '請點開設定'}</span>`)(drinkNeedText_(gk, sel, needSize));
+    : (t => `<span style="color:#7a4f00;font-weight:700;font-size:0.88rem;">${t ? '⚠ 必選：' + escapeHtml_(t) : '請點開設定'}</span>`)(drinkNeedText_(gk, sel, needSize));
   const div = document.createElement('div');
   div.className = 'wiz-drink-link';
   div.style.cssText = 'grid-column:1/-1;margin:2px 0 8px 26px;';
@@ -4231,9 +4254,9 @@ function flagMissingGroup_(gk) {
   const box = gk === '__size__' ? document.getElementById('item-modal-size')
     : document.querySelector('#item-modal-groups [data-gkey="' + gk + '"]') || [...document.querySelectorAll('#item-modal-groups [data-gkey]')].find(e => isComboDrink_(e.dataset.gkey));
   if (!box) return;
-  box.style.outline = '2px solid #c0392b'; box.style.outlineOffset = '4px'; box.style.borderRadius = '8px';
+  box.style.outline = '3px solid #b97a00'; box.style.outlineOffset = '4px'; box.style.borderRadius = '8px'; box.style.background = '#fffaeb';   // 12-09 各門市顏色：琥珀 3px＋淡黃底（六間店一樣）
   box.scrollIntoView({ behavior: scrollBehavior_(), block: 'center' });
-  const clear = () => { box.style.outline = ''; box.removeEventListener('change', clear); box.removeEventListener('click', clear); };
+  const clear = () => { box.style.outline = ''; box.style.background = ''; box.removeEventListener('change', clear); box.removeEventListener('click', clear); };
   box.addEventListener('change', clear); box.addEventListener('click', clear);
 }
 function confirmAddToCart() {

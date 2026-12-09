@@ -17,6 +17,13 @@
   header { background:var(--brand); color:#fff; padding:16px; flex:none; }
   header h1 { margin:0; font-size:1.2rem; }
   header .sub { font-size:0.85rem; opacity:0.9; margin-top:2px; }
+  /* 12-09 各門市顏色（老闆定）：平板只換頁首＝白底、門市色粗體店名、6px 門市色底線，底線下面留 4px 白縫再接紅色「線上單待確認」；
+     分類、品項、選項、付款、結帳鈕照舊用 --brand 橘色。門市色由下一行決定（部署時照部署門市清單.json 的 color 換掉；下一行要剛好一行、不要改寫法） */
+  :root{--store:#1d5fa8;--store-ink:#1d5fa8}/*STORE_COLOR_FIXED_*/
+  header { background:#fff; color:#222; border-bottom:4px solid #fff; box-shadow:inset 0 -6px 0 var(--store); padding-bottom:20px; }
+  header h1 { color:var(--store-ink); font-weight:800; }
+  header .sub { color:var(--muted); opacity:1; }
+  #printModuleFrame { border-color:#cfcfcf !important; }
   #view-tablet { flex:1; overflow-y:auto; }
   /* ---- POS功能：大麥POS參考版面，分類/品項/客製化/訂單四欄並排（平板橫屏），2026-08-30改版 ---- */
   .pos-layout { flex:1; display:flex; overflow:hidden; }
@@ -858,7 +865,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.19.1","b":47};
+const POS_VERSION_ = {"v":"1.22.0","b":51};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
