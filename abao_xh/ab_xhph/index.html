@@ -537,6 +537,32 @@
   .hp-hero { background-image: linear-gradient(135deg, #ffcf8a, #c94f1f); }
   /* 「必選」琥珀膠囊（六間店一樣；不跟忠孝的紅色撞） */
   .req-pill { display: inline-block; background: #fff4d6; color: #7a4f00; border: 1px solid #f0d58a; border-radius: 999px; padding: 0 7px; font-size: 0.72rem; font-weight: 700; line-height: 1.5; vertical-align: 1px; }
+
+  /* ===== 改版第 3 輪（12-09 老闆定四項都做；設計範本庫/_試做/點餐頁_1209/round3bc.html）=====
+     JS 在 renderHotZone_／menuPriceBtn_／catSpyNow_（salesRank 下面那段）；本類熱銷（K13）不動；不做一直停在上方的熱銷列（老闆否決） */
+  /* C1 價格寫在按鈕上：價格那行收起來（完整價格在選項視窗） */
+  #menu .item .price { display: none; }
+  #menu .item button.add { min-width: 84px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #menu .item button.add small { font-weight: 400; font-size: 0.72rem; opacity: 0.9; margin-left: 1px; }
+  #menu .item button.add .pb-plus { margin-left: 0.45em; }
+  /* B 本店熱銷橫排：標題和小字同一行；大照片卡可左右滑，一次看到兩張多一點 */
+  section.category.hot-zone { margin: 0 -12px 24px; padding: 0 12px; }
+  section.category.hot-zone h2 { border-bottom: 0; padding-bottom: 0; margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .hot-sub { font-size: 0.78rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+  .hot-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .hot-row::-webkit-scrollbar { display: none; }
+  #menu .item.hot-card { flex: 0 0 46%; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; margin: 0; border-radius: 12px; overflow: hidden; scroll-snap-align: start; }
+  @media (min-width: 600px) { #menu .item.hot-card { flex-basis: 31%; } }
+  .hot-card .hot-img { position: relative; aspect-ratio: 4 / 3; background: #f0ebe4; }
+  .hot-card .hot-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hot-rk { position: absolute; top: 8px; left: 8px; font-size: 0.72rem; font-weight: 700; color: #fff; background: #c94f1f; border-radius: 4px; padding: 0 6px; line-height: 1.6; }
+  .hot-card .info { padding: 10px 10px 0; flex: 1; }
+  .hot-card .actions { justify-content: flex-end; padding: 6px 10px 10px; }
+  /* 分類列最左邊「🔥 熱銷」：固定不被推出畫面，其他分類從它後面滑過（左邊白底蓋住、右邊淡出） */
+  #tab-btn-hot { position: sticky; left: 0; z-index: 2; }
+  #tab-btn-hot:not(.active) { background: #fff1e6; border-color: #f5c9a8; color: #b5470b; font-weight: 700; }
+  #tab-btn-hot::before { content: ''; position: absolute; top: -10px; bottom: -10px; left: -13px; width: 12px; background: #fff; }
+  #tab-btn-hot::after { content: ''; position: absolute; top: -10px; bottom: -10px; right: -10px; width: 9px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0)); }
 </style>
 
 </head>
@@ -1892,13 +1918,16 @@ let catJumpSeq_ = 0;   // 11-22 (19b) 分類跳轉後的對齊：顧客自己滑
 // 12-09 動畫審查 ①：手機開「減少動態效果」的顧客，捲到某處直接跳過去（不平滑捲）；4 處 scrollIntoView 共用
 function scrollBehavior_() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; }
 function goToCategory(i) {
+  if (typeof catSpyCur_ !== 'undefined') { catSpyCur_ = String(i); catSpyLock_ = true; clearTimeout(catSpyT_); catSpyT_ = setTimeout(() => { catSpyLock_ = false; catSpyNow_(); }, 900); }   // 12-09 第 3 輪：跳轉途中分類列不自動換亮
   document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('#category-list .cat-list-item').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-btn-' + i).classList.add('active');
   document.getElementById('cat-list-item-' + i).classList.add('active');
   const sec = document.getElementById('cat-' + i), tabsEl = document.getElementById('tabs');
   // 11-22 (19b)：照上面固定的店名列＋分類列實際高度留空，標題不被蓋住（手機寬度不同、分類列高度不同）
-  const top = tabsEl ? tabsEl.getBoundingClientRect().bottom : 0;
+  // 12-09 第 3 輪：改用「分類列黏在上面時」的底（黏住的位置＋自己的高度）。原本量當下位置，在頁面最上面點時分類列還沒黏住（底在 310px 左右），
+  // 跳過去標題會停在畫面中間、上一類露出來（分類列自動換亮後會亮成上一類）
+  const top = tabsEl ? Math.min(tabsEl.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(tabsEl).top) || 0) + tabsEl.offsetHeight) : 0;
   if (top > 0) sec.style.scrollMarginTop = Math.ceil(top + 8) + 'px';
   sec.scrollIntoView({behavior: scrollBehavior_(), block: 'start'});
   // 跳很遠時沿路照片才載入、頁面變長，停下來會偏掉：停下後再對齊（顧客自己開始滑就不動）
@@ -3299,6 +3328,7 @@ function renderMenu() {
     CATALOG[cat].forEach((item, j) => { section.appendChild(buildMenuItemCard_(cat, i, item, j, false)); });
     menu.appendChild(section);
   });
+  renderHotZone_();   // 12-09 第 3 輪：本店熱銷橫排＋🔥 熱銷鈕（熱銷資料還沒到就先不出現，到了再補）
   refreshTierPerkBadges_();   // 菜單比會員驗證晚載入時補上等級優惠標示
   refreshNewBadges_();
   refreshRankBadges_();
@@ -3366,9 +3396,9 @@ function buildMenuItemCard_(cat, i, item, j, vegCopy) {
           <div class="price">${priceLabel}</div>
         </div>
         <div class="actions">
-          <button class="add" data-key="${key}">加入</button>
+          <button class="add" data-key="${key}" aria-label="${menuPriceBtn_(item).aria}">${menuPriceBtn_(item).html}</button>
         </div>
-      `;
+      `;   // 12-09 第 3 輪 C1：按鈕上寫價格（「$45 ＋」「$25起 ＋」），按下照樣打開選項視窗（K11）
       div.querySelector('.add').onclick = () => openItemModal(cat, key, item);
       return div;
 }
@@ -3396,8 +3426,101 @@ function refreshRankBadges_() {
   });
 }
 apiGet_({ action: 'salesRank', storeId: STORE_ID }).then(d => {
-  if (d && d.status === 'ok' && Array.isArray(d.names)) { SALES_RANK_NAMES_ = d.names; refreshRankBadges_(); }
+  if (d && d.status === 'ok' && Array.isArray(d.names)) { SALES_RANK_NAMES_ = d.names; refreshRankBadges_(); if (menuFirstRendered_) { renderHotZone_(); refreshTierPerkBadges_(); } }
 }).catch(() => {});
+// ===== 改版第 3 輪（12-09 老闆定；設計範本庫/_試做/點餐頁_1209/round3bc.html、融合清單第 ⑤ 層）=====
+// B 本店熱銷橫排：菜單最上面，整份菜單一起比的前 3 名（同一份 salesRank，線上看得到的品項才算），大照片可左右滑；資料不夠整排隱藏。
+//   卡片 class 帶 veg-copy（跟方便素複本一樣：跳到品項、贈品等功能找原分類那張；售完標示照樣會標到它）。
+// 分類列最左邊固定「🔥 熱銷」（點了回頂端）＋左側 ☰ 分類清單同一項；資料不夠時跟橫排一起隱藏。
+function renderHotZone_() {
+  ['cat-hot', 'tab-btn-hot', 'cat-list-item-hot'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+  const menu = document.getElementById('menu'), tabs = document.getElementById('tabs'), catList = document.getElementById('category-list');
+  if (!menu || !tabs || !catList) return;
+  const cats = Object.keys(CATALOG), picks = [], seen = new Set();
+  for (const name of SALES_RANK_NAMES_) {
+    if (picks.length >= 3) break;
+    if (seen.has(name)) continue;
+    for (let i = 0; i < cats.length; i++) {
+      const j = CATALOG[cats[i]].findIndex(it => it.name === name);
+      if (j >= 0) { picks.push({ cat: cats[i], i, item: CATALOG[cats[i]][j], j }); seen.add(name); break; }
+    }
+  }
+  if (picks.length < 3) { catSpyNow_(true); return; }   // 前 3 名湊不滿（新開門市、剛開放）＝整排不出現
+  const section = document.createElement('section');
+  section.className = 'category hot-zone'; section.id = 'cat-hot';
+  section.innerHTML = '<h2>本店熱銷<span class="hot-sub">近 30 天線上點最多</span></h2><div class="hot-row"></div>';
+  const row = section.querySelector('.hot-row');
+  picks.forEach((x, k) => {
+    const card = document.createElement('div');
+    card.className = 'item veg-copy hot-card';
+    card.dataset.itemName = x.item.name;
+    const key = 'c' + x.i + '_i' + x.j, pb = menuPriceBtn_(x.item);
+    card.innerHTML = `<div class="hot-img"><img src="${x.item.photoUrl || (IMG_BASE + encodeURIComponent(shortCatName(x.cat)) + '/' + encodeURIComponent(imgSafeName(x.item.name)) + '.jpg')}" alt="" loading="lazy" onerror="this.style.display='none'"><span class="hot-rk">🔥 第 ${k + 1} 名</span></div>
+      <div class="info"><div class="name">${x.item.name}</div></div>
+      <div class="actions"><button class="add" data-key="${key}" aria-label="${pb.aria}">${pb.html}</button></div>`;
+    const btn = card.querySelector('.add'), st = itemAvailabilityMap && itemAvailabilityMap[x.item.name];
+    if (st) { btn.disabled = true; btn.textContent = st === '永久下架' ? '已下架' : '本日售完'; card.style.opacity = '0.5'; }   // 售完狀態比熱銷早到時自己標
+    else btn.onclick = () => openItemModal(x.cat, key, x.item);
+    row.appendChild(card);
+  });
+  menu.prepend(section);
+  const chip = document.createElement('button');
+  chip.id = 'tab-btn-hot'; chip.type = 'button'; chip.textContent = '🔥 熱銷'; chip.onclick = () => goHotZone_();
+  tabs.prepend(chip);
+  const li = document.createElement('button');
+  li.id = 'cat-list-item-hot'; li.type = 'button'; li.className = 'cat-list-item'; li.textContent = '🔥 熱銷';
+  li.style.cssText = 'display:block; width:100%; text-align:left; border:none; background:none; padding:12px 4px; font-size:0.95rem; border-bottom:1px solid var(--border); cursor:pointer; color:var(--text);';
+  li.onclick = () => goHotZone_();
+  catList.prepend(li);
+  catSpyNow_(true);
+}
+function goHotZone_() {
+  catJumpSeq_++;   // 取消正在進行的分類跳轉對齊
+  catSpySet_('hot');
+  catSpyLock_ = true; clearTimeout(catSpyT_); catSpyT_ = setTimeout(() => { catSpyLock_ = false; catSpyNow_(); }, 900);
+  window.scrollTo({ top: 0, behavior: scrollBehavior_() });
+  closeCategoryMenu();
+}
+// C1 價格寫在按鈕上：「$45 ＋」；有 M／L、雙價、套餐的寫最低價＋「起」（完整價格在選項視窗）。只改按鈕上的字，算價（K9）不動
+function menuPriceBtn_(item) {
+  let p = item.price, from = false;
+  if (item.price_m && item.price_l) { p = Math.min(item.price_m, item.price_l); from = true; }
+  else if (item.price_m) p = item.price_m;
+  else if (item.price_l) p = item.price_l;
+  else if (item.price_alt) { p = Math.min(item.price, item.price_alt); from = true; }
+  else if (item.price_set) from = true;
+  if (!(Number(p) > 0)) return { html: '加入', aria: '加入' };
+  return { html: `$${p}${from ? '<small>起</small>' : ''}<span class="pb-plus">＋</span>`, aria: `加入，$${p}${from ? '起' : ''}` };
+}
+// 分類列跟著滑動自動換亮：判斷線＝分類列底下 12px，滑到哪一類亮哪一類（滑到最底亮最後一類）；亮的那顆不在畫面內時分類列自己橫向捲過去。
+// 點分類跳轉（goToCategory／熱銷）途中暫停判斷，停下來才重算，免得沿路亂閃；左側 ☰ 分類清單同步
+var catSpyLock_ = false, catSpyT_ = 0, catSpyCur_ = null;
+function catSpySet_(id) {
+  catSpyCur_ = id;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.id === 'tab-btn-' + id));
+  document.querySelectorAll('#category-list .cat-list-item').forEach(b => b.classList.toggle('active', b.id === 'cat-list-item-' + id));
+  const nav = document.getElementById('tabs'), on = document.getElementById('tab-btn-' + id);
+  if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
+  if (id === 'hot') { nav.scrollTo({ left: 0, behavior: scrollBehavior_() }); return; }
+  const hot = document.getElementById('tab-btn-hot'), pad = hot ? hot.offsetWidth + 20 : 12;
+  const nl = nav.getBoundingClientRect(), r = on.getBoundingClientRect();
+  if (r.left < nl.left + pad || r.right > nl.right) nav.scrollTo({ left: Math.max(0, nav.scrollLeft + (r.left - nl.left) - pad), behavior: scrollBehavior_() });
+}
+function catSpyNow_(force) {
+  const menu = document.getElementById('menu'), nav = document.getElementById('tabs');
+  if (!menu || !nav || !menu.offsetParent) return;
+  const secs = [...menu.querySelectorAll(':scope > section.category[id^="cat-"]')];
+  if (!secs.length) return;
+  const line = nav.getBoundingClientRect().bottom + 12;
+  let cur = secs[0].id.slice(4);
+  secs.forEach(s => { if (s.getBoundingClientRect().top <= line) cur = s.id.slice(4); });
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && window.scrollY > 0) cur = secs[secs.length - 1].id.slice(4);
+  if (force || cur !== catSpyCur_) catSpySet_(cur);
+}
+window.addEventListener('scroll', () => {
+  if (catSpyLock_) { clearTimeout(catSpyT_); catSpyT_ = setTimeout(() => { catSpyLock_ = false; catSpyNow_(); }, 150); return; }
+  catSpyNow_();
+}, { passive: true });
 // 菜單 NEW 標籤(2026-10-04 老闆定案：不另建「新品上市」分類，新品放在它原本的分類，靠新品推薦卡片＋菜單 NEW 標籤告訴顧客)：
 // 「新品上市」卡片(啟用、期間內、連單一品項)連到的那道餐，菜單品名前貼 NEW；卡片到期/停用/改成只展示就自動消失，不用另外設定
 function refreshNewBadges_() {
