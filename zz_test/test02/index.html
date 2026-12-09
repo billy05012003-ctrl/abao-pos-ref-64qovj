@@ -3455,8 +3455,9 @@ function renderHotZone_() {
     card.className = 'item veg-copy hot-card';
     card.dataset.itemName = x.item.name;
     const key = 'c' + x.i + '_i' + x.j, pb = menuPriceBtn_(x.item);
-    card.innerHTML = `<div class="hot-img"><img src="${x.item.photoUrl || (IMG_BASE + encodeURIComponent(shortCatName(x.cat)) + '/' + encodeURIComponent(imgSafeName(x.item.name)) + '.jpg')}" alt="" loading="lazy" onerror="this.style.display='none'"><span class="hot-rk">🔥 第 ${k + 1} 名</span></div>
-      <div class="info"><div class="name">${x.item.name}</div></div>
+    // 12-09 健檢：品名、照片網址是後台填的文字 → 先轉義再放進畫面（原本菜單卡片是直接放，新寫的這段不跟著）
+    card.innerHTML = `<div class="hot-img"><img src="${escapeHtml_(x.item.photoUrl || (IMG_BASE + encodeURIComponent(shortCatName(x.cat)) + '/' + encodeURIComponent(imgSafeName(x.item.name)) + '.jpg'))}" alt="" loading="lazy" onerror="this.style.display='none'"><span class="hot-rk">🔥 第 ${k + 1} 名</span></div>
+      <div class="info"><div class="name">${escapeHtml_(x.item.name)}</div></div>
       <div class="actions"><button class="add" data-key="${key}" aria-label="${pb.aria}">${pb.html}</button></div>`;
     const btn = card.querySelector('.add'), st = itemAvailabilityMap && itemAvailabilityMap[x.item.name];
     if (st) { btn.disabled = true; btn.textContent = st === '永久下架' ? '已下架' : '本日售完'; card.style.opacity = '0.5'; }   // 售完狀態比熱銷早到時自己標
@@ -3517,9 +3518,10 @@ function catSpyNow_(force) {
   if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && window.scrollY > 0) cur = secs[secs.length - 1].id.slice(4);
   if (force || cur !== catSpyCur_) catSpySet_(cur);
 }
+let catSpyRaf_ = 0;   // 12-09 健檢：捲動一次可能觸發很多次 scroll，每一格畫面最多算一次（舊手機不卡）
 window.addEventListener('scroll', () => {
   if (catSpyLock_) { clearTimeout(catSpyT_); catSpyT_ = setTimeout(() => { catSpyLock_ = false; catSpyNow_(); }, 150); return; }
-  catSpyNow_();
+  if (!catSpyRaf_) catSpyRaf_ = requestAnimationFrame(() => { catSpyRaf_ = 0; catSpyNow_(); });
 }, { passive: true });
 // 菜單 NEW 標籤(2026-10-04 老闆定案：不另建「新品上市」分類，新品放在它原本的分類，靠新品推薦卡片＋菜單 NEW 標籤告訴顧客)：
 // 「新品上市」卡片(啟用、期間內、連單一品項)連到的那道餐，菜單品名前貼 NEW；卡片到期/停用/改成只展示就自動消失，不用另外設定

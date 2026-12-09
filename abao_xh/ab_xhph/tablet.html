@@ -865,7 +865,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.22.0","b":51};
+const POS_VERSION_ = {"v":"1.23.1","b":53};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1603,8 +1603,11 @@ function openPosManageOverlay() {
   loadRegisterLog();
   loadPosStaffForOpenSelect_();
 }
+let rptVisited_ = false;   // 12-09 第二次健檢（盲審第 3 項）：這次打開 POS管理有看過報表
 function closePosManageOverlay() {
   rptIdleStop_();   // 12-09 健檢 B
+  // 看過報表再關掉 POS管理：數字清掉、店長 PIN 的 5 分鐘免輸入也收回（原本只有「2 分鐘沒人碰」自動關才收回，店長自己按關閉的話夥伴 5 分鐘內點報表不用 PIN）
+  if (rptVisited_) { rptVisited_ = false; rptClear_(); const m = document.getElementById('rpt-msg'); if (m) m.textContent = ''; posPermSession_ = null; }
   document.getElementById('pos-manage-overlay').classList.remove('open');
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
@@ -1612,6 +1615,7 @@ const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本
 let pmgCurrent_ = null;
 function pmgOpen_(name) {
   pmgCurrent_ = name;
+  if (name === 'report') rptVisited_ = true;
   document.getElementById('pmg-home').style.display = name ? 'none' : 'block';
   Object.keys(PMG_TITLES_).forEach(k => { document.getElementById('pmg-sub-' + k).style.display = k === name ? 'block' : 'none'; });
   document.getElementById('pos-manage-title').textContent = name ? 'POS管理 ／ ' + PMG_TITLES_[name] : 'POS管理';
