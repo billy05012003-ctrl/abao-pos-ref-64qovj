@@ -467,6 +467,36 @@
   .hp-btn, .mo-btn { min-height: 38px; }
   .mo-tabs button { min-height: 40px; }
   #home-tabbar button { font-size: 0.75rem; }
+
+  /* ===== 改版第 2 輪：動畫（12-09 老闆定；融合清單第二段④、第六段）=====
+     寫在共用 .overlay：選項視窗、購物車、新品／好康活動介紹（#home-detail-overlay）、揪團、取餐時間…所有底部視窗一起有。
+     打開＝背景淡入＋視窗從下面滑上來（.32s，曲線 cubic-bezier(.32,.72,0,1)）；關掉更快更輕（.18s、只往下 32px）。
+     視窗開關照舊只靠 class="open"（不改 JS）：打開用 @starting-style、關掉用 display allow-discrete；
+     舊瀏覽器不支援就跟原本一樣瞬間開關，不會壞。按鈕按下縮一下（12-01）、購物車彈一下照舊。 */
+  /* 只淡入背後的暗色（視窗本身不透明，滑上來時字是實的）；關掉時視窗往下一點＋一起淡掉。
+     12-09 動畫審查後調整：①背景和視窗同一組時間（開 .32s、關 .2s）、都用自訂曲線（開＝iOS 視窗曲線、關＝加速離開），不用內建 ease
+     ②暗色背景改成 ::before 的透明度動畫（原本 background-color 每一格都要重畫整個畫面，舊手機可能卡） */
+  @media (prefers-reduced-motion: no-preference) {
+    .overlay { background-color: transparent; transition: display .2s allow-discrete; }
+    .overlay.open { transition: display .32s allow-discrete; }
+    .overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0.4); opacity: 0; transition: opacity .2s cubic-bezier(.3, 0, .8, .15); }
+    .overlay.open::before { opacity: 1; transition: opacity .32s cubic-bezier(.32, .72, 0, 1); }
+    .overlay > .sheet { transform: translateY(32px); opacity: 0; transition: transform .2s cubic-bezier(.3, 0, .8, .15), opacity .2s cubic-bezier(.3, 0, .8, .15); }
+    .overlay.open > .sheet { transform: none; opacity: 1; transition: transform .32s cubic-bezier(.32, .72, 0, 1), opacity 0s; }
+    @starting-style {
+      .overlay.open::before { opacity: 0; }
+      .overlay.open > .sheet { transform: translateY(100%); }
+    }
+    /* 12-09 動畫審查：「再按一次…」小提示框原本瞬間出現／消失 → 淡入往上 8px、淡出往下（JS 只切 display，這裡接手動畫） */
+    #nav-toast { transition: opacity .2s cubic-bezier(.32, .72, 0, 1), translate .2s cubic-bezier(.32, .72, 0, 1), display .2s allow-discrete; }
+    #nav-toast[style*="display: none"] { opacity: 0; translate: 0 6px; transition-timing-function: cubic-bezier(.3, 0, .8, .15); }
+    @starting-style { #nav-toast { opacity: 0; translate: 0 8px; } }
+  }
+  .overlay:not(.open) { pointer-events: none; }   /* 關到一半（還在淡出）不擋手指 */
+  /* 減少動態效果（手機設定開「減少動態」的顧客）：動畫、過場都改成瞬間完成 */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
 </style>
 
 </head>
