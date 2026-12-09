@@ -5,6 +5,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 12-09 (18v) CSP：只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫（老闆 12-09 手機 ?csp=1 實測 LINE 登入／LINE Pay／信用卡都沒被擋）。改這行要跟下面 CSP_POLICY_ 一起改 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://api.bzhouse.tw https://*.line.me https://*.line-scdn.net https://*.line-apps.com; frame-src 'self' https://*.line.me; form-action 'self' https://core.newebpay.com https://ccore.newebpay.com; base-uri 'self'; object-src 'none'">
 <title>A-Bao溪湖培英店｜線上點餐</title>
 <style>
   :root {
@@ -893,9 +895,8 @@
 
 <script>
 // ===== 12-09 (18v) CSP（限制網頁只能連到指定網站；健檢 (18t) 的最後一層：就算有人塞了程式碼，資料也送不出去）=====
-// 現在是「測試開關」：網址加 ?csp=1 → 這支手機之後打開點餐頁都套 CSP（存在手機裡，LINE 登入轉回來也還在）；?csp=0 關掉。
-// 一般顧客沒加＝完全不套、跟原本一樣。測試中被擋的網址會在畫面最下面列出來（給老闆截圖）。
-// 老闆手機實測 LINE 登入、信用卡、LINE Pay 都過了，再改成 <head> 裡固定一行 meta、拿掉這段開關。
+// 12-09 老闆手機 ?csp=1 實測 LINE 登入、LINE Pay、信用卡都沒被擋 → 改成 <head> 固定一行 meta（所有顧客都套用）。
+// 下面的 CSP_POLICY_ 只是對照用（要跟 <head> 那行一樣）；開關改成「除錯用」：網址加 ?csp=1 → 這支手機被擋的網址會列在畫面下方黃框（給老闆截圖）；?csp=0 關掉。
 // 不在 <head> 加 <script>：產生正式部署檔.mjs 只換「第一個 <script 前面」的培英字樣（系統常識 L280）
 const CSP_POLICY_ = [
   "default-src 'self'",
@@ -914,10 +915,6 @@ const CSP_POLICY_ = [
     if (q === '1') localStorage.setItem('bz_csp_test', '1');
     if (q === '0') localStorage.removeItem('bz_csp_test');
     if (localStorage.getItem('bz_csp_test') !== '1') return;
-    const m = document.createElement('meta');
-    m.httpEquiv = 'Content-Security-Policy';
-    m.content = CSP_POLICY_;
-    document.head.appendChild(m);
     const seen = new Set();
     document.addEventListener('securitypolicyviolation', e => {
       const k = (e.effectiveDirective || e.violatedDirective || '') + ' ' + (e.blockedURI || '');
@@ -928,7 +925,7 @@ const CSP_POLICY_ = [
         box = document.createElement('div');
         box.id = 'csp-test-box';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:70px;z-index:99999;max-height:40vh;overflow:auto;background:#fff4d6;color:#7a4f00;border:2px solid #b97a00;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.5;';
-        box.textContent = '🧪 CSP 測試：下面這些被擋了（請截圖給 Claude）';
+        box.textContent = '🧪 CSP 除錯：下面這些被擋了（請截圖給 Claude）';
         document.body.appendChild(box);
       }
       const row = document.createElement('div');
