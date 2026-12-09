@@ -892,6 +892,52 @@
 </div>
 
 <script>
+// ===== 12-09 (18v) CSP（限制網頁只能連到指定網站；健檢 (18t) 的最後一層：就算有人塞了程式碼，資料也送不出去）=====
+// 現在是「測試開關」：網址加 ?csp=1 → 這支手機之後打開點餐頁都套 CSP（存在手機裡，LINE 登入轉回來也還在）；?csp=0 關掉。
+// 一般顧客沒加＝完全不套、跟原本一樣。測試中被擋的網址會在畫面最下面列出來（給老闆截圖）。
+// 老闆手機實測 LINE 登入、信用卡、LINE Pay 都過了，再改成 <head> 裡固定一行 meta、拿掉這段開關。
+// 不在 <head> 加 <script>：產生正式部署檔.mjs 只換「第一個 <script 前面」的培英字樣（系統常識 L280）
+const CSP_POLICY_ = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdnjs.cloudflare.com",   // 頁面本身的程式、LINE 登入元件、QR 碼程式庫
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com",   // 菜單／活動照片（自己圖庫）、LINE 大頭貼、舊雲端硬碟照片
+  "connect-src 'self' https://api.bzhouse.tw https://*.line.me https://*.line-scdn.net https://*.line-apps.com",   // 只能連自己的後端和 LINE 登入
+  "frame-src 'self' https://*.line.me",
+  "form-action 'self' https://core.newebpay.com https://ccore.newebpay.com",   // 信用卡／Apple Pay 只能送到藍新
+  "base-uri 'self'",
+  "object-src 'none'",
+].join('; ');
+(function cspTestSwitch_() {
+  try {
+    const q = new URLSearchParams(location.search).get('csp');
+    if (q === '1') localStorage.setItem('bz_csp_test', '1');
+    if (q === '0') localStorage.removeItem('bz_csp_test');
+    if (localStorage.getItem('bz_csp_test') !== '1') return;
+    const m = document.createElement('meta');
+    m.httpEquiv = 'Content-Security-Policy';
+    m.content = CSP_POLICY_;
+    document.head.appendChild(m);
+    const seen = new Set();
+    document.addEventListener('securitypolicyviolation', e => {
+      const k = (e.effectiveDirective || e.violatedDirective || '') + ' ' + (e.blockedURI || '');
+      if (seen.has(k)) return;
+      seen.add(k);
+      let box = document.getElementById('csp-test-box');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'csp-test-box';
+        box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:70px;z-index:99999;max-height:40vh;overflow:auto;background:#fff4d6;color:#7a4f00;border:2px solid #b97a00;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.5;';
+        box.textContent = '🧪 CSP 測試：下面這些被擋了（請截圖給 Claude）';
+        document.body.appendChild(box);
+      }
+      const row = document.createElement('div');
+      row.textContent = '・' + k;
+      box.appendChild(row);
+    });
+    window.__cspTest = true;
+  } catch (e) {}
+})();
 // 菜單CMS化Phase 1（2026-09-06）：CATALOG不再寫死在這裡，改成頁面載入時向雲端讀取（見下方loadMenuCmsData）。
 // 雲端資料是POS功能的完整版本(含「單點/三明治/其他」等只給店員現場用、不對外賣的分類)，
 // 顧客點餐頁載入後要濾掉這幾個分類，維持跟原本一樣只顯示可線上點的品項(見STAFF_ONLY_CATEGORIES)
