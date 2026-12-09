@@ -474,15 +474,15 @@
      視窗開關照舊只靠 class="open"（不改 JS）：打開用 @starting-style、關掉用 display allow-discrete；
      舊瀏覽器不支援就跟原本一樣瞬間開關，不會壞。按鈕按下縮一下（12-01）、購物車彈一下照舊。 */
   /* 只淡入背後的暗色（視窗本身不透明，滑上來時字是實的）；關掉時視窗往下一點＋一起淡掉。
-     12-09 動畫審查後調整：①背景和視窗同一組時間（開 .32s、關 .2s）、都用自訂曲線（開＝iOS 視窗曲線、關＝加速離開），不用內建 ease
+     12-09 動畫審查後調整：①背景和視窗同一組時間（開 .28s〔老闆定 .32→.28〕、關 .2s）、都用自訂曲線（開＝iOS 視窗曲線、關＝加速離開），不用內建 ease
      ②暗色背景改成 ::before 的透明度動畫（原本 background-color 每一格都要重畫整個畫面，舊手機可能卡） */
   @media (prefers-reduced-motion: no-preference) {
     .overlay { background-color: transparent; transition: display .2s allow-discrete; }
-    .overlay.open { transition: display .32s allow-discrete; }
+    .overlay.open { transition: display .28s allow-discrete; }
     .overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0.4); opacity: 0; transition: opacity .2s cubic-bezier(.3, 0, .8, .15); }
-    .overlay.open::before { opacity: 1; transition: opacity .32s cubic-bezier(.32, .72, 0, 1); }
+    .overlay.open::before { opacity: 1; transition: opacity .28s cubic-bezier(.32, .72, 0, 1); }
     .overlay > .sheet { transform: translateY(32px); opacity: 0; transition: transform .2s cubic-bezier(.3, 0, .8, .15), opacity .2s cubic-bezier(.3, 0, .8, .15); }
-    .overlay.open > .sheet { transform: none; opacity: 1; transition: transform .32s cubic-bezier(.32, .72, 0, 1), opacity 0s; }
+    .overlay.open > .sheet { transform: none; opacity: 1; transition: transform .28s cubic-bezier(.32, .72, 0, 1), opacity 0s; }
     @starting-style {
       .overlay.open::before { opacity: 0; }
       .overlay.open > .sheet { transform: translateY(100%); }
@@ -493,6 +493,23 @@
     @starting-style { #nav-toast { opacity: 0; translate: 0 8px; } }
   }
   .overlay:not(.open) { pointer-events: none; }   /* 關到一半（還在淡出）不擋手指 */
+  /* 12-09 動畫審查「可以更好」（老闆「13456 一次做完」）：③購物車彈一下 1.18 → 1.12 倍（後定義的同名 keyframes 蓋掉 12-01 那組）
+     ④滑動付款「點了沒滑」的提示晃動，內建 ease 換成自訂曲線 */
+  @keyframes cartBump1201 { 0% { scale: 1; } 40% { scale: 1.12; } 100% { scale: 1; } }
+  .slide-pay.nudge .slide-pay-knob { animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  /* ===== 訂單完成小打勾（12-09 老闆「6 做預覽」；動畫審查 Jhey：送出成功是一天一次的時刻）=====
+     只加樣式：「訂單完成」標題上方一個綠色圓圈彈出來（.42s），接著白色勾勾從左畫到右（.32s）。
+     #confirm-view 由程式切 display:block，每次出現都重播；開「減少動態」的顧客直接看到完整的勾 */
+  #confirm-view h2 { position: relative; padding-top: 68px; margin-top: 4px; }
+  #confirm-view h2::before, #confirm-view h2::after { content: ''; position: absolute; top: 0; left: 50%; width: 56px; height: 56px; margin-left: -28px; }
+  #confirm-view h2::before { border-radius: 50%; background: #2e7d32; }
+  #confirm-view h2::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 30px no-repeat; }
+  @keyframes okPop1209 { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes okDraw1209 { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: no-preference) {
+    #confirm-view h2::before { animation: okPop1209 .42s cubic-bezier(.34, 1.4, .64, 1) both; }
+    #confirm-view h2::after { animation: okDraw1209 .32s cubic-bezier(.65, 0, .35, 1) .22s both; }
+  }
   /* 減少動態效果（手機設定開「減少動態」的顧客）：動畫、過場都改成瞬間完成 */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
@@ -1307,7 +1324,7 @@ function continueToPayAfterReg_() {
     if (agree && agree.checked) { goToPayment_(); return; }
     const row = document.getElementById('agree-terms-row');
     if (!row) return;
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.scrollIntoView({ block: 'center', behavior: scrollBehavior_() });
     row.style.transition = 'background 0.3s'; row.style.background = '#fff4d6'; row.style.borderRadius = '8px';
     setTimeout(() => { row.style.background = ''; }, 2500);
   }, 350);
@@ -1849,6 +1866,8 @@ function loadCartSession() {
 }
 
 let catJumpSeq_ = 0;   // 11-22 (19b) 分類跳轉後的對齊：顧客自己滑了就取消
+// 12-09 動畫審查 ①：手機開「減少動態效果」的顧客，捲到某處直接跳過去（不平滑捲）；4 處 scrollIntoView 共用
+function scrollBehavior_() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; }
 function goToCategory(i) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('#category-list .cat-list-item').forEach(b => b.classList.remove('active'));
@@ -1858,7 +1877,7 @@ function goToCategory(i) {
   // 11-22 (19b)：照上面固定的店名列＋分類列實際高度留空，標題不被蓋住（手機寬度不同、分類列高度不同）
   const top = tabsEl ? tabsEl.getBoundingClientRect().bottom : 0;
   if (top > 0) sec.style.scrollMarginTop = Math.ceil(top + 8) + 'px';
-  sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+  sec.scrollIntoView({behavior: scrollBehavior_(), block: 'start'});
   // 跳很遠時沿路照片才載入、頁面變長，停下來會偏掉：停下後再對齊（顧客自己開始滑就不動）
   const jump = ++catJumpSeq_, want = top > 0 ? Math.ceil(top + 8) : 0;
   const stop = () => { catJumpSeq_++; };
@@ -3092,7 +3111,7 @@ function otherNeedsReady_() {
   if (!otherNeedsOptions_().length || otherNeedsNone || otherNeedsChosen_().length) return true;
   alert('請選擇「其他需求」，不需要的話請勾「無須加價購」');
   const box = document.getElementById('otherneeds-box');
-  if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.style.borderColor = '#c0392b'; }
+  if (box) { box.scrollIntoView({ behavior: scrollBehavior_(), block: 'center' }); box.style.borderColor = '#c0392b'; }
   return false;
 }
 // 揪團：其他需求當成自己的品項(帶x2)送進揪團，金額後端會照後台價重算
@@ -4213,7 +4232,7 @@ function flagMissingGroup_(gk) {
     : document.querySelector('#item-modal-groups [data-gkey="' + gk + '"]') || [...document.querySelectorAll('#item-modal-groups [data-gkey]')].find(e => isComboDrink_(e.dataset.gkey));
   if (!box) return;
   box.style.outline = '2px solid #c0392b'; box.style.outlineOffset = '4px'; box.style.borderRadius = '8px';
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.scrollIntoView({ behavior: scrollBehavior_(), block: 'center' });
   const clear = () => { box.style.outline = ''; box.removeEventListener('change', clear); box.removeEventListener('click', clear); };
   box.addEventListener('change', clear); box.addEventListener('click', clear);
 }
