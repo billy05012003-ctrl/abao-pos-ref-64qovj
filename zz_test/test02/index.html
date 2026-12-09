@@ -2700,6 +2700,8 @@ function registerNewMember(phone) {
 function escapeHtml_(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+// 12-09 健檢 (18t)：後台填的分類說明（現有資料用 <br> 換行）→ 先全部轉義，只把 <br> 換回來
+function safeNoteHtml_(s) { return escapeHtml_(s).replace(/&lt;br\s*\/?&gt;/gi, '<br>'); }
 
 // ---------------------------------------------------------------
 // 會員等級與專屬好禮說明頁（2026-09-16新增）：資料即時來自memberTierData+ALL_PROMOS，
@@ -3321,7 +3323,7 @@ function renderMenu() {
     if (catNote) {
       const noteEl = document.createElement('div');
       noteEl.style.cssText = 'font-size:0.78rem;color:var(--muted);margin:-6px 0 12px;';
-      noteEl.innerHTML = catNote;
+      noteEl.innerHTML = safeNoteHtml_(catNote);   // 12-09 健檢 (18t)：說明只放行 <br>，其他標籤當文字
       section.appendChild(noteEl);
     }
 
@@ -3390,10 +3392,10 @@ function buildMenuItemCard_(cat, i, item, j, vegCopy) {
       else priceLabel = `$${item.price}`;
 
       div.innerHTML = `
-        <img class="thumb" src="${item.photoUrl || (IMG_BASE + encodeURIComponent(shortName) + '/' + encodeURIComponent(imgSafeName(item.name)) + '.jpg')}" alt="" loading="lazy" onerror="this.style.display='none'">
+        <img class="thumb" src="${escapeHtml_(item.photoUrl || (IMG_BASE + encodeURIComponent(shortName) + '/' + encodeURIComponent(imgSafeName(item.name)) + '.jpg'))}" alt="" loading="lazy" onerror="this.style.display='none'">
         <div class="info">
-          <div class="name">${item.name}${!vegCopy && item.veg ? '<span class="veg-item-badge">🌱素</span>' : ''}</div>
-          <div class="price">${priceLabel}</div>
+          <div class="name">${escapeHtml_(item.name)}${!vegCopy && item.veg ? '<span class="veg-item-badge">🌱素</span>' : ''}</div>
+          <div class="price">${escapeHtml_(priceLabel)}</div>
         </div>
         <div class="actions">
           <button class="add" data-key="${key}" aria-label="${menuPriceBtn_(item).aria}">${menuPriceBtn_(item).html}</button>
@@ -3630,7 +3632,7 @@ function chunkNameForWrap(name) {
   const chars = [...name];
   let out = '';
   for (let i = 0; i < chars.length; i += 2) {
-    out += `<span style="white-space:nowrap">${chars.slice(i, i + 2).join('')}</span>`;
+    out += `<span style="white-space:nowrap">${escapeHtml_(chars.slice(i, i + 2).join(''))}</span>`;
   }
   return out;
 }
@@ -3643,7 +3645,7 @@ function renderOptionGroup(container, gKey) {
   wrap.style.marginTop = '12px';
   wrap.dataset.gkey = gKey;   // 套餐分步驟(2026-09-27)用來決定每一步顯示哪些群組
   if (gKey === 'drink_topping') wrap.id = 'option-group-drink_topping'; // 供尺寸切換時定位重繪
-  wrap.innerHTML = `<div style="font-size:0.85rem;color:var(--muted);margin-bottom:4px;">${g.label}${g.required ? ' <span class=\"req-pill\">⚠ 必選</span>' : ''}</div>`;
+  wrap.innerHTML = `<div style="font-size:0.85rem;color:var(--muted);margin-bottom:4px;">${escapeHtml_(g.label)}${g.required ? ' <span class=\"req-pill\">⚠ 必選</span>' : ''}</div>`;
   const optWrap = document.createElement('div');
   // 部分選項只在特定尺寸才有賣（例如茶珠只有L），依目前已知尺寸過濾掉不適用的選項
   const sizeForFilter = (currentModal.comboDrinkSize != null && currentModal.comboDrinkSize !== '') ? currentModal.comboDrinkSize.toUpperCase() : currentModal.size;
@@ -3686,7 +3688,7 @@ function renderOptionGroup(container, gKey) {
     const optThumb = `<img src="${IMG_BASE}${encodeURIComponent(optCatShort)}/${encodeURIComponent(imgSafeName(opt.name))}.jpg" alt="" loading="lazy" onerror="this.style.display='none'" style="width:32px;height:32px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;">`;
     // 多欄排版時名稱以2字為單位包成不可拆的區塊，換行只會發生在區塊之間(例如"不醬只胡"→"不醬"/"只胡")，
     // 不會再出現斷成"不醬只"+單一孤字"胡"這種奇怪的斷點；名稱夠短能塞進一行時仍會維持單行
-    const displayName = cols === 1 ? opt.name : chunkNameForWrap(opt.name);
+    const displayName = cols === 1 ? escapeHtml_(opt.name) : chunkNameForWrap(opt.name);
     if (unavailStatus) label.style.opacity = '0.5';
     const unavailLabel = unavailStatus ? `<span style="color:#A32D2D;font-size:0.72rem;">（${unavailStatus === '永久下架' ? '已下架' : '本日售完'}）</span>` : '';
     if (opt.priceM != null || opt.priceL != null) {
@@ -3694,7 +3696,7 @@ function renderOptionGroup(container, gKey) {
       const sizeParts = [];
       if (opt.priceM != null) sizeParts.push(`M +$${opt.priceM}`);
       if (opt.priceL != null) sizeParts.push(`L +$${opt.priceL}`);
-      label.innerHTML = `${optThumb}<input type="${inputType}" name="${gKey}" value="${opt.name}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${unavailLabel}<span class="opt-price"><br><span style="margin-left:20px;color:var(--muted);font-size:0.76rem;">${sizeParts.join('　')}</span></span>`;
+      label.innerHTML = `${optThumb}<input type="${inputType}" name="${gKey}" value="${escapeHtml_(opt.name)}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${unavailLabel}<span class="opt-price"><br><span style="margin-left:20px;color:var(--muted);font-size:0.76rem;">${sizeParts.join('　')}</span></span>`;
     } else {
       // 價格包在.opt-price：套餐分步驟裡「點了才顯示價格」(見.wiz-hide-price)，一般單點照常顯示
       let priceLabel = opt.price ? `<span class="opt-price"> ${opt.price < 0 ? '-$' + Math.abs(opt.price) : '+$' + opt.price}</span>` : '';
@@ -3704,7 +3706,7 @@ function renderOptionGroup(container, gKey) {
         const parts = cdp.single != null ? (cdp.single ? ['+$' + cdp.single] : []) : ['m', 'l'].filter(sz => cdp[sz] != null).map(sz => sz.toUpperCase() + ' +$' + cdp[sz]);
         if (parts.length) priceLabel = `<span class="opt-price"> ${parts.join('／')}</span>`;
       }
-      label.innerHTML = `${optThumb}<input type="${inputType}" name="${gKey}" value="${opt.name}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${priceLabel}${unavailLabel}`;
+      label.innerHTML = `${optThumb}<input type="${inputType}" name="${gKey}" value="${escapeHtml_(opt.name)}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${priceLabel}${unavailLabel}`;
     }
     optWrap.appendChild(label);
     if (autoCheck) currentModal.groups[gKey] = [opt.name];
