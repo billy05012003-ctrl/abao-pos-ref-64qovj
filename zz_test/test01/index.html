@@ -439,6 +439,34 @@
   .drink-pill-1201 { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--brand); background: #fff4ec; text-decoration: none; line-height: 1.5; transition: scale .08s, filter .08s; }
   .drink-pill-1201:active { scale: .96; filter: brightness(.92); }
   @media (prefers-reduced-motion: reduce) { .breath-1201, #agree-terms-row, #group-agree-row { animation: none !important; } }
+
+  /* ===== 改版第 1 輪（12-09 老闆定；設計範本庫/_試做/點餐頁_1209/融合清單_點餐頁改版.md 第二段①②③、第六段）=====
+     只在最後加覆蓋：不改上面原有規則、HTML、id、JS、算價（K9）。撤回＝整段刪掉重新產生部署檔。
+     ③ 顏色：灰字 #888 → #6e6a65（白底對比約 3.5 → 5.3）；狀態標籤字加深，底色和意思（M3）不變 */
+  :root { --muted: #6e6a65; }
+  .mo-st.warn { color: #9c5200; }
+  .mo-st.off { color: #6e6a65; }
+  /* ① 字型層次 */
+  section.category h2 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 12px; }
+  .item .name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+  .item .price { font-size: 0.88rem; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  nav#tabs button { font-size: 0.85rem; padding: 8px 14px; min-height: 36px; }
+  .item button.add { font-size: 0.85rem; font-weight: 600; padding: 9px 16px; min-height: 38px; }
+  /* ② 間距節奏（店名列 K1 不動） */
+  nav#tabs { gap: 8px; }
+  section.category { margin-bottom: 28px; }
+  .item { padding: 14px; gap: 12px; margin-bottom: 10px; border-color: rgba(214, 196, 178, 0.55); box-shadow: 0 1px 2px rgba(60, 40, 20, 0.04), 0 6px 16px -12px rgba(60, 40, 20, 0.18); }
+  .item .thumb { width: 64px; height: 64px; border-radius: 10px; }
+  /* 會員好康／我的訂單：字和按鈕放大（第六段） */
+  .hp-bn .w { font-size: 0.78rem; }
+  .hp-sm .tx { font-size: 0.8rem; }
+  .mo-note { font-size: 0.8rem; }
+  .mo-tag { font-size: 0.74rem; }
+  .mo-st { font-size: 0.78rem; }
+  .mo-items { font-size: 0.9rem; }
+  .hp-btn, .mo-btn { min-height: 38px; }
+  .mo-tabs button { min-height: 40px; }
+  #home-tabbar button { font-size: 0.75rem; }
 </style>
 
 </head>
