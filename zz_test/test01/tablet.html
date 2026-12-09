@@ -858,7 +858,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.19.0","b":46};
+const POS_VERSION_ = {"v":"1.19.1","b":47};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1597,6 +1597,7 @@ function openPosManageOverlay() {
   loadPosStaffForOpenSelect_();
 }
 function closePosManageOverlay() {
+  rptIdleStop_();   // 12-09 健檢 B
   document.getElementById('pos-manage-overlay').classList.remove('open');
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
@@ -1611,7 +1612,7 @@ function pmgOpen_(name) {
   if (name === 'log') loadRegisterLog();
   if (name === 'ver') loadPmgCfgStatus_();
   if (name === 'printer') prnLoad_();
-  if (name === 'report') loadTabReport_();
+  if (name === 'report') { loadTabReport_(); rptIdleArm_(); } else rptIdleStop_();   // 12-09 健檢 B：報表 2 分鐘沒人碰自動關
   if (name === 'einv') loadPmgEinv_();
   if (name === 'aftercare') loadAftercare_();
 }
@@ -1776,14 +1777,44 @@ function loadReport_() {
   if (to < from) { msg.textContent = '結束日要在開始日之後'; return; }
   const seq = ++rptSeq_;
   msg.textContent = '載入中...';
-  Promise.all([apiGet({ action: 'reportRows', storeId: STORE_ID, from, to }), apiGet({ action: 'reportItems', storeId: STORE_ID, from, to })]).then(([a, b]) => {
+  // 12-09 健檢：「今天」不帶日期＝用伺服器的今天（平板時鐘不準也不會差一天），回來後日期欄改成伺服器回的日期
+  const today = !!document.querySelector('#pmg-sub-report .rpt-presets button.active[data-p="today"]');
+  const q = today ? {} : { from, to };
+  Promise.all([apiGet({ action: 'reportRows', storeId: STORE_ID, ...q }), apiGet({ action: 'reportItems', storeId: STORE_ID, ...q })]).then(([a, b]) => {
     if (seq !== rptSeq_) return;   // 連按查詢只畫最後一次
-    if (!a || a.status !== 'ok') { msg.textContent = (a && a.message) || '讀取失敗'; return; }
+    if (!a || a.status !== 'ok') { rptClear_(); msg.textContent = (a && a.message) || '讀取失敗'; return; }
+    document.getElementById('rpt-from').value = a.from; document.getElementById('rpt-to').value = a.to;
     rptData_ = a; rptItems_ = (b && b.status === 'ok') ? b.items : [];
     msg.textContent = (a.from === a.to ? a.from : a.from + ' ～ ' + a.to) + '｜營業日照取餐日、時段照下單時間；待付款、待收款、沒付成就作廢的單不算進營收'
       + ((b && b.status === 'ok') ? '' : '｜品項排行讀取失敗');
     renderRptSales_(); renderRptPay_();
-  }).catch(() => { if (seq === rptSeq_) msg.textContent = '連線失敗，請稍後再試'; });
+  }).catch(() => { if (seq === rptSeq_) { rptClear_(); msg.textContent = '連線失敗，請稍後再試'; } });
+}
+// 12-09 健檢第 11 項（老闆選 B）：報表開著 2 分鐘沒人碰就自動關掉 POS管理，數字清掉、店長 PIN 也作廢（不然 5 分鐘內別人點開不用 PIN）
+//   後端 reportRows 只認平板通行證、PIN 只擋畫面；平板 v1.19.0 起看得到任何日期，所以店長看完忘了關要自己關
+const RPT_IDLE_MS_ = 2 * 60000;
+let rptIdleTimer_ = null, rptIdleHooked_ = false;
+function rptIdleArm_() {
+  if (!rptIdleHooked_) {   // 第一次打開報表才掛：在 POS管理 視窗裡點、捲、打字都算有人在用
+    rptIdleHooked_ = true;
+    const ov = document.getElementById('pos-manage-overlay');
+    ['pointerdown', 'keydown', 'scroll', 'input', 'change'].forEach(ev => ov.addEventListener(ev, () => { if (pmgCurrent_ === 'report') rptIdleArm_(); }, { capture: true, passive: true }));
+  }
+  clearTimeout(rptIdleTimer_); rptIdleTimer_ = setTimeout(rptIdleClose_, RPT_IDLE_MS_);
+}
+function rptIdleStop_() { clearTimeout(rptIdleTimer_); rptIdleTimer_ = null; }
+function rptIdleClose_() {
+  rptIdleTimer_ = null;
+  if (pmgCurrent_ !== 'report' || !document.getElementById('pos-manage-overlay').classList.contains('open')) return;
+  rptClear_(); document.getElementById('rpt-msg').textContent = '';
+  posPermSession_ = null;
+  pmgOpen_(null); closePosManageOverlay();
+}
+// 12-09 健檢：查詢失敗時把上一次的數字清掉，免得看成新選的日期的數字
+function rptClear_() {
+  rptData_ = null; rptItems_ = [];
+  ['rpt-cards', 'rpt-cards-note', 'rpt-adj', 'rpt-chart', 'rpt-rank-qty', 'rpt-rank-amount', 'rpt-bar-src', 'rpt-bar-ch', 'rpt-sales-cols', 'rpt-sales-table', 'rpt-pay-methods', 'rpt-pay-table']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
 }
 function rptAgg_(rows) {
   const a = { net: 0, disc: 0, n: 0, voidAmt: 0, voidN: 0, refAmt: 0, refN: 0, unsAmt: 0, unsN: 0 };
