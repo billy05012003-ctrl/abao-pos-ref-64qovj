@@ -791,7 +791,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.17.1","b":43};
+const POS_VERSION_ = {"v":"1.17.2","b":44};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4129,7 +4129,10 @@ function goToPosCategory(i) {
       card.onclick = () => {   // 11-16 (2n)
         posAutoNewOrder_();
         openPosItemModal(cat, key, item);
-        if (posQuickAddable_(cat, item)) { confirmAddToPosCart(); card.classList.remove('quick-added'); void card.offsetWidth; card.classList.add('quick-added'); }   // 11-22 (19u)
+        if (posQuickAddable_(cat, item)) {   // 11-22 (19u)
+          const lk = confirmAddToPosCart(); card.classList.remove('quick-added'); void card.offsetWidth; card.classList.add('quick-added');
+          if (lk && posQuickStayable_(cat, item)) posQuickStay_(lk);   // 12-09 加完留著可勾
+        }
       };
     }
     grid.appendChild(card);
@@ -4142,6 +4145,58 @@ function goToPosCategory(i) {
 function posQuickAddable_(cat, item) {
   if ((item.price_m && item.price_l) || item.price_alt || item.price_set) return false;
   return !groupsForCategory(cat, item.name).some(gk => { const g = OPTION_GROUPS[gk]; return g && g.required && !(g.type === 'single' && g.options.length === 1); });
+}
+// 12-09 老闆：(19u) 點一下直接加之後，右邊客製化欄原本馬上清空＝選填加料（例：法包「加蛋」）整格看不到，要找訂單上的「變更」。
+//   改成「加完留著可勾」：照樣一點就加 1 份，右邊留著剛加那一份的選項；勾選＝直接改那一份（那一行有 2 份以上就分 1 份出來改，
+//   不會整行都變），不用加料就直接點下一樣（右邊換成下一樣，勾選不會帶過去）。有套餐飲料／小杯飲料的不留（要跳飲料小視窗）
+function posQuickStayable_(cat, item) {
+  const gs = groupsForCategory(cat, item.name).filter(gk => OPTION_GROUPS[gk]);
+  return gs.length > 0 && !gs.some(gk => isComboDrink_(gk) || gk === 'small_drink');
+}
+function posGroupsSig_(groups) {   // 只比有勾的，順序不影響
+  return JSON.stringify(Object.keys(groups || {}).filter(k => (groups[k] || []).length).sort().map(k => [k, groups[k].slice().sort()]));
+}
+let posQuickTimer_ = null;
+function posQuickStay_(lineKey) {
+  const line = posCart.find(c => c.lineKey === lineKey);
+  if (!line || !line.edit) return;
+  editPosCartLine(lineKey);
+  const m = currentPosModal;
+  if (!m) return;
+  m.quickLineKey = lineKey;
+  const title = document.getElementById('pos-item-modal-title');
+  title.innerHTML = escapeHtml_(line.edit.itemName) + ' <span style="font-size:0.75rem;color:#2e7d32;font-weight:normal;white-space:nowrap;">✓ 已加入訂單</span>';
+  const hint = document.createElement('div');
+  hint.style.cssText = 'font-size:0.78rem;color:var(--muted);margin:0 0 6px;';
+  hint.textContent = line.qty > 1 ? `要加料直接勾：只改剛加的這 1 份（訂單上這項共 ${line.qty} 份）；不用就點下一樣` : '要加料直接勾，會改剛加的這一份；不用就點下一樣';
+  title.parentNode.insertAdjacentElement('afterend', hint);
+  const qtyEl = document.getElementById('pos-item-modal-qty');
+  if (qtyEl && qtyEl.parentNode) qtyEl.parentNode.style.display = 'none';   // 份數在訂單上用 ＋／－ 改
+  const btn = document.querySelector('#pos-col-detail button.btn-primary');
+  if (btn) { btn.innerHTML = '完成　<span id="pos-item-modal-total"></span>'; updatePosItemModalTotal(); btn.onclick = () => { if (posQuickApply_()) closePosItemModal(); }; }
+  // click 之後才輪到各選項自己的 change（更新 currentPosModal.groups）；單選再點一次取消也是 setTimeout(0) 才清，所以晚一點再套用
+  document.getElementById('pos-item-modal-groups').addEventListener('click', () => {
+    clearTimeout(posQuickTimer_);
+    posQuickTimer_ = setTimeout(posQuickApply_, 30);
+  });
+}
+function posQuickApply_() {
+  const m = currentPosModal;
+  if (!m || !m.quickLineKey) return false;
+  const line = posCart.find(c => c.lineKey === m.quickLineKey);
+  if (!line || !line.edit) { closePosItemModal(); return false; }   // 那一行已經從訂單刪掉了
+  const note = document.getElementById('pos-item-modal-note').value.trim();
+  if (posGroupsSig_(m.groups) === posGroupsSig_(line.edit.groups) && note === (line.edit.note || '')) return true;   // 沒改
+  for (const gk of groupsForCategory(m.cat, m.item.name)) {
+    const g = OPTION_GROUPS[gk];
+    if (g && g.required && !(m.groups[gk] || []).length) { alert('「' + g.label + '」要選一個'); posQuickStay_(line.lineKey); return false; }
+  }
+  m.qty = 1;
+  if (line.qty > 1) { line.qty -= 1; line.edit.qty = line.qty; m.editingLineKey = null; }   // 分 1 份出來改
+  else m.editingLineKey = line.lineKey;
+  const newKey = confirmAddToPosCart();
+  if (newKey) posQuickStay_(newKey);
+  return !!newKey;
 }
 // 大麥POS參考版面：點品項不跳彈窗，直接在右側「客製化」欄位就地展開
 function openPosItemModal(cat, key, item) {
@@ -4719,6 +4774,7 @@ function confirmAddToPosCart() {
   }
   closePosItemModal();
   renderPosCart();
+  return lineKey;   // 12-09 加完留著可勾：要知道剛加的是哪一行
 }
 
 // 點訂單上的品項 → 打開客製化畫面並還原當初的選擇(2026-09-27)。沒有快照的列(自動加購/活動飲品升級換過的)不能這樣改
