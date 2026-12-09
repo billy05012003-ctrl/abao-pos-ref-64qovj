@@ -27,6 +27,12 @@
   .pos-col-categories { width:130px; flex:none; background:#faf6f1; border-right:1px solid var(--border); padding:6px; }
   .pos-cat-btn { display:block; width:100%; text-align:left; border:none; background:none; padding:10px 8px; font-size:0.83rem; border-radius:8px; cursor:pointer; margin-bottom:2px; color:#333; }
   .pos-cat-btn.active { background:var(--brand); color:#fff; font-weight:600; }
+  /* 12-09 SQL 86 單品／飲品大標籤：左上凍結（上下架管理、優惠券）、大標籤、中間凍結的分類小標籤（跟左上同一條線起頭） */
+  .pos-cat-frozen { position:sticky; top:-6px; z-index:3; background:#faf6f1; margin:-6px -6px 6px; padding:6px 6px 4px; border-bottom:1px solid var(--border); }
+  .pos-cat-big { text-align:center; font-size:1rem; font-weight:700; border:1px solid var(--border) !important; background:#fff; padding:12px 6px; margin-bottom:6px; }
+  .pos-grp-tabs { position:sticky; top:-10px; z-index:3; background:var(--bg); margin:-10px -10px 10px; padding:6px 10px 8px; border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; gap:6px; }
+  .pos-grp-tab { border:1px solid var(--border); background:#fff; border-radius:8px; padding:8px 12px; font-size:0.85rem; cursor:pointer; color:#333; }
+  .pos-grp-tab.active { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
   .pos-col-items { flex:1 1 auto; min-width:180px; border-right:1px solid var(--border); }
   .pos-item-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; align-content:start; }
   .pos-grid-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; }
@@ -791,7 +797,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.17.2","b":44};
+const POS_VERSION_ = {"v":"1.18.0","b":45};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3461,6 +3467,8 @@ function comboOnlyGroupsFor(cat, itemName) {
 const MENU_CMS_CACHE_KEY = 'abao_pos_menu_cms_cache_v1';
 let ITEM_GROUPS_MAP = {};
 let ITEM_MAX_SELECT_MAP = {};
+let POS_SINGLE_CATS_ = [], POS_DRINK_CATS_ = [];   // 12-09 SQL 86：平板「單品」「飲品」大標籤底下的分類
+const POS_GROUP_LAST_ = {};   // 每個大標籤上次看的分類
 // 12-01 多選最多選幾項（同點餐頁 maxSelectFor_、後端 pricing.js maxOf）：這道餐自己有設就用它的，沒有才用群組的；都沒有＝不限
 function posMaxSelectFor_(gKey) {
   const g = OPTION_GROUPS[gKey];
@@ -3518,6 +3526,8 @@ function applyMenuCmsData_(data) {
   ITEM_GROUPS_MAP = data.itemGroups;
   ITEM_COMBO_GROUPS_MAP = data.itemComboGroups || {};
   ITEM_MAX_SELECT_MAP = data.itemMaxSelect || {};   // 12-01 品項自己的「最多選幾項」（多店化 SQL 65）
+  POS_SINGLE_CATS_ = Array.isArray(data.singleCategories) ? data.singleCategories : [];   // 12-09 SQL 86 平板單品分類
+  POS_DRINK_CATS_ = Array.isArray(data.drinkCategories) ? data.drinkCategories : [];
   rebuildDrinkComboDerivedData_();
 }
 
@@ -3660,7 +3670,16 @@ function renderPosMenu() {
   manageBtn.style.cssText = 'color:var(--brand);font-weight:700;border-bottom:1px solid var(--border);margin-bottom:6px;padding-bottom:10px;';
   manageBtn.textContent = '⚙ 上下架管理';
   manageBtn.onclick = openPosLocalItemStatusManager;
-  catCol.appendChild(manageBtn);
+  // 12-09 老闆（SQL 86）：後台有勾「單品」的分類＝左邊改成「單品」「飲品」兩個大標籤＋其他分類照舊；
+  //   上下架管理、優惠券凍結在左邊最上面（往下捲不會被捲走）。沒勾任何單品＝版面照舊
+  const grouped = posGroupedLayout_();
+  let topBox = catCol;
+  if (grouped) {
+    topBox = document.createElement('div');
+    topBox.className = 'pos-cat-frozen';
+    catCol.appendChild(topBox);
+  }
+  topBox.appendChild(manageBtn);
   // 「優惠券」涵蓋全部門市活動折抵/加價按鈕，2026-09-03改成分類瀏覽（不嵌在購物車欄位）；
   // 11-22 (19n)：原本排在約 27 個分類最下面要捲很久，移到最上面（上下架管理下面）
   const discountBtn = document.createElement('button');
@@ -3669,9 +3688,26 @@ function renderPosMenu() {
   discountBtn.style.cssText = 'color:var(--brand);font-weight:700;';
   discountBtn.textContent = '🎟 優惠券';
   discountBtn.onclick = () => goToPosDiscountCategory();
-  catCol.appendChild(discountBtn);
+  topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
+  if (grouped) {
+    ['single', 'drink'].forEach(g => {
+      const first = cats.findIndex(c => posCatGroupOf_(c) === g);
+      if (first < 0) return;
+      const big = document.createElement('button');
+      big.id = 'pos-cat-btn-grp-' + g;
+      big.className = 'pos-cat-btn pos-cat-big';
+      big.textContent = g === 'single' ? '單品' : '飲品';
+      // 回到這一類上次看的分類（後台改上下架後重畫也停在同一個小標籤）
+      big.onclick = () => { const k = POS_GROUP_LAST_[g]; goToPosCategory(k != null && cats[k] && posCatGroupOf_(cats[k]) === g ? k : first); };
+      catCol.appendChild(big);
+    });
+    const sep = document.createElement('div');
+    sep.style.cssText = 'height:1px;background:var(--border);margin:6px 2px;';
+    catCol.appendChild(sep);
+  }
   cats.forEach((cat, i) => {
+    if (grouped && posCatGroupOf_(cat)) return;   // 收進大標籤的不在左邊另列
     const btn = document.createElement('button');
     btn.id = 'pos-cat-btn-' + i;
     btn.className = 'pos-cat-btn';
@@ -4074,13 +4110,40 @@ function updateMobileCartBar() {
   document.getElementById('pos-mobile-cart-total').textContent = '$' + total;
 }
 
+// 12-09 SQL 86：分類屬於哪個大標籤（'single'／'drink'／null）；只有後台勾了單品才分組（沒勾＝版面照舊，飲料也照舊一類一格）
+function posGroupedLayout_() { return POS_SINGLE_CATS_.some(c => Object.prototype.hasOwnProperty.call(CATALOG, c)); }
+function posCatGroupOf_(cat) {
+  if (!posGroupedLayout_()) return null;
+  if (POS_DRINK_CATS_.includes(cat)) return 'drink';
+  if (POS_SINGLE_CATS_.includes(cat)) return 'single';
+  return null;
+}
+// 大標籤底下的分類小標籤（凍結在中間最上面，跟左邊「上下架管理」同一條線起頭＝老闆選 B）
+function posGroupTabs_(g, activeIdx) {
+  const cats = Object.keys(CATALOG);
+  const bar = document.createElement('div');
+  bar.className = 'pos-grp-tabs';
+  cats.forEach((c, i) => {
+    if (posCatGroupOf_(c) !== g) return;
+    const t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'pos-grp-tab' + (i === activeIdx ? ' active' : '');
+    t.textContent = shortCatName(c);
+    t.onclick = () => goToPosCategory(i);
+    bar.appendChild(t);
+  });
+  return bar;
+}
 function goToPosCategory(i) {
   document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('pos-cat-btn-' + i).classList.add('active');
-
   const cat = Object.keys(CATALOG)[i];
+  const grp = posCatGroupOf_(cat);
+  if (grp) { POS_GROUP_LAST_[grp] = i; document.getElementById('pos-cat-btn-grp-' + grp).classList.add('active'); }
+  else document.getElementById('pos-cat-btn-' + i).classList.add('active');
+
   const itemsCol = document.getElementById('pos-col-items');
   itemsCol.innerHTML = '';
+  if (grp) itemsCol.appendChild(posGroupTabs_(grp, i));
   // 切換分類時，右側客製化欄位如果還停留在上一個品項的內容要清掉，避免跟新分類的品項對不上
   document.getElementById('pos-col-detail').innerHTML = '<div class="pos-detail-empty">請選擇品項</div>';
   currentPosModal = null;
@@ -5327,7 +5390,7 @@ function tryApplyItemStatus_() {
   itemStatusDirty_ = false;
   // 只重畫一般品項分類（優惠券、快速出單不重畫：快速出單打到一半的金額會被清掉；那兩頁也不顯示售完）
   const activeBtn = document.querySelector('.pos-cat-btn.active');
-  if (activeBtn && /^pos-cat-btn-\d+$/.test(activeBtn.id)) activeBtn.click();
+  if (activeBtn && /^pos-cat-btn-(\d+|grp-\w+)$/.test(activeBtn.id)) activeBtn.click();   // 12-09 單品／飲品大標籤也重畫（停在同一個小標籤）
 }
 setInterval(pollPosItemStatus_, CFG_POLL_MS);
 setInterval(tryApplyItemStatus_, 10000);
