@@ -6,6 +6,9 @@
 <head><meta name="robots" content="noindex, nofollow">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<!-- 12-09 平板殼健檢 K20：只准自己網域的網頁內嵌（出單模組 print_tablet_fully.html）。BZ POS 殼的藍牙功能每個內嵌網頁都叫得到，
+     別人的網頁嵌不進來就叫不到；GitHub Pages 不能設標頭，用 meta。之後真的要嵌第三方網頁，要加進這裡的白名單 -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
 <title>POS功能（店家端）</title>
 <style>
   :root { --brand: #e8632c; --bg: #f5f5f5; --muted: #666; --border: #dcc6b3; --card: #fff; }   /* 11-22 (19x) 灰字 #888→#666、框線 #eee0d4→#dcc6b3 加深，店裡光線下看得清楚 */
@@ -788,7 +791,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.17.0","b":42};
+const POS_VERSION_ = {"v":"1.17.1","b":43};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
