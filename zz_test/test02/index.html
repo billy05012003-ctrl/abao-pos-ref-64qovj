@@ -717,8 +717,8 @@
 
 <footer id="site-footer" style="text-align:center; font-size:0.8rem; color:var(--muted); line-height:1.8; padding:18px 16px 8px;">
   <div><a href="info.html" style="color:var(--brand-dark);">商店資訊</a>　|　<a href="info.html#refund" style="color:var(--brand-dark);">退款政策</a>　|　<a href="info.html#privacy" style="color:var(--brand-dark);">隱私權政策</a>　|　<a href="info.html#terms" style="color:var(--brand-dark);">服務條款</a></div>
-  <div><span style="white-space:nowrap;"><span data-store="displayName">測試二號店</span>（<span data-store="legalName"></span></span>　<span style="white-space:nowrap;">統一編號 <span data-store="taxId"></span>）</span></div>
-  <div><span style="white-space:nowrap;" data-store="address"></span>　<span style="white-space:nowrap;">客服電話 <span data-store="servicePhone"></span></span></div>
+  <div><span style="white-space:nowrap;"><span data-store="displayName">測試二號店</span><span data-store-hide="legalName|taxId">（</span><span data-store-hide="legalName"><span data-store="legalName"></span></span></span><span data-store-hide="legalName&amp;taxId">　</span><span style="white-space:nowrap;"><span data-store-hide="taxId">統一編號 <span data-store="taxId"></span></span><span data-store-hide="legalName|taxId">）</span></span></div>
+  <div><span style="white-space:nowrap;" data-store="address"></span><span data-store-hide="address&amp;servicePhone">　</span><span style="white-space:nowrap;" data-store-hide="servicePhone">客服電話 <span data-store="servicePhone"></span></span></div>
 </footer>
 
 <nav id="home-tabbar">
@@ -1063,6 +1063,11 @@ function applyStoreProfile_(p) {
   const prof = STORE_PROFILE_;
   if (!prof && STORE_ID === 'meibao') { renderConfirmStore_(); return; }
   document.querySelectorAll('[data-store]').forEach(el => { el.textContent = prof ? (prof[el.dataset.store] || '') : ''; });
+  // 12-11 (12h-24) 頁尾：登記名稱、統編沒填就不顯示（不留空括號）。「a|b」＝兩個都沒填才藏；「a&b」＝少一個就藏（中間的空白）
+  document.querySelectorAll('[data-store-hide]').forEach(el => {
+    const s = el.dataset.storeHide, keys = s.split(/[|&]/), has = k => !!(prof && prof[k]);
+    el.style.display = (s.indexOf('&') >= 0 ? keys.every(has) : keys.some(has)) ? '' : 'none';
+  });
   document.querySelectorAll('[data-store-svc]').forEach(el => { el.textContent = svcText_(); });
   if (prof && prof.displayName) document.title = prof.displayName + '｜線上點餐';
   renderConfirmStore_();

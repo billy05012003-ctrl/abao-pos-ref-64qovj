@@ -490,7 +490,10 @@ async function stLoad() {
         : '<span style="color:var(--mute);font-size:13px">沒有別的店可以複製設定：營業時間在客戶後台填，菜單用「🍽 進入品牌範本」建好再同步到這間店。</span>';
       if (st === 'prep') acts += '<button class="pri" data-st-rel="' + id + '">✅ 正式開放</button>';
     }
-    return '<tr><td><div><b>' + esc(stName(s)) + '</b></div><div style="color:var(--mute);font-size:12px">' + esc(s.displayName || '') + '　' + id + '・/' + esc(s.urlPath) + '</div>' + lic + '</td>' +
+    acts += '<button data-st-legal="' + id + '">🧾 登記資料</button>';   // 12-11 (12h-24) 每間店都能改（營業中也可以）
+    const legal = (s.legalName || s.taxId) ? '<div style="color:var(--mute);font-size:12px">' + esc(s.legalName || '（沒填登記名稱）') + (s.taxId ? '　統編 ' + esc(s.taxId) : '　（沒填統編）') + '</div>'
+      : (s.legalName === undefined ? '' : '<div><span class="badge amb" title="申請藍新／LINE Pay 前要填">沒填登記名稱、統編</span></div>');
+    return '<tr><td><div><b>' + esc(stName(s)) + '</b></div><div style="color:var(--mute);font-size:12px">' + esc(s.displayName || '') + '　' + id + '・/' + esc(s.urlPath) + '</div>' + legal + lic + '</td>' +
       '<td>' + badge + '</td><td class="st-acts">' + acts + '</td></tr>';
   }).join('') + '</tbody></table>';
 }
@@ -499,7 +502,35 @@ $('st-list').addEventListener('click', e => {
   if (o) return stOpenForm(o.getAttribute('data-st-open'));
   const r = e.target.closest && e.target.closest('[data-st-rel]');
   if (r) return stRelease(r.getAttribute('data-st-rel'));
+  const g = e.target.closest && e.target.closest('[data-st-legal]');
+  if (g) return stLegalForm(g.getAttribute('data-st-legal'));
 });
+// 12-11 (12h-24) 登記名稱、統編：商店資訊頁、點餐頁頁尾會顯示；新客戶拿商店資訊頁申請藍新／LINE Pay 前要填（空白＝那段不顯示）
+function stLegalForm(id) {
+  const s = stList.find(x => x.storeId === id); if (!s) return;
+  $('st-add').classList.add('hide'); say('m-st', '');
+  $('st-form').innerHTML = '<div class="subbox"><b>🧾 登記資料：' + esc(stName(s)) + '</b>' +
+    '<div style="color:var(--mute);font-size:13px;margin-top:4px">商店資訊頁、點餐頁頁尾會顯示；申請藍新、LINE Pay 前要填。空白＝那段不顯示。</div>' +
+    '<label for="sl-name">營業登記名稱（稅籍登記上的名稱）</label><input id="sl-name" maxlength="60" value="' + esc(s.legalName || '') + '">' +
+    '<label for="sl-tax">統一編號（8 位數字）</label><input id="sl-tax" maxlength="10" inputmode="numeric" value="' + esc(s.taxId || '') + '">' +
+    '<div class="row" style="margin-top:14px"><button class="grow" id="sl-cancel">取消</button><button class="pri grow" id="sl-go">存檔</button></div></div>';
+  $('sl-cancel').onclick = () => { $('st-form').innerHTML = ''; };
+  $('sl-go').onclick = () => stLegalSave(id);
+  $('st-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function stLegalSave(id) {
+  if (stBusy) return;
+  const legalName = $('sl-name').value.trim(), taxId = $('sl-tax').value.replace(/[\s-]/g, '');
+  if (taxId && !/^\d{8}$/.test(taxId)) return say('m-st', '統一編號要 8 位數字（沒有可以空白）');
+  stBusy = true; const go = $('sl-go'); go.disabled = true;
+  const d = await api({ action: 'vendorStoreProfile', vendorToken: sess.token, tenant: stT.id, storeId: id, legalName, taxId });
+  stBusy = false;
+  if (stGone(d)) return;
+  if (d.status !== 'ok') { go.disabled = false; return say('m-st', d.message || '存檔失敗'); }
+  $('st-form').innerHTML = '';
+  say('m-st', '✅ 登記資料存好了：' + (d.legalName || '（沒填登記名稱）') + (d.taxId ? '　統編 ' + d.taxId : '　（沒填統編）') + '。商店資訊頁、點餐頁重新整理就會換。', true);
+  stLoad();
+}
 function stOpenForm(id) {
   const s = stList.find(x => x.storeId === id); if (!s) return;
   const prep = stStatus(s) === 'prep' && s.hasMenu;
