@@ -3384,7 +3384,10 @@ function renderMenu() {
     h2.textContent = cat.split('_').pop();
     section.appendChild(h2);
     // 說明文字放在分類標題下方顯示一次（假設同分類內所有品項共用同一句說明，例如私房炒麵系列8款套餐說明都一樣）
-    const catNote = CATALOG[cat][0] && CATALOG[cat][0].note;
+    // 12-10（SQL 89 後、老闆選 5-1 建議乙）：從完整菜單（沒濾掉永久下架）找第一個有備註的——
+    //   每類只有第一道留備註，第一道永久下架或排序變了，分類說明也不會不見
+    const catNoteItem = (CATALOG_ALL[cat] || CATALOG[cat] || []).find(it => it && it.note);
+    const catNote = catNoteItem && catNoteItem.note;
     if (catNote) {
       const noteEl = document.createElement('div');
       noteEl.style.cssText = 'font-size:0.78rem;color:var(--muted);margin:-6px 0 12px;';
