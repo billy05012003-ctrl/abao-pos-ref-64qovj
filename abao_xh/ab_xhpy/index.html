@@ -2058,8 +2058,13 @@ function useVoucherToOrder_(voucherId, type) {
   const mv = memberAllVouchers_.find(x => x.voucherId === voucherId);
   if (mv && mv.actDate && mv.actDate !== currentPickupISO_()) { alert(`這張券只能用在 ${homeMd_(mv.actDate)} 取餐的訂單，請先把取餐日改成 ${homeMd_(mv.actDate)}`); return; }
   closeWallet_();
-  pendingVoucherUse_ = { voucherId, type };
+  // 12-10 老闆實測：從購物車按「兌換券 → 用券點餐」，品項視窗跟購物車同一層、購物車寫在後面 → 品項視窗被壓在購物車底下。
+  // 改成先關購物車再開品項／跳分類；記住是從購物車來的，加完（券套上）或按 ← 都回購物車（老闆選「A＋加完回購物車」）
+  const cartOv_ = document.getElementById('cart-overlay');
+  const fromCart = !!(cartOv_ && cartOv_.classList.contains('open'));
+  pendingVoucherUse_ = { voucherId, type, fromCart };
   if (type === '美式狂想乙套兌換券') {
+    if (fromCart) cartOv_.classList.remove('open');
     const names = (CATALOG[SET_MEAL_CATEGORY] || []).map(it => it.name);
     const card = [...document.querySelectorAll('#menu .item:not(.veg-copy)')].find(el => names.includes(el.dataset.itemName));
     const sec = card && card.closest('section.category');
@@ -2071,7 +2076,9 @@ function useVoucherToOrder_(voucherId, type) {
   const btn = card && card.querySelector('.add');
   if (!btn) { pendingVoucherUse_ = null; alert(`「${b.targetItem}」目前線上不提供，請到門市使用這張券`); return; }
   if (btn.disabled) { pendingVoucherUse_ = null; alert(`「${b.targetItem}」今天已售完`); return; }
+  if (fromCart) cartOv_.classList.remove('open');
   btn.click();
+  if (fromCart && currentModal) currentModal.voucherFromCart = true;   // 按 ← 關掉也回購物車
   // 份量固定成券上的份量(中杯券只能選 M)
   const radios = document.querySelectorAll('#item-modal-size input[name="size"]');
   if (b.targetSize && radios.length) {
@@ -2089,6 +2096,7 @@ function applyPendingVoucherUse_() {
   pendingVoucherUse_ = null;
   toggleCheckoutVoucher(pv.voucherId, pv.type);
   alert(`已套用「${pv.type}」`);
+  return pv.fromCart ? 'fromCart' : 'applied';   // 12-10：從購物車來的，呼叫端加完要回購物車
 }
 function findCartLineForVoucher(type) {
   if (type === '美式狂想乙套兌換券') {
@@ -4390,7 +4398,7 @@ function wizAfterRestore_() {
 }
 
 function closeItemModal() {
-  const wasEditing = !!(currentModal && currentModal.editingLineKey);
+  const wasEditing = !!(currentModal && (currentModal.editingLineKey || currentModal.voucherFromCart));   // 12-10：從購物車用券點餐的，按 ← 也回購物車
   pendingGiftPick_ = null;   // 節氣贈品選了又關掉：不要讓之後一般加的同品項變成贈品(加入時已在 confirmAddToCart 用掉)
   document.body.classList.remove('wiz-hide-price');
   document.getElementById('item-overlay').classList.remove('open');
@@ -4546,8 +4554,8 @@ function confirmAddToCart() {
   updateCartBar();
   const reopenCart = !!editingKey;
   closeItemModal();
-  applyPendingVoucherUse_();   // 用券點餐(2026-09-30)：加入的是券對應的品項就自動套用
-  if (reopenCart) openCart();   // 從購物車點進來修改的，改完回到購物車
+  const pvRes = applyPendingVoucherUse_();   // 用券點餐(2026-09-30)：加入的是券對應的品項就自動套用
+  if (reopenCart || pvRes === 'fromCart') openCart();   // 從購物車點進來修改的、從購物車用券點餐的（12-10），改完回到購物車
 }
 
 // 點購物車裡的品項 → 打開客製化畫面並還原當初的選擇(2026-09-27)。
