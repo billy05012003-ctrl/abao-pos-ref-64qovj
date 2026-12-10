@@ -565,6 +565,19 @@
   #tab-btn-hot:not(.active) { background: #fff1e6; border-color: #f5c9a8; color: #b5470b; font-weight: 700; }
   #tab-btn-hot::before { content: ''; position: absolute; top: -10px; bottom: -10px; left: -13px; width: 12px; background: #fff; }
   #tab-btn-hot::after { content: ''; position: absolute; top: -10px; bottom: -10px; right: -10px; width: 9px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0)); }
+
+  /* ===== C2 品名下說明（12-10 老闆選 A：後台新增「說明」欄，SQL 88）=====
+     菜單卡片：品名下一行小灰字，最多 2 行、超過「…」；「🔥 本類熱銷第N」照舊在它下面獨立一行。
+     最上面「本店熱銷」橫排卡片不放說明（卡片窄，三張要一樣高）。選項視窗標題下放全文。沒寫說明的菜不出現這行 */
+  #menu .item .desc { font-size: 0.8rem; color: var(--muted); line-height: 1.4; margin-top: 2px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  #menu .item .desc + .price + .rank-item-badge, #menu .item .desc ~ .rank-item-badge { margin-top: 4px; }
+  #item-modal-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin: 0 0 8px; overflow-wrap: anywhere; }
+  #item-modal-desc:empty { display: none; }
+  /* 12-10 老闆看預覽：本店熱銷橫排三張照片高度不一樣（直的照片把框撐高）——
+     aspect-ratio 的框在 overflow 沒設時會被內容撐大 → 框裁掉多的，照片一律 4:3 填滿（跟第 3 輪原本的意思一樣） */
+  .hot-card .hot-img { overflow: hidden; }
+  .hot-card .hot-img img { position: absolute; inset: 0; }
 </style>
 
 </head>
@@ -729,6 +742,7 @@
       <button type="button" onclick="itemModalBack_()" style="border:none; background:none; font-size:1.3rem; cursor:pointer; padding:0 6px 0 0; line-height:1;">←</button>
       <h2 id="item-modal-title" style="margin:0; flex:1;"></h2>
     </div>
+    <div id="item-modal-desc"></div>
     <div id="item-wizard-head"></div>
     <div id="item-modal-size"></div>
     <div id="item-modal-groups"></div>
@@ -3445,7 +3459,8 @@ function buildMenuItemCard_(cat, i, item, j, vegCopy) {
       div.innerHTML = `
         <img class="thumb" src="${escapeHtml_(item.photoUrl || (IMG_BASE + encodeURIComponent(shortName) + '/' + encodeURIComponent(imgSafeName(item.name)) + '.jpg'))}" alt="" loading="lazy" onerror="this.style.display='none'">
         <div class="info">
-          <div class="name">${escapeHtml_(item.name)}${!vegCopy && item.veg ? '<span class="veg-item-badge">🌱素</span>' : ''}</div>
+          <div class="name">${escapeHtml_(item.name)}${!vegCopy && item.veg ? '<span class="veg-item-badge">🌱素</span>' : ''}</div>${item.description ? `
+          <div class="desc">${escapeHtml_(item.description)}</div>` : ''}
           <div class="price">${escapeHtml_(priceLabel)}</div>
         </div>
         <div class="actions">
@@ -3602,6 +3617,9 @@ function openItemModal(cat, key, item) {
   currentModal = {cat, key, item, size, basePrice: price, groups: {}, qty: 1, comboDrinkName: null, comboDrinkSize: null, comboDrinkPrice: 0};
 
   document.getElementById('item-modal-title').textContent = item.name;
+  const descEl_ = document.getElementById('item-modal-desc');   // 12-10 C2：品項說明全文（沒寫＝空的、不佔位）
+  descEl_.textContent = item.description || '';
+  descEl_.style.display = '';
   document.getElementById('item-modal-note').value = '';
   updateItemModalNoteCount_();
   document.getElementById('item-modal-qty').textContent = '1';
@@ -4293,6 +4311,8 @@ function wizRender_() {
   const sizeEl = wizEl_('item-modal-size'), noteWrap = wizEl_('item-modal-note-wrap'), qtyRow = wizEl_('item-modal-qty-row'), btn = wizEl_('item-modal-confirm-btn');
   const wraps = [...document.querySelectorAll('#item-modal-groups [data-gkey]')];
   document.body.classList.toggle('wiz-hide-price', !!w);   // 套餐流程裡選項點了才顯示價格(含冰塊甜度視窗)
+  const descEl = document.getElementById('item-modal-desc');   // 12-10 C2：說明只在第一頁出現，後面步驟不重複佔位
+  if (descEl) descEl.style.display = (!w || w.idx === 0) ? '' : 'none';
   if (!w) {
     head.innerHTML = ''; nav.innerHTML = ''; conf.innerHTML = ''; conf.style.display = 'none';
     sizeEl.style.display = ''; wraps.forEach(x => { x.style.display = ''; });
