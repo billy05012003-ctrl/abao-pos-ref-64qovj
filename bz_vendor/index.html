@@ -489,6 +489,7 @@ async function stLoad() {
       acts = srcOk ? '<button data-st-open="' + id + '">' + (st === 'prep' && s.hasMenu ? '🔁 再抓一次最新設定' : '🏪 開通') + '</button>'
         : '<span style="color:var(--mute);font-size:13px">沒有別的店可以複製設定：營業時間在客戶後台填，菜單用「🍽 進入品牌範本」建好再同步到這間店。</span>';
       if (st === 'prep') acts += '<button class="pri" data-st-rel="' + id + '">✅ 正式開放</button>';
+      if (st === 'prep') acts += '<button data-st-test="' + id + '" title="產生一條只有你拿得到的點餐網址：籌備中也能下單、真的付款，測金流用">🧪 測試連結</button>';   // 12-12 籌備中測試連結
     }
     acts += '<button data-st-legal="' + id + '">🧾 登記資料</button>';   // 12-11 (12h-24) 每間店都能改（營業中也可以）
     const legal = (s.legalName || s.taxId) ? '<div style="color:var(--mute);font-size:12px">' + esc(s.legalName || '（沒填登記名稱）') + (s.taxId ? '　統編 ' + esc(s.taxId) : '　（沒填統編）') + '</div>'
@@ -504,7 +505,45 @@ $('st-list').addEventListener('click', e => {
   if (r) return stRelease(r.getAttribute('data-st-rel'));
   const g = e.target.closest && e.target.closest('[data-st-legal]');
   if (g) return stLegalForm(g.getAttribute('data-st-legal'));
+  const x = e.target.closest && e.target.closest('[data-st-test]');
+  if (x) return stTestForm(x.getAttribute('data-st-test'));
 });
+// 12-12 籌備中測試連結（流程化）：拿這條網址的人才能對籌備中的店下單、真的付款（只有一般下單、藍新、LINE Pay；揪團不行）
+//   到期自動失效；要提早讓所有測試連結失效＝後端換 PREPTEST_KEY（wrangler secret put）
+function stTestForm(id) {
+  const s = stList.find(x => x.storeId === id); if (!s) return;
+  $('st-add').classList.add('hide'); say('m-st', '');
+  $('st-form').innerHTML = '<div class="subbox"><b>🧪 測試連結：' + esc(stName(s)) + '</b>' +
+    '<div style="color:var(--mute);font-size:13px;margin-top:4px">籌備中的店，顧客開一般網址還是不能下單；拿這條連結的人可以下單、真的刷卡／Apple Pay／LINE Pay，用來測金流。揪團測不了。<br>測完記得到這間店的後台「訂單退款」退掉。</div>' +
+    '<div class="row" style="margin-top:12px"><button class="grow" id="sx-cancel">取消</button><button class="grow" id="sx-24">產生 24 小時連結</button><button class="pri grow" id="sx-2">產生 2 小時連結</button></div>' +
+    '<div id="sx-out"></div></div>';
+  $('sx-cancel').onclick = () => { $('st-form').innerHTML = ''; };
+  $('sx-2').onclick = () => stTestMake(id, 2);
+  $('sx-24').onclick = () => stTestMake(id, 24);
+  $('st-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function stTestMake(id, hours) {
+  if (stBusy) return;
+  stBusy = true;
+  const d = await api({ action: 'vendorStorePrepTestLink', vendorToken: sess.token, tenant: stT.id, storeId: id, hours });
+  stBusy = false;
+  if (stGone(d)) return;
+  const out = $('sx-out'); if (!out) return;
+  if (d.status !== 'ok') { out.innerHTML = '<div class="empty" style="color:var(--red,#a32d2d)">' + esc(d.message || '產生失敗') + '</div>'; return; }
+  const url = location.origin + '/' + (d.tenantUrl ? d.tenantUrl + '/' : '') + d.urlPath + '/?preptest=' + encodeURIComponent(d.token);
+  const until = new Date(d.expiresAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  out.innerHTML = '<label for="sx-url" style="margin-top:12px">測試連結（' + d.hours + ' 小時，到 ' + esc(until) + ' 失效）</label>' +
+    '<div class="row"><input id="sx-url" class="grow" readonly value="' + esc(url) + '"><button id="sx-copy">複製</button></div>' +
+    (d.tenantUrl ? '' : '<div style="color:var(--mute);font-size:12px">（讀不到客戶網址資料夾，網址前段請自己補）</div>') +
+    (d.warnings && d.warnings.length ? '<div style="margin-top:8px">' + d.warnings.map(w => '<div><span class="badge amb">⚠ ' + esc(w) + '</span></div>').join('') + '</div>' : '') +
+    '<div style="color:var(--mute);font-size:12px;margin-top:6px">只傳給要測試的人；連結外流的話，到期前別人也能下單。</div>';
+  $('sx-url').onclick = () => $('sx-url').select();
+  $('sx-copy').onclick = () => {
+    const done = () => say('m-st', '✅ 已複製測試連結', true);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => { $('sx-url').select(); document.execCommand('copy'); done(); });
+    else { $('sx-url').select(); document.execCommand('copy'); done(); }
+  };
+}
 // 12-11 (12h-24) 登記名稱、統編：商店資訊頁、點餐頁頁尾會顯示；新客戶拿商店資訊頁申請藍新／LINE Pay 前要填（空白＝那段不顯示）
 function stLegalForm(id) {
   const s = stList.find(x => x.storeId === id); if (!s) return;

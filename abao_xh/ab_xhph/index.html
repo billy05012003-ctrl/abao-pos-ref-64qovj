@@ -1113,8 +1113,40 @@ function apiGet_(params) {
   return fetch(`${ORDER_BACKEND_URL}?${sp.toString()}`, { cache: 'no-store' }).then(r => r.json()).then(lineSessionCheck_);
 }
 function apiPost_(payload) {
-  return fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify({ ...withStore_(payload), ...(lineSession_ ? { lineSession: lineSession_ } : {}), appKey: APP_KEY }) }).then(r => r.json()).then(lineSessionCheck_);
+  const pt = PREPTEST_SEND_.has((payload && payload.action) || '') ? prepTestToken_() : '';   // 12-12 籌備中測試連結：只有下單、藍新、LINE Pay 帶
+  return fetch(ORDER_BACKEND_URL, { method: 'POST', body: JSON.stringify({ ...withStore_(payload), ...(lineSession_ ? { lineSession: lineSession_ } : {}), ...(pt ? { prepTest: pt } : {}), appKey: APP_KEY }) }).then(r => r.json()).then(lineSessionCheck_);
 }
+// 12-12 籌備中測試連結（流程化）：廠商後台產生的網址帶 ?preptest=到期秒數.簽章 →
+//   存手機（localStorage，每間店一格；LINE 登入換分頁、付款回跳都還在），並立刻從網址拿掉（不會跟著 LINE 登入轉址、分享出去）；
+//   下單／藍新／LINE Pay 送出時帶上，後端驗過（這間店、沒過期、簽章對）才放行籌備中的店；過期自動不用。揪團不帶（成員沒有測試連結）
+const PREPTEST_SEND_ = new Set(['', 'createMpgPayment', 'linePayOnlineRequest']);
+const PREPTEST_LS_ = 'bz_preptest_' + STORE_ID;
+const PREPTEST_RE_ = /^\d{9,11}\.[A-Za-z0-9_-]{43}$/;
+(function () {
+  try {
+    const t = RM_PARAMS_.get('preptest') || '';
+    if (PREPTEST_RE_.test(t)) localStorage.setItem(PREPTEST_LS_, t);
+    if (new URLSearchParams(location.search).has('preptest')) {
+      const u = new URL(location.href); u.searchParams.delete('preptest');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+  } catch (e) {}
+})();
+function prepTestToken_() {
+  try {
+    const t = localStorage.getItem(PREPTEST_LS_) || '';
+    if (PREPTEST_RE_.test(t) && Number(t.split('.')[0]) * 1000 > Date.now()) return t;
+    if (t) localStorage.removeItem(PREPTEST_LS_);   // 過期或格式不對：不再用
+  } catch (e) {}
+  return '';
+}
+function showPrepTestBar_() {
+  const t = prepTestToken_();
+  if (!t || document.getElementById('preptest-bar')) return;
+  const until = new Date(Number(t.split('.')[0]) * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  document.body.insertAdjacentHTML('afterbegin', '<div id="preptest-bar" style="background:#fff4e0;color:#7a4f00;border-bottom:1px solid #f0c36d;padding:8px 12px;font-size:0.82rem;line-height:1.45;">🧪 測試模式：這間店還在籌備中，只有拿到測試連結的人能下單、付款（到 ' + until + ' 失效）。測完請到後台「訂單退款」退掉。</div>');
+}
+if (document.body) showPrepTestBar_(); else document.addEventListener('DOMContentLoaded', showPrepTestBar_);
 
 // ---------------------------------------------------------------
 // LINE 登入（2026-09-29，設計見 LINE登入設計_2026-09-28.md）：老闆定案點餐一定要 LINE 登入。
