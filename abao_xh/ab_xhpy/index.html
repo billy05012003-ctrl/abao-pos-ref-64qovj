@@ -371,6 +371,7 @@
   .hp-mcard.mini .lk button { border: none; background: none; padding: 2px 0; font-size: 0.74rem; color: inherit; opacity: 0.8; text-decoration: underline; font-family: inherit; cursor: pointer; }
   .hp-mcard.mini .pg { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.74rem; white-space: nowrap; }
   .hp-mcard.mini .pg .tbar { flex: 1; margin-top: 0; }
+  .hp-mcard.mini .pc { position: relative; z-index: 1; margin-top: 6px; font-size: 0.74rem; opacity: 0.85; }   /* 12-15 SQL 92 點數零頭：再消費 $X 多 N 點 */
   .hp-mcard.mini .stats { margin-top: 8px; }
   .hp-mcard.mini .stats button { padding: 6px 2px; font-size: 0.78rem; white-space: nowrap; }
   .hp-mcard.mini .stats b { display: inline; font-size: 0.95rem; margin-right: 3px; }
@@ -6826,9 +6827,17 @@ function renderMemberCard_() {
       <button type="button" class="pt" aria-label="會員 QR（結帳給夥伴掃）" onclick="openMemberQr_()">📱 QR</button>
       <div class="lk"><button type="button" onclick="openProfile_()">會員資料</button></div>
     </div>
-    ${bar ? `<div class="pg">${bar}${gap ? `<span>${gap}</span>` : ''}</div>` : ''}`;   // 10-24 老闆：「等級好禮」跟「金寶會員 ›」是同一頁→拿掉；點數／兌換券改小圓鈕放第一排(原本下面三格)；卡片上的「登出」拿掉(會員資料頁最下面本來就有)
+    ${bar ? `<div class="pg">${bar}${gap ? `<span>${gap}</span>` : ''}</div>` : ''}${pointsCarryText_(m)}`;   // 10-24 老闆：「等級好禮」跟「金寶會員 ›」是同一頁→拿掉；點數／兌換券改小圓鈕放第一排(原本下面三格)；卡片上的「登出」拿掉(會員資料頁最下面本來就有)
 }
 function tierKeepText_(m) { const x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(m && m.tierKeepUntil || ''); return x ? x[1] + '/' + Number(x[2]) + '/' + Number(x[3]) : ''; }
+// 12-15 SQL 92 點數零頭：零頭是正數才寫「⭐ 再消費 $X 多 N 點」（N＝目前等級倍率）；0、負數（退款扣回）、品牌沒開（null）都不寫
+function pointsCarryText_(m) {
+  const c = m && m.pointsCarry;
+  if (c == null || !(Number(c) > 0) || Number(c) >= 100) return '';
+  const t = SHOP_MEMBER_TIERS.find(x => x.name === m.tier);
+  const n = Math.max(1, Math.floor(Number(t && t.multiplier) || 1));
+  return `<div class="pc">⭐ 再消費 $${100 - Number(c)} 多 ${n} 點</div>`;
+}
 // 進度條後面的「還差 $X」：有下一級＝離升級；最高級＝離續等(保護期內改寫「保留到 YYYY/M/D」)；已達門檻就不寫
 function tierGapText_(m) {
   if (!m || !SHOP_MEMBER_TIERS.length) return '';
