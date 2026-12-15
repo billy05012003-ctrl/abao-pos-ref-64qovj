@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- 12-09 (18v) CSP：只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫（老闆 12-09 手機 ?csp=1 實測 LINE 登入／LINE Pay／信用卡都沒被擋）。改這行要跟下面 CSP_POLICY_ 一起改 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://api.bzhouse.tw https://*.line.me https://*.line-scdn.net https://*.line-apps.com; frame-src 'self' https://*.line.me; form-action 'self' https://core.newebpay.com https://ccore.newebpay.com; base-uri 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://nagyqyivzlhfenqxzrny.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://api.bzhouse.tw https://*.line.me https://*.line-scdn.net https://*.line-apps.com; frame-src 'self' https://*.line.me; form-action 'self' https://core.newebpay.com https://ccore.newebpay.com; base-uri 'self'; object-src 'none'">
 <title>A-Bao溪湖培英店｜線上點餐</title>
 <style>
   :root {
@@ -917,7 +917,7 @@ const CSP_POLICY_ = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdnjs.cloudflare.com",   // 頁面本身的程式、LINE 登入元件、QR 碼程式庫
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com",   // 菜單／活動照片（自己圖庫）、LINE 大頭貼、舊雲端硬碟照片
+  "img-src 'self' data: blob: https://nagyqyivzlhfenqxzrny.supabase.co https://*.line-scdn.net https://drive.google.com https://*.googleusercontent.com",   // 菜單／活動照片（自己圖庫）、LINE 大頭貼、舊雲端硬碟照片
   "connect-src 'self' https://api.bzhouse.tw https://*.line.me https://*.line-scdn.net https://*.line-apps.com",   // 只能連自己的後端和 LINE 登入
   "frame-src 'self' https://*.line.me",
   "form-action 'self' https://core.newebpay.com https://ccore.newebpay.com",   // 信用卡／Apple Pay 只能送到藍新

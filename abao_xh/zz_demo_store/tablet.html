@@ -867,7 +867,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.24.0","b":54};
+const POS_VERSION_ = {"v":"1.27.0","b":68};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4477,11 +4477,13 @@ function goToPosCategory(i) {
   currentPosModal = null;
   setPosStep('items');
 
-  const catNote = CATALOG[cat][0] && CATALOG[cat][0].note;
+  // 12-10（SQL 89 後、老闆選 5-1 建議乙）：找這類第一個有備註的（每類只有第一道留備註；排序變了也不會不見）
+  const catNoteItem = (CATALOG[cat] || []).find(it => it && it.note);
+  const catNote = catNoteItem && catNoteItem.note;
   if (catNote) {
     const noteEl = document.createElement('div');
     noteEl.style.cssText = 'font-size:0.78rem;color:var(--muted);margin-bottom:10px;';
-    noteEl.innerHTML = catNote;
+    noteEl.innerHTML = escapeHtml_(catNote).replace(/&lt;br\s*\/?&gt;/gi, '<br>');   // 跟點餐頁 safeNoteHtml_ 一樣：只放行 <br>（12-09 (18t)）
     itemsCol.appendChild(noteEl);
   }
 
@@ -5311,6 +5313,11 @@ function showPosCheckout() {
   document.getElementById('pos-checkout-panel').style.display = 'block';
   refreshPosCheckoutInfo_();
 }
+// 12-15 SQL 92 點數零頭：預估＝(會員零頭＋本單) 每 100 元一個單位 × 倍率；品牌沒開零頭時後端回 null＝當 0（跟以前一樣）
+function posPointsPreview_(total, m) {
+  const units = Math.max(0, Math.floor(((Number(m && m.pointsCarry) || 0) + (Number(total) || 0)) / 100));
+  return Math.floor(units * (MEMBER_TIER_MULTIPLIER[m && m.tier] || 1));
+}
 // 結帳畫面的會員那行＋現金快速按鈕/找零。10-13 老闆實測：先按結帳再查會員，這行還寫「未選會員」→
 // 改成 renderPosCart(查會員、換會員、改購物車都會呼叫)時，結帳畫面開著就跟著更新
 function refreshPosCheckoutInfo_() {
@@ -5319,7 +5326,7 @@ function refreshPosCheckoutInfo_() {
   document.getElementById('pos-checkout-member').textContent = selectedMember && selectedMember.offline
     ? `已記下會員電話 ${selectedMember.phone}（離線，網路恢復上傳時補點數）`
     : selectedMember
-    ? `已選會員：${selectedMember.name}（${selectedMember.tier}，本次預估可得 ${Math.floor(total / 100) * (MEMBER_TIER_MULTIPLIER[selectedMember.tier] || 1)} 點）`
+    ? `已選會員：${selectedMember.name}（${selectedMember.tier}，本次預估可得 ${posPointsPreview_(total, selectedMember)} 點）`
     : posContactPhone_ ? `未選會員（聯絡電話 ${(custPhone_(posContactPhone_) || {}).display || posContactPhone_}，不累計點數）`   // 11-29 (9m)
     : '未選會員（不累計點數）';
   try { einvMemberSync_(); } catch (e) {}   // 11-21 (3f) 會員上次用的手機條碼
