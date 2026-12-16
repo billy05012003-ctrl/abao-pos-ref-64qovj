@@ -618,7 +618,7 @@ async function stRelease(id) {
   stBusy = false;
   if (stGone(d)) return;
   if (d.status !== 'ok') return say('m-st', d.message || '開放失敗');
-  say('m-st', '✅ ' + stName(s) + ' 已正式開放（其他平板／網頁最多 5 分鐘內生效）', true);
+  say('m-st', '✅ ' + stName(s) + ' 已正式開放（其他平板／網頁最多 5 分鐘內生效）' + ((d.warnings || []).length ? '\n⚠️ 提醒：' + d.warnings.join('\n⚠️ 提醒：') : ''), true);   // 12-16 (23a) 後端開放前檢查的提醒（例如金鑰都沒設）
   stLoad();
 }
 const A_IDS_ = ['a-sname', 'a-sid', 'a-surl', 'a-saddr', 'a-sphone', 'a-plan', 'a-exp'];
