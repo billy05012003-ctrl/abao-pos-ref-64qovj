@@ -579,8 +579,9 @@
     <section style="margin:0 0 12px;display:none;" id="stuck-payment-section">
       <h2>⚠️待付款訂單(卡住超過10分鐘) <span class="refresh-link" onclick="loadStuckPaymentOrders()">重新整理</span></h2>
       <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">
-        這裡列的是線上點餐送出後，超過10分鐘還沒收到藍新付款確認的訂單，多半是顧客真的沒付款、或系統確認出問題。
-        <b>標記已付款前，請先去藍新商店後台「查詢交易紀錄」核對顧客的卡真的有扣款成功</b>，避免誤把沒付款的訂單放行。
+        這裡列的是線上點餐送出後，超過10分鐘還沒收到付款確認的訂單（藍新信用卡／LINE Pay），多半是顧客沒付款、放棄後重新下了一張。
+        <b>藍新的單：標記已付款前，請先去藍新商店後台「查詢交易紀錄」核對顧客的卡真的有扣款成功</b>（系統也會先自動查）。
+        <b>LINE Pay 的單：按「再查一次」看顧客有沒有付；確定沒付就按「作廢」</b>，不按的話 30 分鐘沒付系統會自動取消。
       </div>
       <div id="stuck-payment-list"><div class="empty-hint">載入中...</div></div>
     </section>
@@ -867,7 +868,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.27.0","b":68};
+const POS_VERSION_ = {"v":"1.28.0","b":72};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1327,9 +1328,38 @@ function loadStuckPaymentOrders() {
           <div><strong>${o.orderId}</strong></div>
           <div class="meta">取餐 ${stuckPickupText_(o)}　$${escapeHtml_(o.totalAmount)}　${escapeHtml_(o.note || '')}</div>
         </div>
-        <button class="btn btn-primary" onclick="manualConfirmPayment('${o.orderId}')">標記已付款</button>
+        ${o.payMethod === '線上LINEPay'
+          ? `<div style="display:flex;flex-direction:column;gap:6px;align-items:stretch;"><span class="meta" style="color:#06c755;font-weight:700;text-align:center;">LINE Pay</span>
+              <button class="btn btn-primary" onclick="lpStuckRecheck_('${o.orderId}', this)">🔄 再查一次</button>
+              <button class="btn btn-danger" onclick="lpStuckVoid_('${o.orderId}', this)">作廢</button></div>`
+          : `<button class="btn btn-primary" onclick="manualConfirmPayment('${o.orderId}')">標記已付款</button>`}
       </div>
     `).join('');
+  });
+}
+// 12-16（流程化，培英 0082）：LINE Pay 線上單不給「標記已付款」，改「再查一次」（同顧客付完跳回頁那支，查到已付款會轉正式訂單、補印出單）
+//   和「作廢」（店長 PIN；後端先向 LINE Pay 查，確定沒付才作廢）。藍新的單照舊（刷卡頁 15 分鐘內顧客可能還在刷，不給作廢）
+const LP_STUCK_STATE_ = {
+  paid: '✅ LINE Pay 查到已付款，已轉成正式訂單（會自動出單），可以做餐。',
+  waiting: '顧客還沒在 LINE Pay 按確認付款（可能還停在付款頁）。\n\n顧客已經離開、不付了，就按「作廢」；不確定就先等，30 分鐘沒付系統會自動取消。',
+  notPaid: 'LINE Pay 顯示這張沒付到錢（顧客取消或付款失敗）。\n\n可以按「作廢」；不按的話系統幾分鐘內也會自動取消。',
+  unknown: '現在查不到 LINE Pay 的結果，請過幾分鐘再按一次（LINE Pay 沒確認就不會扣款）。',
+};
+function lpStuckRecheck_(orderId, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '查詢中…'; }
+  apiPost({ action: 'linePayOnlineConfirm', orderId: orderId, storeId: STORE_ID }).then(d => {
+    if (d.status !== 'ok') { alert(d.message || '查詢失敗'); return; }
+    alert(orderId + '\n\n' + (LP_STUCK_STATE_[d.state] || LP_STUCK_STATE_.unknown));
+  }).catch(() => alert('網路異常，請稍後再按一次')).then(() => { loadStuckPaymentOrders(); loadOrders(); loadRevenue(); });
+}
+function lpStuckVoid_(orderId, btn) {
+  if (!confirm('作廢 LINE Pay 單「' + orderId + '」？\n\n系統會先向 LINE Pay 查：確定顧客沒付款才作廢；查到已付款會改成正式訂單、不作廢。')) return;
+  withPosPerm_('voidOrder', 'LINE Pay 單作廢', (staffName, staffPin) => {
+    if (btn) { btn.disabled = true; btn.textContent = '查詢中…'; }
+    apiPost({ action: 'voidPendingLinePay', orderId: orderId, staffName, staffPin, storeId: STORE_ID }).then(d => {
+      if (d.status !== 'ok') { alert(d.message || '作廢失敗'); return; }
+      alert(d.paid ? '✅ ' + d.message : '已作廢 ' + orderId);
+    }).catch(() => alert('網路異常，結果不確定，請重新整理清單確認')).then(() => { loadStuckPaymentOrders(); loadOrders(); loadRevenue(); });
   });
 }
 
@@ -5839,13 +5869,15 @@ function ocCustNote_(n) {
   const s = String(n || ''), m = /^(?:活動贈品|節氣贈品)(?:，(.*))?$/.exec(s);
   return m ? (m[1] || '') : s;
 }
+// 12-16 同 ticket.js PAID_NOTE_RE：已線上付款＋備註寫到付款類的字 → 接單卡、離線出單提醒「已線上付款，不用再收錢」（放外層，離線出單 offlineTicketKit_ 裡面也用）
+const PAID_NOTE_RE_ = /付款|付現|付錢|現金|現場付|到店付|取餐付|當面付|來付|再付|轉帳|匯款|已付|付過/;
 function ocRenderList_() {
   const el = document.getElementById('oc-list');
   if (!ocOrders_.length) { el.innerHTML = '<div class="empty-hint">目前沒有待確認的線上單 ✅</div>'; return; }
   el.innerHTML = ocOrders_.map(o => {
     const main = o.items.filter(it => !it.x2), needs = o.items.filter(it => it.x2);
     // 資安健檢 R4 補（11-20 老闆定 A）：顧客自己打的備註沒有算錢，標「未收費」（寫加料不會收費）；點餐頁自動帶的活動贈品／節氣贈品字樣不顯示
-    const lines = main.map(it => { const cn = ocCustNote_(it.note); return `<div>${it.qty} × ${it.who ? '［' + escapeHtml_(it.who) + '］' : ''}${escapeHtml_(it.name)}${it.size ? ' ' + escapeHtml_(it.size) : ''}${cn ? '<span style="color:#a3620a">（未收費備註：' + escapeHtml_(cn) + '）</span>' : ''}</div>`; }).join('');
+    const lines = main.map(it => { const cn = ocCustNote_(it.note); return `<div>${it.qty} × ${it.who ? '［' + escapeHtml_(it.who) + '］' : ''}${escapeHtml_(it.name)}${it.size ? ' ' + escapeHtml_(it.size) : ''}${cn ? '<span style="color:#a3620a">（顧客備註，加料還沒算錢：' + escapeHtml_(cn) + '）</span>' : ''}</div>`; }).join('');
     const pd = o.enqueuedAt ? new Date(o.enqueuedAt) : null;
     const placed = pd ? (pd.toDateString() === new Date().toDateString() ? '' : `${pd.getMonth() + 1}/${pd.getDate()} `) + pd.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return `<div style="border:2px solid ${o.preorder ? '#ffd699' : '#e57373'};border-radius:10px;padding:10px 12px;margin-bottom:10px">
@@ -5856,7 +5888,8 @@ function ocRenderList_() {
       <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・下單 ${placed}</div>
       <div style="font-size:0.92rem;line-height:1.5">${lines}</div>
       ${needs.length ? `<div style="font-size:0.85rem;margin-top:4px">其他需求：${needs.map(it => escapeHtml_(it.name)).join('、')}</div>` : ''}
-      ${o.note ? `<div style="font-size:0.85rem;margin-top:4px;color:#a3620a">顧客備註（未收費）：${escapeHtml_(o.note)}</div>` : ''}
+      ${o.note && o.payText === '已付款' && PAID_NOTE_RE_.test(o.note) ? `<div style="font-size:0.9rem;margin-top:4px;padding:3px 8px;background:#1a1a1a;color:#fff;font-weight:700;border-radius:4px;display:inline-block">★ 已線上付款，不用再收錢</div>` : ''}
+      ${o.note ? `<div style="font-size:0.85rem;margin-top:4px;color:#a3620a">顧客備註（加料還沒算錢）：${escapeHtml_(o.note)}</div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
         <span style="font-weight:700">$${o.total}<span style="font-weight:400;font-size:0.8rem;color:var(--muted)">　${escapeHtml_(o.payText)}</span></span>
         <button type="button" class="btn btn-primary" onclick="ocConfirm_('${escapeHtml_(o.orderId)}', this)">✅ 確認接單並出單</button>
@@ -6834,6 +6867,9 @@ function buildTicketLines_(r, printCount) {
   }
   lines.push(new Array(W + 1).join('-'));
   if (parsed.note) {   // 11-21 備註框（同 ticket.js noteBox）
+    // 12-16 同 ticket.js paidOnlineNoteWarn：已線上付款＋備註寫到付款類的字 → 備註框上面黑底白字提醒（培英 0084 多收現金）
+    if (channel === '線上' && status !== '待收款' && String(r[10] || '') !== '取餐付款' && PAID_NOTE_RE_.test(parsed.note))
+      lines.push(ESC_.invOn + ESC_.tallOn + padRight_(' ★已線上付款 不用再收錢', W) + ESC_.tallOff + ESC_.invOff);
     var lab = ' 備註 ', inner = W - 4;
     var nb = ['┌─' + lab + new Array((inner - dispWidth_(lab)) / 2).join('─') + '┐'];
     wrapByWidth_(parsed.note, inner).forEach(function (l, k) { nb.push((k > 0 ? ESC_.noteGap : '') + tall_('│' + padRight_(l, inner) + '│')); });   // 11-24 (15o) 同 ticket.js：備註行和行之間走紙 16 點
