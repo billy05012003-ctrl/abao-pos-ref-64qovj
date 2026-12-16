@@ -1381,7 +1381,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.28.1","b":73,"at":"2026-12-16","tablet":{"v":"1.28.1","b":73},"history":[{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]},{"v":"1.23.1","b":53,"at":"2026-12-09","notes":["健檢小修：點餐頁熱銷卡片的品名多一道保護；往下滑時分類列換亮更省電（舊手機不卡）","平板：店長看過報表再關掉 POS管理，數字清掉、店長 PIN 要重新輸入（原本 5 分鐘內夥伴點報表不用 PIN）"]},{"v":"1.23.0","b":52,"at":"2026-12-09","notes":["線上點餐頁改版第 3 輪：菜單最上面「本店熱銷」前 3 名大照片（可左右滑）；分類列最左邊固定「🔥 熱銷」鈕（點了回最上面）；熱銷資料不夠時這兩個先不出現","加入按鈕直接寫價格（「$45 ＋」，有大小杯、套餐的寫「$60起 ＋」），完整價格在選項視窗；往下滑時分類列自動亮目前這一類；在頁面最上面點分類，標題改成停在分類列下面（原本停在畫面中間）。點餐流程和價錢不變"]},{"v":"1.22.0","b":51,"at":"2026-12-09","notes":["各門市顏色：點餐頁、平板、後台的頁首改白底＋門市色（培英藍、忠孝紅、平和咖啡；還沒定色的店用深橘），點餐頁分類列、底部分頁、我的訂單分頁跟著門市色","點餐頁的加入、付款、熱銷等按鈕統一深橘；「必選」改琥珀色「⚠ 必選」，漏選時框起來改琥珀粗框＋淡黃底。只改外觀，點餐流程和價錢不變"]},{"v":"1.21.1","b":50,"at":"2026-12-09","notes":["線上點餐頁：訂單完成畫面「訂單完成」上方多一個綠色圓圈＋白色勾勾（彈出來、從左畫到右，約半秒）","動畫小修：選項視窗等打開快一點（0.32→0.28 秒）；購物車彈一下小一點；滑動付款提示晃動更順；手機開「減少動態效果」的顧客，點分類、漏選必選題、捲到同意條款時直接跳過去不滑動"]},{"v":"1.21.0","b":49,"at":"2026-12-09","notes":["線上點餐頁改版第 2 輪：選項視窗、購物車、活動介紹等從下面出來的視窗，打開時從下面滑上來、背後慢慢變暗，關掉更快；「再按一次離開」小提示框淡入淡出；手機開「減少動態效果」的顧客動畫一下完成。只改外觀，點餐流程和價錢不變"]},{"v":"1.20.0","b":48,"at":"2026-12-09","notes":["線上點餐頁改版第 1 輪：菜單分類標題、品名、價格字放大，分類鈕和「加入」加高好按，照片放大、卡片間距加寬；灰字加深比較好讀；會員好康、我的訂單小字和按鈕（去點餐、登入享優惠、再點一次）放大。只改外觀，點餐流程和價錢不變"]},{"v":"1.19.1","b":47,"at":"2026-12-09","notes":["報表健檢小修（後台、平板都改）：查詢失敗時把上一次的數字清掉，不會誤看成新選日期的數字；按「今天」用伺服器的日期，平板／電腦時鐘不準也不會差一天","平板報表開著 2 分鐘沒人碰就自動關掉（數字清掉、店長 PIN 作廢，要再看得重輸 PIN），店長看完忘了關，夥伴也翻不到營收"]},{"v":"1.19.0","b":46,"at":"2026-12-09","notes":["平板報表做成跟後台一樣：POS管理 →「📊 報表」可選今天／昨天／本週／本月／上個月或自訂日期，有「營業銷售報表」（6 張卡片、銷售概況折線圖、人氣／銷售額排行分餐點套餐、取餐方式和結帳單來源、營業銷售明細可勾欄位）和「收款方式報表」（每種收款方式的金額、單量、佔比，可選取餐方式）。原本平板只看今天的總覽。匯出 Excel 在平板 App 存不了檔，按了會提示到電腦後台匯出"]},{"v":"1.18.0","b":45,"at":"2026-12-09","notes":["平板左邊瘦身：後台品牌範本勾了「單品」的分類，平板左邊收成「單品」「飲品」兩個大標籤（套餐類照舊一類一格）；點大標籤，中間最上面出現那一類的分類小標籤。上下架管理、優惠券固定在左上，分類小標籤固定在中間上方，往下捲不會被捲走。沒勾任何單品＝版面照舊","後台菜單管理（品牌範本）：分類多一個「單品」勾選，和「照規則自動勾」（不是套餐、也不能加購飲料的分類）；門市只看不改，同步到門市後跟著變"]},{"v":"1.17.2","b":44,"at":"2026-12-09","notes":["平板：點一下直接加的品項（例：法包、蛋類），加完右邊客製化欄留著，要加料（例：加蛋）直接勾，改的是剛加的那一份（同一樣有 2 份以上只分 1 份出來改）；不用就點下一樣。原本加完馬上清空，選填加料要點訂單上的「變更」才找得到"]},{"v":"1.17.1","b":43,"at":"2026-12-09","notes":["平板頁、出單頁：只准自己網域的頁面內嵌（擋別的網站把頁面框起來）","後台「改設定紀錄」多「平板」類別：BZ POS App 店長設定的操作（切小米桌面、改主畫面、改開機網址、清快取、改管理碼）、殼更新、管理碼連錯被鎖，都看得到是誰、哪台平板"]}]};
+const POS_VERSION_ = {"v":"1.29.0","b":74,"at":"2026-12-16","tablet":{"v":"1.28.1","b":73},"history":[{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]},{"v":"1.23.1","b":53,"at":"2026-12-09","notes":["健檢小修：點餐頁熱銷卡片的品名多一道保護；往下滑時分類列換亮更省電（舊手機不卡）","平板：店長看過報表再關掉 POS管理，數字清掉、店長 PIN 要重新輸入（原本 5 分鐘內夥伴點報表不用 PIN）"]},{"v":"1.23.0","b":52,"at":"2026-12-09","notes":["線上點餐頁改版第 3 輪：菜單最上面「本店熱銷」前 3 名大照片（可左右滑）；分類列最左邊固定「🔥 熱銷」鈕（點了回最上面）；熱銷資料不夠時這兩個先不出現","加入按鈕直接寫價格（「$45 ＋」，有大小杯、套餐的寫「$60起 ＋」），完整價格在選項視窗；往下滑時分類列自動亮目前這一類；在頁面最上面點分類，標題改成停在分類列下面（原本停在畫面中間）。點餐流程和價錢不變"]},{"v":"1.22.0","b":51,"at":"2026-12-09","notes":["各門市顏色：點餐頁、平板、後台的頁首改白底＋門市色（培英藍、忠孝紅、平和咖啡；還沒定色的店用深橘），點餐頁分類列、底部分頁、我的訂單分頁跟著門市色","點餐頁的加入、付款、熱銷等按鈕統一深橘；「必選」改琥珀色「⚠ 必選」，漏選時框起來改琥珀粗框＋淡黃底。只改外觀，點餐流程和價錢不變"]},{"v":"1.21.1","b":50,"at":"2026-12-09","notes":["線上點餐頁：訂單完成畫面「訂單完成」上方多一個綠色圓圈＋白色勾勾（彈出來、從左畫到右，約半秒）","動畫小修：選項視窗等打開快一點（0.32→0.28 秒）；購物車彈一下小一點；滑動付款提示晃動更順；手機開「減少動態效果」的顧客，點分類、漏選必選題、捲到同意條款時直接跳過去不滑動"]},{"v":"1.21.0","b":49,"at":"2026-12-09","notes":["線上點餐頁改版第 2 輪：選項視窗、購物車、活動介紹等從下面出來的視窗，打開時從下面滑上來、背後慢慢變暗，關掉更快；「再按一次離開」小提示框淡入淡出；手機開「減少動態效果」的顧客動畫一下完成。只改外觀，點餐流程和價錢不變"]},{"v":"1.20.0","b":48,"at":"2026-12-09","notes":["線上點餐頁改版第 1 輪：菜單分類標題、品名、價格字放大，分類鈕和「加入」加高好按，照片放大、卡片間距加寬；灰字加深比較好讀；會員好康、我的訂單小字和按鈕（去點餐、登入享優惠、再點一次）放大。只改外觀，點餐流程和價錢不變"]},{"v":"1.19.1","b":47,"at":"2026-12-09","notes":["報表健檢小修（後台、平板都改）：查詢失敗時把上一次的數字清掉，不會誤看成新選日期的數字；按「今天」用伺服器的日期，平板／電腦時鐘不準也不會差一天","平板報表開著 2 分鐘沒人碰就自動關掉（數字清掉、店長 PIN 作廢，要再看得重輸 PIN），店長看完忘了關，夥伴也翻不到營收"]},{"v":"1.19.0","b":46,"at":"2026-12-09","notes":["平板報表做成跟後台一樣：POS管理 →「📊 報表」可選今天／昨天／本週／本月／上個月或自訂日期，有「營業銷售報表」（6 張卡片、銷售概況折線圖、人氣／銷售額排行分餐點套餐、取餐方式和結帳單來源、營業銷售明細可勾欄位）和「收款方式報表」（每種收款方式的金額、單量、佔比，可選取餐方式）。原本平板只看今天的總覽。匯出 Excel 在平板 App 存不了檔，按了會提示到電腦後台匯出"]},{"v":"1.18.0","b":45,"at":"2026-12-09","notes":["平板左邊瘦身：後台品牌範本勾了「單品」的分類，平板左邊收成「單品」「飲品」兩個大標籤（套餐類照舊一類一格）；點大標籤，中間最上面出現那一類的分類小標籤。上下架管理、優惠券固定在左上，分類小標籤固定在中間上方，往下捲不會被捲走。沒勾任何單品＝版面照舊","後台菜單管理（品牌範本）：分類多一個「單品」勾選，和「照規則自動勾」（不是套餐、也不能加購飲料的分類）；門市只看不改，同步到門市後跟著變"]},{"v":"1.17.2","b":44,"at":"2026-12-09","notes":["平板：點一下直接加的品項（例：法包、蛋類），加完右邊客製化欄留著，要加料（例：加蛋）直接勾，改的是剛加的那一份（同一樣有 2 份以上只分 1 份出來改）；不用就點下一樣。原本加完馬上清空，選填加料要點訂單上的「變更」才找得到"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -3292,7 +3292,7 @@ function acNotifyRowHtml_(owner) {
     <label style="display:flex;align-items:center;gap:4px;cursor:${lock ? 'not-allowed' : 'pointer'};${lock ? 'opacity:.45;' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgEnabled:this.checked}, this)">${on ? '🟢 啟用' : '🔴 停用'}</label>
     <label style="display:flex;align-items:center;gap:4px;margin-left:10px;padding-left:10px;border-left:1px solid var(--line, #ddd);${lock ? 'opacity:.45;' : ''}">傳送方式
       <select ${lock ? 'disabled' : ''} onchange="acNotifySave_({msgVia:this.value}, null)"><option value="sms" ${via === 'sms' ? 'selected' : ''}>只傳簡訊</option><option value="line" ${via === 'line' ? 'selected' : ''} ${a.lineReady ? '' : 'disabled'}>LINE 優先</option></select></label>
-    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口（LINE 版會順便推薦新品；簡訊版固定格式、只關心不推薦，不用加退訂）。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完、顧客沒綁 LINE、或沒加官方帳號好友，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。')}</div>${warn}
+    <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">到了設定的日子，隨機挑幾位線上點餐的顧客，問餐點合不合胃口（LINE 版會順便推薦新品；簡訊版固定格式、只關心不推薦，不用加退訂）。人數和日期在「POS管理 → 售後服務」設定。${boHelp_('只傳簡訊：全部用簡訊，不花 LINE 額度，每則約 0.78 元。<br>LINE 優先：有綁 LINE 的顧客先傳 LINE（每則扣 1 則官方帳號額度）；LINE 快用完、顧客沒綁 LINE、或沒加官方帳號好友，改發簡訊。買了 LINE 升級方案再切到這一項。<br>簡訊還沒開通時，只產生名單、不會傳。' + ltEditorsHtml_('aftercare', owner), ltOpen_.has('aftercare'))}</div>${warn}
   </div>`;
 }
 function acNotifySave_(patch, el) {
@@ -3322,7 +3322,7 @@ const NOTIFY_ROWS_ = [
   { key: 'ikkyuLine', name: '一休和尚欄新點子 LINE 通知', ikkyu: true, short: '顧客在一休和尚欄送出點子時，LINE 通知下面「接收提醒的手機」。', desc: '顧客在線上點餐的「結帳完成頁」或「我的訂單」最下面送出點子時，用官方帳號 LINE 通知下面「接收提醒的手機」（寫哪間店、會員名字、電話前後幾碼、內容）。每則扣 1 則官方帳號額度。這個開關看「顧客從哪間店送出」；關掉照樣會收進「會員 → 一休和尚欄」清單，只是不發 LINE。' },
 ];
 // 11-21 老闆：說明收進「說明 ▸」（寫字不用符號，預設收起）；html 由呼叫的人負責跳脫
-function boHelp_(html) { return '<details class="bo-help" style="margin:2px 0 0;"><summary>說明</summary><div>' + html + '</div></details>'; }
+function boHelp_(html, open) { return '<details class="bo-help" style="margin:2px 0 0;"' + (open ? ' open' : '') + '><summary>說明</summary><div>' + html + '</div></details>'; }
 function loadNotifySettings_() {
   const el = document.getElementById('notify-form');
   if (!el) return;
@@ -3337,9 +3337,122 @@ function loadNotifySettings_() {
     renderNotifySettings_();
   }).catch(() => { el.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
 }
+// ---- 12-16 SQL 96：LINE 通知文字品牌共用、後台可以改（老闆定：原本的說明保留，另外加一格；品牌共用；只做 LINE，簡訊照 MAAC 範本不顯示）----
+// 資料在 notifyData_.lineTexts（後端 notify.js lineTextsInfo）：items＝[{key,row,name,vars,must,def,text}]，text 空＝用預設
+// 打到一半的文字存在 ltDraft_（切開關重畫不會不見）；打開的說明記在 ltOpen_（重畫後照樣打開）
+const ltDraft_ = {}, ltOpen_ = new Set();
+const LT_VAR_RE_ = /\{([^{}\n]{1,12})\}/g;
+const LT_DROP_ = ['我的訂單連結', '取餐付款提醒'];
+function ltSample_() {
+  const st = (typeof boStoreShortName_ === 'function' && boStoreShortName_()) || '這間店';
+  const brand = (BO_STORE_PROFILE_ && BO_STORE_PROFILE_.brandName) || '';
+  return { 店名: st, 訂單號: '20261216-0084', 取餐時間: '12/16（三） 09:15', 金額: 110, 我的訂單連結: 'https://liff.line.me/…（我的訂單）',
+    取餐付款提醒: '取餐時請付款 $110', 品牌店名: [brand, st].filter(Boolean).join(' '), 稱呼: '王小明您好', 日期: '今天', 品項: '火腿蛋、紅茶等', 推薦新品: '推薦新品「鳳梨雞排堡」，' };
+}
+function ltFill_(tpl, v) {
+  return String(tpl).split('\n').filter(l => ![...l.matchAll(LT_VAR_RE_)].some(m => LT_DROP_.includes(m[1]) && !String(v[m[1]] == null ? '' : v[m[1]])))
+    .map(l => l.replace(LT_VAR_RE_, (a, k) => String(v[k] == null ? '' : v[k]))).join('\n');
+}
+// 打字時就檢查（存檔時後端會再檢查一次）
+function ltCheck_(it, text) {
+  const t = String(text).replace(/\r\n?/g, '\n').trim();
+  if (!t) return '';
+  const bad = [...new Set([...t.matchAll(LT_VAR_RE_)].map(m => m[1]).filter(k => !it.vars.includes(k)))];
+  if (bad.length) return '看不懂的代號：' + bad.map(k => '{' + k + '}').join('、');
+  const lost = it.must.filter(k => !t.includes('{' + k + '}'));
+  if (lost.length) return '一定要有 ' + lost.map(k => '{' + k + '}').join('、') + '（顧客才知道是哪一張單）';
+  if (/[{}]/.test(t.replace(LT_VAR_RE_, ''))) return '大括號 { } 只能用來包代號';
+  if ([...t].length > ((notifyData_.lineTexts || {}).maxLen || 500)) return '太長了';
+  return '';
+}
+function ltEditorsHtml_(row, owner) {
+  const lt = notifyData_ && notifyData_.lineTexts;
+  if (!lt || !Array.isArray(lt.items)) return '';
+  const items = lt.items.filter(i => i.row === row);
+  if (!items.length) return '';
+  const lock = !owner || lt.sqlReady === false;
+  const note = lt.sqlReady === false ? '<div style="color:#c0392b;margin-top:4px;">⚠ 系統還沒更新完成（SQL 96），下面先顯示目前的文字，暫時不能改。</div>'
+    : !owner ? '<div style="margin-top:4px;">只有老闆可以改。</div>' : '';
+  return `<div style="margin-top:10px;padding:8px 10px;border:1px solid #d9c9f2;background:#faf7ff;border-radius:8px;color:#333;">
+    <div style="font-weight:700;color:#6a3fb5;">🟣 顧客收到的 LINE 全文（品牌共用：改一次，這個品牌的每間店都換；店名、電話照樣帶各店自己的）</div>
+    <div style="font-size:0.74rem;color:var(--muted);">只管 LINE；轉簡訊時照 MAAC 送審的範本，不在這裡改。</div>${note}
+    ${items.map(it => ltItemHtml_(it, lock, items.length > 1)).join('')}
+  </div>`;
+}
+function ltItemHtml_(it, lock, many) {
+  const val = it.key in ltDraft_ ? ltDraft_[it.key] : (it.text || it.def);
+  const custom = !!it.text, err = ltCheck_(it, val), help = (notifyData_.lineTexts || {}).varHelp || {};
+  const chips = it.vars.map(k => `<button type="button" class="mc-chip" title="${escapeHtml(help[k] || '')}" style="font-size:0.72rem;padding:1px 6px;margin:2px 3px 0 0;border:1px solid #cdb8ee;background:#fff;border-radius:10px;cursor:${lock ? 'not-allowed' : 'pointer'};" ${lock ? 'disabled' : ''} onclick="ltInsert_(${jsq_(it.key)}, ${jsq_('{' + k + '}')})">{${escapeHtml(k)}}</button>`).join('');
+  return `<div style="margin-top:10px;">
+    ${many ? `<div style="font-weight:700;font-size:0.8rem;">${escapeHtml(String(it.name).replace(/^[^：]*：/, ''))}</div>` : ''}
+    <div style="font-size:0.74rem;margin:2px 0;">${custom ? '<span style="color:#6a3fb5;font-weight:700;">✏ 已改過</span>' : '<span style="color:var(--muted);">預設文字</span>'}${it.key in ltDraft_ ? '　<span style="color:#b7791f;">（還沒儲存）</span>' : ''}</div>
+    <textarea id="lt-${it.key}" rows="5" style="width:100%;box-sizing:border-box;font-size:0.85rem;line-height:1.5;padding:6px;" ${lock ? 'disabled' : ''} oninput="ltInput_(${jsq_(it.key)})">${escapeHtml(val)}</textarea>
+    <div style="font-size:0.74rem;">可以用的代號（點一下插入；滑鼠停在上面看意思）：${chips}</div>
+    ${it.must.length ? `<div style="font-size:0.74rem;color:var(--muted);">一定要有：${it.must.map(k => '{' + escapeHtml(k) + '}').join('、')}</div>` : ''}
+    <div style="font-size:0.74rem;margin-top:4px;">顧客看到的樣子（範例訂單）：</div>
+    <div id="lt-pv-${it.key}" style="white-space:pre-wrap;background:#fff;border:1px dashed #bbb;border-radius:6px;padding:6px 8px;font-size:0.82rem;line-height:1.5;color:#222;">${escapeHtml(ltFill_(val, ltSample_()))}</div>
+    <div id="lt-err-${it.key}" style="font-size:0.76rem;color:#c0392b;margin-top:2px;">${escapeHtml(err)}</div>
+    ${lock ? '' : `<div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap;">
+      <button type="button" class="mc-save-btn" style="padding:4px 12px;" onclick="ltSave_(${jsq_(it.key)}, this)">儲存這則</button>
+      ${custom || it.key in ltDraft_ ? `<button type="button" class="mc-save-btn" style="padding:4px 12px;background:#fff;color:#555;border:1px solid #bbb;" onclick="ltReset_(${jsq_(it.key)}, this)">恢復預設</button>` : ''}
+      <span id="lt-msg-${it.key}" style="font-size:0.76rem;color:var(--muted);"></span></div>`}
+  </div>`;
+}
+function ltItem_(key) { return ((notifyData_ && notifyData_.lineTexts && notifyData_.lineTexts.items) || []).find(i => i.key === key); }
+function ltInput_(key) {
+  const it = ltItem_(key), ta = document.getElementById('lt-' + key);
+  if (!it || !ta) return;
+  ltDraft_[key] = ta.value;
+  const pv = document.getElementById('lt-pv-' + key), er = document.getElementById('lt-err-' + key);
+  if (pv) pv.textContent = ltFill_(ta.value, ltSample_());
+  if (er) er.textContent = ltCheck_(it, ta.value);
+}
+function ltInsert_(key, code) {
+  const ta = document.getElementById('lt-' + key);
+  if (!ta || ta.disabled) return;
+  const a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd == null ? a : ta.selectionEnd;
+  ta.value = ta.value.slice(0, a) + code + ta.value.slice(b);
+  ta.focus(); ta.selectionStart = ta.selectionEnd = a + code.length;
+  ltInput_(key);
+}
+function ltRememberOpen_() {
+  ltOpen_.clear();
+  document.querySelectorAll('#notify-form details.bo-help[open] textarea[id^="lt-"]').forEach(t => {
+    const it = ltItem_(t.id.slice(3));
+    if (it) ltOpen_.add(it.row);
+  });
+}
+function ltSend_(key, text, btn) {
+  const msg = document.getElementById('lt-msg-' + key);
+  if (btn) btn.disabled = true;
+  if (msg) { msg.style.color = 'var(--muted)'; msg.textContent = '儲存中…'; }
+  apiPost({ action: 'updateNotifyText', storeId: BO_HOME_STORE_, key, text }).then(d => {
+    if (d.status !== 'ok') { if (btn) btn.disabled = false; if (msg) { msg.style.color = '#c0392b'; msg.textContent = '❌ ' + (d.message || '儲存失敗'); } return; }
+    delete ltDraft_[key];
+    notifyData_ = d;
+    renderNotifySettings_();
+    const m2 = document.getElementById('lt-msg-' + key);
+    if (m2) { m2.style.color = '#2e7d32'; m2.textContent = text ? '✅ 已儲存，下一則通知開始用新的文字（這個品牌每間店都換）' : '✅ 已恢復預設文字'; }
+  }).catch(() => { if (btn) btn.disabled = false; if (msg) { msg.style.color = '#c0392b'; msg.textContent = '❌ 網路異常，沒有儲存'; } });
+}
+function ltSave_(key, btn) {
+  const it = ltItem_(key), ta = document.getElementById('lt-' + key);
+  if (!it || !ta) return;
+  const err = ltCheck_(it, ta.value);
+  if (err) { alert('還不能存：' + err); return; }
+  if (!confirm('這則 LINE 文字是品牌共用：存了以後，這個品牌每間店的顧客都會收到新的文字。確定要存嗎？')) return;
+  ltSend_(key, ta.value, btn);
+}
+function ltReset_(key, btn) {
+  if (!confirm('恢復成系統預設的文字？（這個品牌每間店都會換回預設）')) return;
+  const it = ltItem_(key);
+  if (it && !it.text) { delete ltDraft_[key]; renderNotifySettings_(); return; }   // 只是還沒存的草稿：丟掉就好
+  ltSend_(key, '', btn);
+}
 function renderNotifySettings_() {
   const d = notifyData_, el = document.getElementById('notify-form');
   if (!d || !el) return;
+  ltRememberOpen_();   // 12-16 重畫前記下哪幾個說明是打開的（裡面有 LINE 全文格的）
   const owner = isBoOwner_(), s = d.settings || {};
   const top = (d.sqlReady === false ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 這個功能系統還沒更新完成，下面是預設值，暫時存不進去，請聯絡系統廠商。</div>' : '')
     + (!d.lineReady ? '<div style="font-size:0.85rem;color:#c0392b;margin-bottom:8px;">⚠ 還沒接上 LINE 官方帳號（要請系統廠商設定）：LINE 接單通知、LINE 作廢退款通知、LINE 取餐通知不能打開；「LINE 通知老闆」只會記在系統告警、不會發 LINE。</div>' : '');
@@ -3350,7 +3463,7 @@ function renderNotifySettings_() {
     return `<div class="sched-special-row">
       <b>${r.name}</b>
       <label style="display:flex;align-items:center;gap:4px;cursor:${lock ? 'not-allowed' : 'pointer'};${lock ? 'opacity:.45;' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} onchange="notifyToggle_('${r.key}', this)">${on ? '🟢 啟用' : '🔴 停用'}</label>${r.sms ? notifySmsCell_(d, owner, r) : ''}
-      <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">${r.short ? r.short + boHelp_(r.desc) : r.desc}</div>
+      <div style="flex-basis:100%;font-size:0.76rem;color:var(--muted);line-height:1.5;">${r.short ? r.short + boHelp_(r.desc + ltEditorsHtml_(r.key, owner), ltOpen_.has(r.key)) : r.desc}</div>
     </div>`;
   }).join('');
   const owners = (d.owners || []).map(o => `<div class="ops-meta">${escapeHtml(o.phone)}　${o.member ? escapeHtml(o.name || '（會員）') + (o.line ? '　✅ 有綁 LINE，收得到' : '　⚠ 還沒用 LINE 登入過線上點餐，收不到') : '⚠ 不是會員，收不到'}</div>`).join('');
