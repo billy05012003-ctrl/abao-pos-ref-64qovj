@@ -139,6 +139,28 @@
   .mc-cat-btn:hover, .mc-item-row:hover { background:#faf6f2; }
   .mc-item-row { display:flex; justify-content:space-between; gap:8px; padding:8px 6px; font-size:0.85rem; cursor:pointer; border-radius:6px; }
   .mc-item-price { color:var(--muted); white-space:nowrap; }
+  /* 12-17 流程化（熊貓後台對照第 2 點）：菜單管理品項列看得到照片、說明、查看選項 */
+  .mc-item-row.mc-item-rich { align-items:center; }
+  .mc-item-thumb { width:40px; height:40px; flex:0 0 40px; border-radius:6px; object-fit:cover; background:#f4f1ee; border:1px solid var(--border); display:inline-flex; align-items:center; justify-content:center; font-size:15px; opacity:1; }
+  span.mc-item-thumb { opacity:.45; }
+  .mc-item-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .mc-item-desc { font-size:0.76rem; color:var(--muted); font-weight:normal; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mc-item-desc.missing { color:#b9a39a; }
+  .mc-item-opt-btn { font-size:0.74rem; padding:3px 8px; border:1px solid var(--border); background:#fff; border-radius:999px; color:var(--text,#333); cursor:pointer; white-space:nowrap; }
+  .mc-item-opt-btn:hover { border-color:var(--brand); color:var(--brand); }
+  .mc-cat-stat { font-size:0.72rem; color:var(--muted); font-weight:normal; margin-left:6px; white-space:nowrap; }
+  .mc-ov-row { display:flex; align-items:center; gap:10px; width:100%; border:1px solid var(--border); border-radius:10px; background:#fff; padding:12px 14px; margin:0 0 8px; cursor:pointer; font:inherit; color:inherit; }
+  .mc-ov-row:hover { border-color:var(--brand); }
+  .mc-ov-back { border:none; background:none; color:var(--muted); cursor:pointer; padding:0; font-size:0.84rem; }
+  .mc-ov-opt { display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #eee; font-size:0.84rem; flex-wrap:wrap; }
+  .mc-ov-opt:first-of-type { border-top:none; }
+  .mc-ov-st { font-size:0.74rem; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+  .mc-ov-st.ok { background:#e8f5ec; color:#1e7a3c; } .mc-ov-st.sold { background:#fff3e0; color:#b45f06; } .mc-ov-st.off { background:#fdecec; color:#a32d2d; }
+  @media (max-width:600px) {   /* 手機：分類標題本來就擠，小計收起來；品項列縮小照片和按鈕 */
+    .mc-cat-stat { display:none; }
+    .mc-item-thumb { width:34px; height:34px; flex-basis:34px; }
+    .mc-item-row .mc-item-opt-btn { padding:2px 6px; font-size:0.7rem; }
+  }
   .mc-add-btn { display:block; width:100%; background:none; border:1px dashed var(--brand); color:var(--brand); padding:8px; border-radius:6px; margin-bottom:8px; cursor:pointer; font-size:0.82rem; }
   .mc-field { display:flex; flex-direction:column; gap:3px; font-size:0.78rem; color:var(--muted); margin-bottom:10px; flex:1; }
   .mc-field input, .mc-field textarea, .mc-field select { padding:7px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.88rem; color:#222; font-family:inherit; }
@@ -1344,6 +1366,13 @@
     <div id="mc-item-modal-body"></div>
   </div>
 </div>
+<!-- 12-17 流程化（熊貓後台對照第 2 點）：菜單管理「查看選項」，只看不改，改上下架跳到上下架管理 -->
+<div id="mc-optview-overlay" class="mc-modal-overlay" style="display:none;" onclick="if(event.target===this)closeMcOptView_()">
+  <div class="mc-modal" style="max-width:520px;">
+    <button type="button" class="mc-modal-close" onclick="closeMcOptView_()">×</button>
+    <div id="mc-optview-body"></div>
+  </div>
+</div>
 <div id="bo-ops-pin-overlay" class="mc-modal-overlay" style="display:none;" onclick="if(event.target===this)closeBoOpsPin_()">
   <div class="mc-modal" style="max-width:420px;">
     <button type="button" class="mc-modal-close" onclick="closeBoOpsPin_()">×</button>
@@ -1383,7 +1412,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.29.1","b":75,"at":"2026-12-16","tablet":{"v":"1.28.1","b":73},"history":[{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]},{"v":"1.23.1","b":53,"at":"2026-12-09","notes":["健檢小修：點餐頁熱銷卡片的品名多一道保護；往下滑時分類列換亮更省電（舊手機不卡）","平板：店長看過報表再關掉 POS管理，數字清掉、店長 PIN 要重新輸入（原本 5 分鐘內夥伴點報表不用 PIN）"]},{"v":"1.23.0","b":52,"at":"2026-12-09","notes":["線上點餐頁改版第 3 輪：菜單最上面「本店熱銷」前 3 名大照片（可左右滑）；分類列最左邊固定「🔥 熱銷」鈕（點了回最上面）；熱銷資料不夠時這兩個先不出現","加入按鈕直接寫價格（「$45 ＋」，有大小杯、套餐的寫「$60起 ＋」），完整價格在選項視窗；往下滑時分類列自動亮目前這一類；在頁面最上面點分類，標題改成停在分類列下面（原本停在畫面中間）。點餐流程和價錢不變"]},{"v":"1.22.0","b":51,"at":"2026-12-09","notes":["各門市顏色：點餐頁、平板、後台的頁首改白底＋門市色（培英藍、忠孝紅、平和咖啡；還沒定色的店用深橘），點餐頁分類列、底部分頁、我的訂單分頁跟著門市色","點餐頁的加入、付款、熱銷等按鈕統一深橘；「必選」改琥珀色「⚠ 必選」，漏選時框起來改琥珀粗框＋淡黃底。只改外觀，點餐流程和價錢不變"]},{"v":"1.21.1","b":50,"at":"2026-12-09","notes":["線上點餐頁：訂單完成畫面「訂單完成」上方多一個綠色圓圈＋白色勾勾（彈出來、從左畫到右，約半秒）","動畫小修：選項視窗等打開快一點（0.32→0.28 秒）；購物車彈一下小一點；滑動付款提示晃動更順；手機開「減少動態效果」的顧客，點分類、漏選必選題、捲到同意條款時直接跳過去不滑動"]},{"v":"1.21.0","b":49,"at":"2026-12-09","notes":["線上點餐頁改版第 2 輪：選項視窗、購物車、活動介紹等從下面出來的視窗，打開時從下面滑上來、背後慢慢變暗，關掉更快；「再按一次離開」小提示框淡入淡出；手機開「減少動態效果」的顧客動畫一下完成。只改外觀，點餐流程和價錢不變"]},{"v":"1.20.0","b":48,"at":"2026-12-09","notes":["線上點餐頁改版第 1 輪：菜單分類標題、品名、價格字放大，分類鈕和「加入」加高好按，照片放大、卡片間距加寬；灰字加深比較好讀；會員好康、我的訂單小字和按鈕（去點餐、登入享優惠、再點一次）放大。只改外觀，點餐流程和價錢不變"]},{"v":"1.19.1","b":47,"at":"2026-12-09","notes":["報表健檢小修（後台、平板都改）：查詢失敗時把上一次的數字清掉，不會誤看成新選日期的數字；按「今天」用伺服器的日期，平板／電腦時鐘不準也不會差一天","平板報表開著 2 分鐘沒人碰就自動關掉（數字清掉、店長 PIN 作廢，要再看得重輸 PIN），店長看完忘了關，夥伴也翻不到營收"]},{"v":"1.19.0","b":46,"at":"2026-12-09","notes":["平板報表做成跟後台一樣：POS管理 →「📊 報表」可選今天／昨天／本週／本月／上個月或自訂日期，有「營業銷售報表」（6 張卡片、銷售概況折線圖、人氣／銷售額排行分餐點套餐、取餐方式和結帳單來源、營業銷售明細可勾欄位）和「收款方式報表」（每種收款方式的金額、單量、佔比，可選取餐方式）。原本平板只看今天的總覽。匯出 Excel 在平板 App 存不了檔，按了會提示到電腦後台匯出"]},{"v":"1.18.0","b":45,"at":"2026-12-09","notes":["平板左邊瘦身：後台品牌範本勾了「單品」的分類，平板左邊收成「單品」「飲品」兩個大標籤（套餐類照舊一類一格）；點大標籤，中間最上面出現那一類的分類小標籤。上下架管理、優惠券固定在左上，分類小標籤固定在中間上方，往下捲不會被捲走。沒勾任何單品＝版面照舊","後台菜單管理（品牌範本）：分類多一個「單品」勾選，和「照規則自動勾」（不是套餐、也不能加購飲料的分類）；門市只看不改，同步到門市後跟著變"]}]};
+const POS_VERSION_ = {"v":"1.30.0","b":76,"at":"2026-12-17","tablet":{"v":"1.28.1","b":73},"history":[{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]},{"v":"1.23.1","b":53,"at":"2026-12-09","notes":["健檢小修：點餐頁熱銷卡片的品名多一道保護；往下滑時分類列換亮更省電（舊手機不卡）","平板：店長看過報表再關掉 POS管理，數字清掉、店長 PIN 要重新輸入（原本 5 分鐘內夥伴點報表不用 PIN）"]},{"v":"1.23.0","b":52,"at":"2026-12-09","notes":["線上點餐頁改版第 3 輪：菜單最上面「本店熱銷」前 3 名大照片（可左右滑）；分類列最左邊固定「🔥 熱銷」鈕（點了回最上面）；熱銷資料不夠時這兩個先不出現","加入按鈕直接寫價格（「$45 ＋」，有大小杯、套餐的寫「$60起 ＋」），完整價格在選項視窗；往下滑時分類列自動亮目前這一類；在頁面最上面點分類，標題改成停在分類列下面（原本停在畫面中間）。點餐流程和價錢不變"]},{"v":"1.22.0","b":51,"at":"2026-12-09","notes":["各門市顏色：點餐頁、平板、後台的頁首改白底＋門市色（培英藍、忠孝紅、平和咖啡；還沒定色的店用深橘），點餐頁分類列、底部分頁、我的訂單分頁跟著門市色","點餐頁的加入、付款、熱銷等按鈕統一深橘；「必選」改琥珀色「⚠ 必選」，漏選時框起來改琥珀粗框＋淡黃底。只改外觀，點餐流程和價錢不變"]},{"v":"1.21.1","b":50,"at":"2026-12-09","notes":["線上點餐頁：訂單完成畫面「訂單完成」上方多一個綠色圓圈＋白色勾勾（彈出來、從左畫到右，約半秒）","動畫小修：選項視窗等打開快一點（0.32→0.28 秒）；購物車彈一下小一點；滑動付款提示晃動更順；手機開「減少動態效果」的顧客，點分類、漏選必選題、捲到同意條款時直接跳過去不滑動"]},{"v":"1.21.0","b":49,"at":"2026-12-09","notes":["線上點餐頁改版第 2 輪：選項視窗、購物車、活動介紹等從下面出來的視窗，打開時從下面滑上來、背後慢慢變暗，關掉更快；「再按一次離開」小提示框淡入淡出；手機開「減少動態效果」的顧客動畫一下完成。只改外觀，點餐流程和價錢不變"]},{"v":"1.20.0","b":48,"at":"2026-12-09","notes":["線上點餐頁改版第 1 輪：菜單分類標題、品名、價格字放大，分類鈕和「加入」加高好按，照片放大、卡片間距加寬；灰字加深比較好讀；會員好康、我的訂單小字和按鈕（去點餐、登入享優惠、再點一次）放大。只改外觀，點餐流程和價錢不變"]},{"v":"1.19.1","b":47,"at":"2026-12-09","notes":["報表健檢小修（後台、平板都改）：查詢失敗時把上一次的數字清掉，不會誤看成新選日期的數字；按「今天」用伺服器的日期，平板／電腦時鐘不準也不會差一天","平板報表開著 2 分鐘沒人碰就自動關掉（數字清掉、店長 PIN 作廢，要再看得重輸 PIN），店長看完忘了關，夥伴也翻不到營收"]},{"v":"1.19.0","b":46,"at":"2026-12-09","notes":["平板報表做成跟後台一樣：POS管理 →「📊 報表」可選今天／昨天／本週／本月／上個月或自訂日期，有「營業銷售報表」（6 張卡片、銷售概況折線圖、人氣／銷售額排行分餐點套餐、取餐方式和結帳單來源、營業銷售明細可勾欄位）和「收款方式報表」（每種收款方式的金額、單量、佔比，可選取餐方式）。原本平板只看今天的總覽。匯出 Excel 在平板 App 存不了檔，按了會提示到電腦後台匯出"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -5827,7 +5856,7 @@ function renderMcCatList() {
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'mc-accordion-toggle';
-    toggleBtn.innerHTML = `<span class="mc-accordion-caret">${expanded ? '▼' : '▶'}</span><span>${escapeHtml(mcShortCatName(cat))}</span><span class="mc-item-price">(${items.length})</span>`;
+    toggleBtn.innerHTML = `<span class="mc-accordion-caret">${expanded ? '▼' : '▶'}</span><span>${escapeHtml(mcShortCatName(cat))}</span><span class="mc-item-price">(${items.length})</span>${mcCatStatHtml_(cat)}`;
     toggleBtn.onclick = () => {
       if (q) return;   // 搜尋中固定展開
       if (expanded) mcExpandedCats.delete(cat); else mcExpandedCats.add(cat);
@@ -5888,7 +5917,12 @@ function renderMcCatList() {
         const priceLabel = item.price != null ? ('$' + item.price)
           : (item.price_m != null || item.price_l != null) ? [item.price_m != null ? 'M$'+item.price_m : '', item.price_l != null ? 'L$'+item.price_l : ''].filter(Boolean).join(' ')
           : '';
-        itemRow.innerHTML = `<span class="mc-cat-handle" title="拖曳調整順序">⠿</span><span style="flex:1;min-width:0;">${item.locked ? '🔒 ' : ''}${item.veg ? '🌱 ' : ''}${escapeHtml(item.name)}</span><span class="mc-item-price">${escapeHtml(priceLabel)}</span>`;
+        // 12-17 流程化（熊貓後台對照第 2 點）：照片小圖＋第二行說明＋單店「查看選項」
+        itemRow.classList.add('mc-item-rich');
+        const optBtn = mcItemHasGroups_(cat, item.name) && mcOptViewAllowed_() ? '<button type="button" class="mc-item-opt-btn">查看選項</button>' : '';
+        itemRow.innerHTML = `<span class="mc-cat-handle" title="拖曳調整順序">⠿</span>${mcItemThumbHtml_(item)}<span class="mc-item-main"><span>${item.locked ? '🔒 ' : ''}${item.veg ? '🌱 ' : ''}${escapeHtml(item.name)}</span>${mcItemDescHtml_(item)}</span>${optBtn}<span class="mc-item-price">${escapeHtml(priceLabel)}</span>`;
+        const ob = itemRow.querySelector('.mc-item-opt-btn');
+        if (ob) ob.addEventListener('click', ev => { ev.stopPropagation(); openMcOptView_(cat, item.name); });
         // 品項拖曳排序(10-02)：只在這個分類裡換位置，存的是草稿(要發布才會到點餐頁/平板)
         const itemHandle = itemRow.querySelector('.mc-cat-handle');
         itemHandle.addEventListener('click', ev => ev.stopPropagation());
@@ -5911,6 +5945,104 @@ function renderMcCatList() {
   } else if (q && !shown) {
     el.innerHTML = '<div class="empty-hint">找不到「' + escapeHtml(qRaw.trim()) + '」，換個字試試</div>';
   }
+}
+
+// ---- 12-17 流程化（熊貓後台對照第 2 點）：品項列照片／說明、分類小計、查看選項 ----
+// 說明統一寫在品牌範本（11-14 規則、(15p)）：「（還沒寫說明）」只在品牌範本出現，單店不出現，免得店長在單店另寫一份
+function mcItemThumbHtml_(item) {
+  return item.photoUrl
+    ? `<img class="mc-item-thumb" src="${escapeHtml(item.photoUrl)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">`
+    : '<span class="mc-item-thumb" title="還沒有照片">📷</span>';
+}
+function mcItemDescHtml_(item) {
+  const d = String(item.description || '').trim();
+  if (d) return `<span class="mc-item-desc" title="${escapeHtml(d)}">${escapeHtml(d)}</span>`;
+  return MC_STORE_ID === '__brand__' ? '<span class="mc-item-desc missing">（還沒寫說明）</span>' : '';
+}
+function mcCatStatHtml_(cat) {
+  const all = mcCatalog[cat] || [];
+  if (!all.length) return '';
+  const nd = all.filter(it => String(it.description || '').trim()).length, np = all.filter(it => it.photoUrl).length;
+  const tip = MC_STORE_ID === '__brand__' ? '這個分類有寫說明、有放照片的品項數' : '說明在品牌範本寫，同步到門市後跟著變';
+  return `<span class="mc-cat-stat" title="${escapeHtml(tip)}">說明 ${nd}/${all.length}・照片 ${np}/${all.length}</span>`;
+}
+function mcItemHasGroups_(cat, name) {
+  const k = cat + '||' + name;
+  return !!((mcItemGroups[k] || []).length || (mcItemComboGroups[k] || []).length);
+}
+// 上下架是各店自己的即時狀態：只有正在看「登入的這間店」時才給查看選項（品牌範本沒有上下架）
+function mcOptViewAllowed_() { return MC_STORE_ID !== '__brand__' && MC_STORE_ID === BO_HOME_STORE_; }
+let mcOptViewItem_ = null, mcOptViewGroup_ = null;   // 12-17 老闆「很複雜」→ 二層：第一層只列群組，點了才看選項
+function openMcOptView_(cat, name) {
+  mcOptViewItem_ = { cat, name };
+  mcOptViewGroup_ = null;
+  document.getElementById('mc-optview-overlay').style.display = 'flex';
+  renderMcOptView_(true);
+  // 上下架狀態不一定讀過（要先開過上下架管理），每次打開自己讀一次最新的
+  Promise.all([apiGet({ action: 'storeStatus', storeId: BO_HOME_STORE_ }), apiGet({ action: 'posItemStatus' })]).then(([s, p]) => {
+    if (s.status === 'ok') tabletStatusMap = s.items || {};
+    if (p.status === 'ok') posStatusMap = p.items || {};
+    if (mcOptViewItem_ && mcOptViewItem_.cat === cat && mcOptViewItem_.name === name) renderMcOptView_(false);
+  }).catch(() => { if (mcOptViewItem_) renderMcOptView_(false, true); });
+}
+function closeMcOptView_() { mcOptViewItem_ = null; mcOptViewGroup_ = null; document.getElementById('mc-optview-overlay').style.display = 'none'; }
+function mcOptViewPick_(i) { mcOptViewGroup_ = i; renderMcOptView_(false); }
+function mcOvStHtml_(st) {
+  const cls = st === '永久下架' ? 'off' : st === '本日售完' ? 'sold' : 'ok';
+  return `<span class="mc-ov-st ${cls}">${escapeHtml(st)}</span>`;
+}
+// 一個選項的狀態：兩邊一樣只顯示一個；不一樣才寫「線上…・POS…」
+function mcOvOptStHtml_(optName) {
+  const on = tabletStatusMap[optName] || '供應中', pos = posStatusMap[posStatusKey(ADDON_STATUS_CATEGORY, optName)] || '供應中';
+  return on === pos ? mcOvStHtml_(on) : `<span style="font-size:0.74rem;color:var(--muted);">線上</span>${mcOvStHtml_(on)}<span style="font-size:0.74rem;color:var(--muted);">POS</span>${mcOvStHtml_(pos)}`;
+}
+function mcOvGroupInfo_(code) {
+  const g = mcOptionGroups[code];
+  const mode = g ? (addonStatusFixedMode_(code) || g.selloutMode || '') : '';
+  const opts = (g && g.options) || [];
+  const sellable = o => mode === 'all' || (mode === 'priced' && Number(o.price) > 0);
+  const soldCount = opts.filter(o => sellable(o) && ((tabletStatusMap[o.name] || '供應中') !== '供應中' || (posStatusMap[posStatusKey(ADDON_STATUS_CATEGORY, o.name)] || '供應中') !== '供應中')).length;
+  return { g, mode, opts, sellable, soldCount };
+}
+function renderMcOptView_(loading, failed) {
+  const body = document.getElementById('mc-optview-body');
+  if (!body || !mcOptViewItem_) return;
+  const { cat, name } = mcOptViewItem_, k = cat + '||' + name;
+  const list = (mcItemGroups[k] || []).map(c => ({ code: c, combo: false })).concat((mcItemComboGroups[k] || []).map(c => ({ code: c, combo: true })));
+  const failNote = failed ? '<p style="font-size:0.76rem;color:#a32d2d;margin:0 0 6px;">售完狀態讀取失敗，顯示的是上次讀到的</p>' : '';
+  const sel = mcOptViewGroup_ != null ? list[mcOptViewGroup_] : null;
+  if (!sel) {
+    // 第一層：只列群組（名稱＋幾個選項＋有沒有售完）
+    const rows = list.map(({ code, combo }, i) => {
+      const { g, opts, soldCount } = mcOvGroupInfo_(code);
+      const label = g ? (g.label || code) : code + '（定義不存在）';
+      const sold = !loading && soldCount ? `<span class="mc-ov-st sold">${soldCount} 個售完</span>` : '';
+      return `<button type="button" class="mc-ov-row" onclick="mcOptViewPick_(${i})"><span style="flex:1;min-width:0;text-align:left;"><b>${escapeHtml(label)}</b><br><span style="font-size:0.78rem;color:var(--muted);">${opts.length} 選項${combo ? '・選套餐才有' : ''}</span></span>${sold}<span style="color:var(--muted);font-size:1.1rem;">›</span></button>`;
+    }).join('') || '<div class="empty-hint">這道沒有掛客製化選項</div>';
+    body.innerHTML = `<div style="font-size:0.76rem;color:var(--brand);font-weight:600;">客製化選項</div><h3 style="margin:2px 0 10px;font-size:1.05rem;">${escapeHtml(name)}</h3>${failNote}${rows}`;
+    return;
+  }
+  // 第二層：這一組的選項
+  const { g, mode, opts, sellable } = mcOvGroupInfo_(sel.code);
+  const label = g ? (g.label || sel.code) : sel.code + '（定義不存在）';
+  let inner;
+  if (!mode) {
+    inner = `<div style="font-size:0.86rem;line-height:1.7;">${opts.map(o => escapeHtml(o.name)).join('、') || '這組還沒有選項'}</div><p style="font-size:0.74rem;color:var(--muted);margin:10px 0 0;">這組不能標售完</p>`;
+  } else {
+    inner = opts.map(o => {
+      const price = o.price ? (o.price > 0 ? ' +$' + o.price : ' -$' + Math.abs(o.price)) : '';
+      const st = !sellable(o) ? '<span style="font-size:0.74rem;color:var(--muted);">不能標售完</span>' : loading ? '<span style="font-size:0.74rem;color:var(--muted);">…</span>' : mcOvOptStHtml_(o.name);
+      return `<div class="mc-ov-opt"><span style="flex:1;min-width:0;">${escapeHtml(o.name)}<span style="color:var(--muted);">${escapeHtml(price)}</span></span>${st}</div>`;
+    }).join('') || '<div style="font-size:0.8rem;color:var(--muted);">這組還沒有選項</div>';
+    inner += `<p style="font-size:0.74rem;color:var(--muted);margin:10px 0 6px;">這是門市現在的狀態；同名選項（例如加起司）所有品項共用一個開關</p><button type="button" class="mc-save-btn" style="padding:7px 12px;" onclick="mcGoAvailFor_(${jsq_(ADDON_STATUS_CATEGORY)})">到上下架管理改</button>`;
+  }
+  body.innerHTML = `<button type="button" class="mc-ov-back" onclick="mcOptViewPick_(null)">‹ ${escapeHtml(name)}</button><h3 style="margin:4px 0 10px;font-size:1.05rem;">${escapeHtml(label)} <span style="font-size:0.78rem;color:var(--muted);font-weight:normal;">${opts.length} 選項${sel.combo ? '・選套餐才有' : ''}</span></h3>${failNote}${inner}`;
+}
+function mcGoAvailFor_(optName) {
+  closeMcOptView_();
+  switchBackofficeTab('availability');
+  const s = document.getElementById('avail-search');
+  if (s) { s.value = optName; renderAvailabilityList(); s.scrollIntoView({ block: 'start' }); }
 }
 
 // 分類拖曳排序（2026-09-08新增，老闆定案用拖曳而非上下箭頭）：抓住左側「⠿」把手才能拖，
