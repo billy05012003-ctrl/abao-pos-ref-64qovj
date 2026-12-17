@@ -579,6 +579,13 @@
      aspect-ratio 的框在 overflow 沒設時會被內容撐大 → 框裁掉多的，照片一律 4:3 填滿（跟第 3 輪原本的意思一樣） */
   .hot-card .hot-img { overflow: hidden; }
   .hot-card .hot-img img { position: absolute; inset: 0; }
+  /* 12-17 分類供應時段（早安BaoBao 平日到 10:00）：不在時段＝跟售完一樣變灰，寫時段 */
+  #menu .item.ch-off { opacity: 0.5; }
+  #menu .item.ch-off button.add { background: #9a9a9a; }
+  .ch-card-note { margin-top: 3px; font-size: 0.72rem; font-weight: 700; color: #a32d2d; }
+  .ch-sec-note { font-size: 0.78rem; color: #7a4b00; background: #fff6e0; border: 1px solid #f0d9a8; border-radius: 8px; padding: 6px 10px; margin: -4px 0 12px; line-height: 1.6; }
+  .ch-sec-note.closed { color: #a32d2d; background: #fdecea; border-color: #f3c1bb; }
+  .ch-cart-warn { color: #c0392b; font-size: 0.78rem; font-weight: 700; }
 </style>
 
 </head>
@@ -1664,8 +1671,150 @@ function applyScheduleSettings_(data) {
   SPECIAL_DATES = {};
   (data.specialDates || []).forEach(s => { SPECIAL_DATES[s.date] = s; });
   BUSINESS_HOURS_LIST_ = data.businessHours || [];
+  // 12-17 分類供應時段＋國定假日（舊後端沒有這兩個欄位＝完全不限制）
+  CAT_HOURS_ = data.categoryHours && typeof data.categoryHours === 'object' ? data.categoryHours : {};
+  CAT_HOLIDAYS_ = Array.isArray(data.holidays) ? data.holidays : [];
+  scheduleCatHoursUi_();
   if (data.storeInfo) STORE_INFO_ = data.storeInfo;
   if (data.storeProfile) applyStoreProfile_(data.storeProfile);   // 多店化第 3 段：店名地址電話跟時段設定一起回來
+}
+
+// ---- 12-17 分類供應時段（老闆定：培英「早安BaoBao」只在平日營業開始到 10:00 供應，週六日、國定假日不賣，10:00 也算）----
+// 規則跟後端 09_新後端/src/cathours.js（catHoursOpen／catHoursLabel）、orders.js catHoursBlockedItem 同一套，改一邊要改另一邊。
+// 判斷用「取餐時間」：選好的取餐日＋取餐時間；還沒選時間＝取餐日是今天就用現在（台灣時間），不是今天只看日期。
+// 品項同時在好幾個分類：只要有一個線上看得到的分類在時段內就能點。不在時段：菜單卡片變灰、點了跳說明；
+// 購物車裡已經有的不自動拿掉，那一行標紅字、按付款時擋下來（後端送單時也會再擋一次）。
+let CAT_HOURS_ = {};      // {分類key: [{weekday 0～6(0＝週日), start 'HH:MM', end 'HH:MM'}]}；沒列的分類＝不限制
+let CAT_HOLIDAYS_ = [];   // ['YYYY-MM-DD', …] 國定假日（有限時的分類這天一律不供應）
+function catHoursAny_() { return Object.keys(CAT_HOURS_).some(k => Array.isArray(CAT_HOURS_[k]) && CAT_HOURS_[k].length); }
+function catHoursOpen_(rules, ymd, t) {
+  if (!rules || !rules.length) return true;
+  if (!ymd) return true;
+  if (CAT_HOLIDAYS_.includes(ymd)) return false;
+  const wd = new Date(ymd + 'T00:00:00Z').getUTCDay();
+  return rules.some(r => Number(r.weekday) === wd && (!t || (t >= String(r.start) && t <= String(r.end))));
+}
+function catHoursDays_(rules) {
+  const days = [...new Set(rules.map(r => Number(r.weekday)))].sort();
+  const names = ['日', '一', '二', '三', '四', '五', '六'];
+  return days.join(',') === '1,2,3,4,5' ? '平日' : days.join(',') === '0,6' ? '週末' : days.length === 7 ? '每天' : '週' + days.map(x => names[x]).join('、');
+}
+function catHoursSpans_(rules) { return [...new Set(rules.map(r => r.start + '～' + r.end))].join('、'); }
+// 「平日 05:20～10:00（國定假日不供應）」（跟後端 catHoursLabel 一樣）
+function catHoursLabel_(rules) { return rules && rules.length ? catHoursDays_(rules) + ' ' + catHoursSpans_(rules) + '（國定假日不供應）' : ''; }
+// 卡片上的短字：「平日 05:20～10:00 供應」
+function catHoursShort_(rules) { return rules && rules.length ? catHoursDays_(rules) + ' ' + catHoursSpans_(rules) + ' 供應' : ''; }
+function catHoursTaipeiNow_() {
+  try { const s = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }); return { ymd: s.slice(0, 10), hm: s.slice(11, 16) }; }
+  catch (e) { const d = new Date(); return { ymd: todayYmd_(), hm: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }; }
+}
+// 判斷用的取餐日／時間：{ymd, t, picked}（picked＝顧客選了取餐時間；揪團用開團定的時間）
+function catHoursWhen_() {
+  const ymd = currentPickupISO_();
+  let g = null;
+  try { g = (inGroupOwnShare_() || groupFixedPickup_()) && groupView && groupView.pickupDate ? groupView : null; } catch (e) { g = null; }
+  const el = document.getElementById('pickup-time');
+  let t = g ? String(g.pickupTime || '') : (el ? el.value : '');
+  t = /^\d{1,2}:\d{2}/.test(t) ? t.padStart(5, '0').slice(0, 5) : '';
+  const now = catHoursTaipeiNow_();
+  return { ymd, t: t || (ymd === now.ymd ? now.hm : ''), picked: !!t };
+}
+// 這個品名現在點不點得到：點不到回「擋住它的分類key」，點得到回 ''（線上看得到的分類全部不在時段才算點不到）
+function catHoursBlockedCat_(name, w) {
+  if (!name || !catHoursAny_()) return '';
+  const own = Object.keys(CATALOG).filter(cat => (CATALOG[cat] || []).some(it => it.name === name));
+  if (!own.length) return '';
+  const ruled = own.filter(cat => CAT_HOURS_[cat] && CAT_HOURS_[cat].length);
+  if (ruled.length !== own.length) return '';
+  w = w || catHoursWhen_();
+  return own.some(cat => catHoursOpen_(CAT_HOURS_[cat], w.ymd, w.t)) ? '' : ruled[0];
+}
+// 點不到的時候怎麼改：給顧客看的一句話
+function catHoursHint_(rules, w) {
+  w = w || catHoursWhen_();
+  const days = catHoursDays_(rules);
+  if (CAT_HOLIDAYS_.includes(w.ymd)) return '這天是國定假日不供應，改選其他日期就能點';
+  const wd = w.ymd ? new Date(w.ymd + 'T00:00:00Z').getUTCDay() : -1;
+  const todays = rules.filter(r => Number(r.weekday) === wd);
+  if (!todays.length) return `${days}才供應，改選${days}的取餐時間就能點`;
+  const end = todays.map(r => String(r.end)).sort().pop();
+  if (!w.picked) return `選${days} ${end} 前的取餐時間就能點`;
+  return `取餐時間改成 ${catHoursSpans_(todays)} 就能點`;
+}
+// 點不到就跳說明並回 true（加入購物車的共同入口 openItemModal 用；兌換券、贈品、首頁卡片也用）
+function catHoursGuard_(name) {
+  const w = catHoursWhen_(), cat = catHoursBlockedCat_(name, w);
+  if (!cat) return false;
+  alert(`「${name}」只在${catHoursLabel_(CAT_HOURS_[cat])}供應。\n${catHoursHint_(CAT_HOURS_[cat], w)}。`);
+  return true;
+}
+// 購物車這一行點不點得到（其他需求不看，跟後端一樣）：點不到回分類key
+function catHoursLineBlockedCat_(c, w) {
+  if (!c || c.x2) return '';
+  return catHoursBlockedCat_(c.baseName || String(c.name || '').split('（')[0].trim(), w);
+}
+function catHoursCartBlocked_() {
+  if (!catHoursAny_()) return null;
+  const w = catHoursWhen_();
+  for (const c of cart) {
+    const cat = catHoursLineBlockedCat_(c, w);
+    if (cat) return { name: c.baseName || String(c.name || '').split('（')[0].trim(), cat };
+  }
+  return null;
+}
+// 菜單套灰色：卡片（含熱銷、方便素複本）變灰＋寫時段、按鈕改「非供應時段」（還是按得下去，按了跳說明）；分類標題下寫供應時段。
+// 售完／下架的卡片照原本的，不疊這層
+let catHoursUiTimer_ = 0, catHoursHomeSig_ = '';
+function scheduleCatHoursUi_() {
+  if (catHoursUiTimer_) return;
+  catHoursUiTimer_ = setTimeout(() => { catHoursUiTimer_ = 0; try { applyCatHoursUi_(); } catch (e) { console.warn('分類供應時段畫面更新失敗', e); } }, 0);
+}
+function applyCatHoursUi_() {
+  const menu = document.getElementById('menu');
+  if (!menu) return;
+  const any = catHoursAny_(), w = any ? catHoursWhen_() : null;
+  menu.querySelectorAll('.item[data-item-name]').forEach(div => {
+    const name = div.dataset.itemName, btn = div.querySelector('.add');
+    const sold = !!(itemAvailabilityMap && itemAvailabilityMap[name]);
+    const cat = any && !sold ? catHoursBlockedCat_(name, w) : '';
+    let note = div.querySelector('.ch-card-note');
+    if (cat) {
+      if (!note) { note = document.createElement('div'); note.className = 'ch-card-note'; (div.querySelector('.info') || div).appendChild(note); }
+      note.textContent = catHoursShort_(CAT_HOURS_[cat]);
+      if (!div.classList.contains('ch-off')) {
+        div.classList.add('ch-off');
+        if (btn) { btn.dataset.chOrig = btn.innerHTML; btn.textContent = '非供應時段'; }
+      }
+    } else {
+      if (note) note.remove();
+      if (div.classList.contains('ch-off')) {
+        div.classList.remove('ch-off');
+        if (btn && btn.dataset.chOrig != null) { if (!sold) btn.innerHTML = btn.dataset.chOrig; delete btn.dataset.chOrig; }
+      }
+    }
+  });
+  const cats = Object.keys(CATALOG);
+  menu.querySelectorAll(':scope > section.category').forEach(sec => {
+    const m = /^cat-(\d+)$/.exec(sec.id);
+    if (!m) return;
+    const rules = any ? CAT_HOURS_[cats[Number(m[1])]] : null;
+    let el = sec.querySelector(':scope > .ch-sec-note');
+    if (!rules || !rules.length) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.className = 'ch-sec-note';
+      const h2 = sec.querySelector(':scope > h2');
+      if (h2) h2.after(el); else sec.prepend(el);
+    }
+    const open = catHoursOpen_(rules, w.ymd, w.t);
+    el.classList.toggle('closed', !open);
+    el.innerHTML = '⏰ ' + escapeHtml_(catHoursLabel_(rules)) + (open ? '' : '<br><b>' + escapeHtml_(catHoursHint_(rules, w)) + '</b>');
+  });
+  // 首頁新品／店長推薦卡片：點不到的那幾樣有變才重畫
+  const sig = any ? cats.map(cat => (CATALOG[cat] || []).filter(it => catHoursBlockedCat_(it.name, w)).map(it => it.name).join(',')).join('|') : '';
+  if (sig !== catHoursHomeSig_) {
+    catHoursHomeSig_ = sig;
+    if (typeof HOME_TABS_ON !== 'undefined' && HOME_TABS_ON && typeof renderHomeNewPane_ === 'function') renderHomeNewPane_();
+  }
 }
 
 const SCHEDULE_SETTINGS_CACHE_KEY = 'abao_pos_schedule_settings_cache_v1' + (STORE_ID === 'meibao' ? '' : '_' + STORE_ID);   // 培英沿用舊鍵
@@ -2128,6 +2277,7 @@ function useVoucherToOrder_(voucherId, type) {
   const btn = card && card.querySelector('.add');
   if (!btn) { pendingVoucherUse_ = null; alert(`「${b.targetItem}」目前線上不提供，請到門市使用這張券`); return; }
   if (btn.disabled) { pendingVoucherUse_ = null; alert(`「${b.targetItem}」今天已售完`); return; }
+  if (catHoursGuard_(b.targetItem)) { pendingVoucherUse_ = null; return; }   // 12-17 不在分類供應時段：跳說明、購物車留著
   if (fromCart) cartOv_.classList.remove('open');
   btn.click();
   if (fromCart && currentModal) currentModal.voucherFromCart = true;   // 按 ← 關掉也回購物車
@@ -2259,8 +2409,9 @@ function openGiftPick_(voucherId) {
   const opt = name => {
     const it = catalogItemByName_(name);
     const off = !it || itemAvailabilityMap[name];
+    const chOff = !off && !!catHoursBlockedCat_(name);   // 12-17 不在分類供應時段
     const size = it && (it.price_m || it.price_l) && b.targetSize ? '（' + (b.targetSize === 'M' ? '中杯' : b.targetSize === 'L' ? '大杯' : b.targetSize) + '）' : '';
-    return `<button type="button" class="btn-secondary" ${off ? 'disabled' : ''} style="margin-top:8px;padding:12px;font-size:1rem;" onclick="chooseGiftPick_('${voucherId}', '${name.replace(/'/g, "\\'")}')">${escapeHtml_(name + size)}${off ? '（今日售完）' : ''}</button>`;
+    return `<button type="button" class="btn-secondary" ${off || chOff ? 'disabled' : ''} style="margin-top:8px;padding:12px;font-size:1rem;" onclick="chooseGiftPick_('${voucherId}', '${name.replace(/'/g, "\\'")}')">${escapeHtml_(name + size)}${off ? '（今日售完）' : chOff ? '（這個取餐時間不供應）' : ''}</button>`;
   };
   document.getElementById('giftpick-sheet').innerHTML = `
     <h3 style="margin:0 0 6px;">🎁 節氣贈品（二選一）</h3>
@@ -2286,6 +2437,7 @@ function chooseGiftPick_(voucherId, name) {
   const btn = card && card.querySelector('.add');
   if (!btn) { alert(`「${name}」目前線上不提供，請改選另一樣`); return; }
   if (btn.disabled) { alert(`「${name}」今天已售完，請改選另一樣`); return; }
+  if (catHoursGuard_(name)) return;   // 12-17 不在分類供應時段
   closeWallet_();
   document.getElementById('cart-overlay').classList.remove('open');
   pendingGiftPick_ = { voucherId, type: v.type, item: name };
@@ -2316,6 +2468,7 @@ function actGiftState_(v) {
   if (b.requireCat && !cartHasReqCat_(b)) return 'needCat';
   if (!catalogItemByName_(b.targetItem)) return 'missing';
   if (itemAvailabilityMap[b.targetItem]) return 'soldout';
+  if (catHoursBlockedCat_(b.targetItem)) return 'cathours';   // 12-17 贈品本身不在分類供應時段：這次不自動加
   return 'ok';
 }
 // ---- 第三波(10-02)：活動券的新折法，後端 Code.gs 有一模一樣的三支(改一邊要改另一邊) ----
@@ -3111,6 +3264,7 @@ function actVoucherRow_(v, b, pick) {
     if (on) status = `已自動套用：送 ${line.qty} 份 ${escapeHtml_(b.targetItem)}`;
     else if (st === 'declined') { status = '你已移除這份贈品'; action = addBack; }
     else if (st === 'soldout') status = `${escapeHtml_(b.targetItem)}今日售完，這次無法贈送`;
+    else if (st === 'cathours') status = `${escapeHtml_(b.targetItem)}這個取餐時間不供應，這次無法贈送`;   // 12-17 分類供應時段
     else if (st === 'missing') status = `${escapeHtml_(b.targetItem)}目前沒有供應，請洽門市`;
     else { status = `每點一份「${escapeHtml_(b.requireItem)}」送一份${escapeHtml_(b.targetItem)}`; action = goBtn(catOfItemName_(b.requireItem)); }
   } else if (b.targetCat) {
@@ -3125,6 +3279,7 @@ function actVoucherRow_(v, b, pick) {
     if (on) status = `已自動套用：送 ${gl.qty > 1 ? gl.qty + ' 份 ' : ''}${escapeHtml_(b.targetItem)}`;
     else if (st === 'needCat') { status = `每點一份「${escapeHtml_(shortCatName(b.requireCat))}」${promoSetOnly_(b) ? '套餐（單點不算）' : ''}，送一份${escapeHtml_(b.targetItem)}`; action = btn('去點' + escapeHtml_(shortCatName(b.requireCat)), `goToVoucherCat_('${b.requireCat.replace(/'/g, "\\'")}')`); }
     else if (st === 'soldout') status = `${escapeHtml_(b.targetItem)}今日售完，這次無法贈送`;
+    else if (st === 'cathours') status = `${escapeHtml_(b.targetItem)}這個取餐時間不供應，這次無法贈送`;   // 12-17 分類供應時段
     else if (st === 'missing') status = `${escapeHtml_(b.targetItem)}目前沒有供應，請洽門市`;
     else if (st === 'declined') { status = '你已移除這份贈品'; action = btn('加回贈品', `declinedGifts_.delete('${v.voucherId}');updateCartBar();renderCheckoutVoucherList();if(document.getElementById('cart-overlay').classList.contains('open'))renderCart();`); }
   }
@@ -3440,6 +3595,7 @@ function renderMenu() {
   refreshTierPerkBadges_();   // 菜單比會員驗證晚載入時補上等級優惠標示
   refreshNewBadges_();
   refreshRankBadges_();
+  scheduleCatHoursUi_();   // 12-17 分類供應時段：不在時段的變灰
 }
 // 方便素專區(2026-10-21 老闆定案)：後台品項勾「方便素」(item.veg)的，在分類列最前面多一段「🌱 方便素」，原分類也貼 🌱。
 // 專區不放進 CATALOG(點餐流程、套餐、加料都靠「原分類＋品名」找設定)，卡片點下去一律用原分類開；同名品項只列一次
@@ -3583,6 +3739,7 @@ function renderHotZone_() {
   li.onclick = () => goHotZone_();
   catList.prepend(li);
   catSpyNow_(true);
+  scheduleCatHoursUi_();   // 12-17 熱銷卡片也套分類供應時段
 }
 function goHotZone_() {
   catJumpSeq_++;   // 取消正在進行的分類跳轉對齊
@@ -3649,7 +3806,9 @@ function refreshNewBadges_() {
   });
 }
 
-function openItemModal(cat, key, item) {
+function openItemModal(cat, key, item, fromCartEdit) {
+  // 12-17 分類供應時段：加入購物車的共同入口（菜單、熱銷、新品卡片、兌換券、贈品二選一都走這裡）；購物車「變更」已經在購物車裡的不擋
+  if (!fromCartEdit && catHoursGuard_(item.name)) return;
   let size = null, price = item.price;
   if (item.price_m && item.price_l) { size = 'M'; price = item.price_m; }
   else if (item.price_m) { size = 'M'; price = item.price_m; }
@@ -4629,7 +4788,7 @@ function editCartLine(lineKey) {
   const item = snap && (CATALOG[snap.cat] || []).find(it => it.name === snap.itemName);
   if (!snap || !item) { alert('這一項不能直接修改，請用「－」刪掉後重新點'); return; }
   document.getElementById('cart-overlay').classList.remove('open');
-  openItemModal(snap.cat, snap.key, item);
+  openItemModal(snap.cat, snap.key, item, true);
   const ov = document.getElementById('item-overlay');
   const pick = (name, value) => { const r = ov.querySelector(`input[name="${name}"][value="${value}"]`); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change')); } };
   // 1) 份量／單點套餐／份量二選一：觸發原本的change，讓價格與套餐限定選項跟著出現
@@ -4734,6 +4893,7 @@ function renderCart() {
   if (cart.length === 0) {
     linesEl.innerHTML = '<div class="empty-cart">尚未選購品項</div>';
   }
+  const chWhen = catHoursAny_() ? catHoursWhen_() : null;
   cart.forEach(c => {
     const div = document.createElement('div');
     div.className = 'cart-line';
@@ -4759,6 +4919,8 @@ function renderCart() {
     // 揪團結帳：品項是全團的餐點(後端以揪團明細為準)，這裡不能加減，要改請回揪團
     if (groupCheckoutMode) div.querySelectorAll('.qty-btn').forEach(b => b.style.visibility = 'hidden');
     if (c.gift) { div.querySelector('[data-act="inc"]').style.visibility = 'hidden'; div.querySelector('[data-act="dec"]').textContent = '✕'; }
+    const chCat = catHoursLineBlockedCat_(c, chWhen);   // 12-17 不在分類供應時段：不自動拿掉，標紅字（付款時擋）
+    if (chCat) div.querySelector('.cart-line-name').insertAdjacentHTML('beforeend', `<br><span class="ch-cart-warn">⚠ 只在${escapeHtml_(catHoursLabel_(CAT_HOURS_[chCat]))}供應，請改取餐時間或移除</span>`);
     linesEl.appendChild(div);
   });
   const total = cart.reduce((s, c) => s + c.qty * c.price, 0);
@@ -4862,6 +5024,9 @@ function goToPayment_() {
     if (!nowT) { alert('請選擇取餐時間'); openPickupPicker_(); return; }
     if (prevT && (nowD !== prevD || nowT !== prevT)) { alert('原本選的取餐時間已經不能選，已改成「' + document.getElementById('cart-pickup-text').textContent + '」，請確認後再按一次「前往付款」'); return; }
   }
+  // 12-17 分類供應時段：購物車有這個取餐時間不供應的品項 → 擋下來（跟後端同一句）
+  const chBad = catHoursCartBlocked_();
+  if (chBad) { renderCart(); alert(`「${chBad.name}」只在${catHoursLabel_(CAT_HOURS_[chBad.cat])}供應，請改取餐時間或從購物車移除`); return; }
   if (!document.getElementById('cust-name').value.trim()) { alert('請填寫取餐人姓名'); openPickupPicker_(); return; }
   submitOrder({ preventDefault() {} });
 }
@@ -5717,6 +5882,7 @@ function updatePickupBar_() {
     tile.textContent = ok ? String(opt.textContent).replace(/[（(]星期(.)[）)]/, '($1)').replace(/\s+/g, '') + ' ' + t : '請選擇';
     tile.classList.toggle('warn', !ok);
   }
+  if (catHoursAny_()) scheduleCatHoursUi_();   // 12-17 取餐時間變了：菜單灰色跟著換
 }
 // 重新整理日期選單/時段格子，但盡量保留原本選好的日期與時間(額滿或過了就改成最早的時段)
 function setCheckoutPickup_(dateValue, timeValue) {
@@ -5751,6 +5917,7 @@ function confirmPickupPicker_() {
 // 改取餐日(10-08 老闆實測發現)：活動券/贈品是照取餐日判斷的，改完要立刻重算——改到非活動日拿掉週四雞塊等贈品與折扣，
 // 改到別的活動日就套上那天的活動；購物車開著就重畫(原本要等下次重畫才更新，付款時才被後端擋下)
 function refreshAfterPickupChange_() {
+  applyCatHoursUi_();   // 12-17 分類供應時段：照新的取餐時間重新套灰色（購物車裡的不拿掉，下面重畫時標紅字）
   recalcVoucherDiscounts_();
   saveCartSession();
   updateCartBar();
@@ -6624,6 +6791,8 @@ function reorderLine_(line) {
   if (!item) return '已經不在線上菜單';
   const st = itemAvailabilityMap[item.name];
   if (st) return st === '永久下架' ? '暫停供應' : '今日售完';
+  const chCat = catHoursBlockedCat_(item.name);   // 12-17 分類供應時段
+  if (chCat) return '只在' + catHoursLabel_(CAT_HOURS_[chCat]) + '供應';
   if (snap.appliedUpgradeRule) return '活動飲品升級請重新選';
   openItemModal(snap.cat, snap.key, item);
   const ov = document.getElementById('item-overlay');
@@ -6698,6 +6867,7 @@ function homeCardState_(c) {
   if (!item) return { off: '暫停供應' };
   const st = itemAvailabilityMap[c.linkItem];
   if (st) return { off: st === '永久下架' ? '暫停供應' : '今日售完', item };
+  if (catHoursBlockedCat_(c.linkItem)) return { off: '非供應時段', item, chName: c.linkItem };   // 12-17 分類供應時段（點了跳說明）
   return { ok: true, item };
 }
 function homeCardPhoto_(c, item) {
@@ -6752,6 +6922,7 @@ function onHomeCardClick_(id) {
   const c = HOME_CARDS.find(x => x.id === id);
   if (!c) return;
   const st = homeCardState_(c);
+  if (st.chName) { catHoursGuard_(st.chName); return; }   // 12-17 不在分類供應時段：跳說明
   if (st.off || st.wait) return;
   if (c.linkType === '只展示' || st.presale) { openHomeDetail_(c, st.item); return; }
   homeJumpTo_(c.linkType, c.linkCat, c.linkItem, false);
@@ -6769,7 +6940,7 @@ function homeJumpTo_(linkType, linkCat, linkItem, softFail) {
   const sec = document.getElementById('cat-' + idx);
   const card = sec && [...sec.querySelectorAll('.item')].find(el => el.dataset.itemName === linkItem);
   const btn = card && card.querySelector('.add');
-  if (!btn || btn.disabled) {
+  if (!btn || btn.disabled || (softFail && catHoursBlockedCat_(linkItem))) {   // 12-17 活動「去點餐」碰到非供應時段：跳到分類（標題下有寫時段）
     if (softFail) { setTimeout(() => goToCategory(idx), 0); return; }
     alert(`「${linkItem}」目前無法點選`); return;
   }
@@ -7176,6 +7347,7 @@ function applyItemAvailability(ready) {
       });
     });
     if (HOME_TABS_ON) renderHomeNewPane_();   // 新品卡片標「今日售完」
+    scheduleCatHoursUi_();   // 12-17 售完的不疊「非供應時段」
   }).catch(err => console.warn('讀取品項上下架狀態失敗（不影響點餐，全部視為供應中）', err));
 }
 </script>
