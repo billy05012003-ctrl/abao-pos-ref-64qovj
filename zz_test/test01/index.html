@@ -3171,6 +3171,22 @@ function upcomingVouchers_() { return memberAllVouchers_.filter(v => v.statusTex
 // 券張數：今天能用的＋還沒生效的分開寫，例如「1＋2」；沒有還沒生效的就只寫「1」(2026-10-15 老闆選 B)
 function voucherCountText_() { const u = upcomingVouchers_().length; return checkoutMemberVouchers.length + (u ? '＋' + u : ''); }
 
+// 12-18 大麥借鏡 ④a（流程化，老闆「照修正版做」）：兌換券顯示到期日／剩幾天（後端 voucher_list 本來就回 expiryDate，之前沒用）；
+//   剩 7 天內紅字；一年以上（夥伴贈送、集點兌換的長效券）不顯示；日期看不懂也不顯示
+function voucherExpInfo_(v) {
+  const ymd = String((v && v.expiryDate) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台北今天
+  const days = Math.round((Date.parse(ymd) - Date.parse(today)) / 86400000);
+  if (!(days >= 0) || days > 365) return null;
+  const md = Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10));
+  return { md, days, soon: days <= 7, text: days === 0 ? '今天到期' : md + ' 到期（剩 ' + days + ' 天）' };
+}
+function voucherExpHtml_(v) {
+  const e = voucherExpInfo_(v);
+  return e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '';
+}
+
 function renderCheckoutVoucherList() {
   const listEl = document.getElementById('checkout-voucher-list');
   updateWalletPills_();
@@ -3189,23 +3205,23 @@ function renderCheckoutVoucherList() {
   listEl.innerHTML = checkoutMemberVouchers.map(v => {
     const behavior = VOUCHER_BEHAVIOR[v.type];
     // 線上不能用的券(自訂折數、POS 專用、已停用的舊券)也列出來，會員卡上的張數才對得上(2026-09-30)
-    if (!behavior) return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;opacity:0.55;"><span>${escapeHtml_(v.type)}</span><span style="color:var(--muted);font-size:0.74rem;">限門市使用</span></div>`;
+    if (!behavior) return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;opacity:0.55;"><span>${escapeHtml_(v.type)}${voucherExpHtml_(v)}</span><span style="color:var(--muted);font-size:0.74rem;">限門市使用</span></div>`;
     // 活動券(2026-09-30 老闆定案：自動套用，顧客不用按)：只顯示目前狀態
     if (v.actDate) return actVoucherRow_(v, behavior, pick);
     // 適用品項線上看不到(線上點餐顯示開關，10-03)：不出「用券點餐」，改標線上暫不提供
     if (behavior.mode === 'item' && behavior.targetItem && !findCartLineForVoucher(v.type) && !onlineItemNameOk_(behavior.targetItem)) {
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;opacity:0.55;"><span>${escapeHtml_(v.type)}</span><span style="color:var(--muted);font-size:0.74rem;">線上暫不提供</span></div>`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;opacity:0.55;"><span>${escapeHtml_(v.type)}${voucherExpHtml_(v)}</span><span style="color:var(--muted);font-size:0.74rem;">線上暫不提供</span></div>`;
     }
     if (behavior.mode === 'item' && !findCartLineForVoucher(v.type)) {
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券') ? '' : 'opacity:0.5;'}">
-        <span>${v.type}${voucherTargetText_(v.type) ? `<br><span style="color:var(--muted);font-size:0.74rem;">${escapeHtml_(voucherTargetText_(v.type))}</span>` : ''}</span>${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券')
+        <span>${v.type}${voucherTargetText_(v.type) ? `<br><span style="color:var(--muted);font-size:0.74rem;">${escapeHtml_(voucherTargetText_(v.type))}</span>` : ''}${voucherExpHtml_(v)}</span>${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券')
           ? `<button type="button" class="btn-secondary" style="width:auto;padding:3px 10px;margin-top:0;font-size:0.76rem;" onclick="useVoucherToOrder_('${v.voucherId}','${v.type}')">用券點餐</button>`
           : '<span style="color:var(--muted);font-size:0.74rem;">尚未開放線上使用</span>'}
       </div>`;
     }
     const isSelected = selectedIds.has(v.voucherId);
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;">
-      <span>${v.type}</span>
+      <span>${v.type}${voucherExpHtml_(v)}</span>
       <button type="button" class="btn-${isSelected ? 'primary' : 'secondary'}" style="width:auto;padding:3px 10px;margin-top:0;font-size:0.76rem;" onclick="toggleCheckoutVoucher('${v.voucherId}','${v.type}')">${isSelected ? '取消套用' : '套用'}</button>
     </div>`;
   }).join('') + (exclusiveNote_ ? `<div style="font-size:0.76rem;color:#7a5a00;background:#fff6d6;border-radius:6px;padding:5px 8px;margin-top:6px;">${escapeHtml_(exclusiveNote_)}</div>` : '') + giftHtml;

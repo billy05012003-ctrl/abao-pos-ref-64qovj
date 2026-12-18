@@ -866,7 +866,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.31.0","b":77};
+const POS_VERSION_ = {"v":"1.32.0","b":78};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3098,6 +3098,18 @@ function loadMemberVouchers() {
   });
 }
 
+// 12-18 大麥借鏡 ④a（流程化，老闆「照修正版做」）：兌換券顯示到期日／剩幾天（後端 voucher_list 本來就回 expiryDate，之前沒用）；
+//   剩 7 天內紅字；一年以上（夥伴贈送、集點兌換的長效券）不顯示；日期看不懂也不顯示
+function voucherExpInfo_(v) {
+  const ymd = String((v && v.expiryDate) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台北今天
+  const days = Math.round((Date.parse(ymd) - Date.parse(today)) / 86400000);
+  if (!(days >= 0) || days > 365) return null;
+  const md = Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10));
+  return { md, days, soon: days <= 7, text: days === 0 ? '今天到期' : md + ' 到期（剩 ' + days + ' 天）' };
+}
+
 function renderMemberVoucherPanel() {
   const panel = document.getElementById('member-voucher-panel');
   if (!panel || !selectedMember) return;
@@ -3114,7 +3126,7 @@ function renderMemberVoucherPanel() {
         </div>`
       : `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:0.8rem;">
-          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span></span>
+          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span>${(e => e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '')(voucherExpInfo_(v))}</span>
           <button class="btn" style="padding:3px 8px;font-size:0.76rem;" onclick="selectVoucherToApply('${v.voucherId}','${v.type}')">使用</button>
         </div>`).join('')
     : '<div style="color:var(--muted);font-size:0.78rem;">目前無可用兌換券</div>';
