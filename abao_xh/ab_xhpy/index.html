@@ -683,6 +683,15 @@
     <div id="reg-body"></div>
   </div>
 </div>
+<!-- 12-19 註冊成功「歡迎」畫面：showWelcome_() 填內容 -->
+<div class="overlay" id="welcome-overlay" style="z-index:31;">
+  <div class="sheet">
+    <div style="display:flex; justify-content:flex-end;">
+      <button type="button" onclick="closeWelcome_()" aria-label="關閉" style="border:none; background:none; font-size:1.4rem; cursor:pointer; padding:0 4px; line-height:1;">✕</button>
+    </div>
+    <div id="welcome-body"></div>
+  </div>
+</div>
 <div class="overlay" id="pickup-overlay" style="z-index:26;">
   <div class="sheet">
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
@@ -1466,6 +1475,66 @@ function sendLineSmsCode_() {
     else { btn.disabled = false; btn.textContent = '發送驗證碼'; }
   }).catch(() => { msg.textContent = '驗證碼發送失敗，請確認網路連線後再試'; btn.disabled = false; btn.textContent = '發送驗證碼'; });
 }
+// ---- 12-19 註冊成功「歡迎」畫面（流程化：老闆「照修正版做」；起因：註冊禮 99 張只用掉 1 張，註冊完畫面直接關掉、顧客不知道拿到券）----
+//   列這位會員現在能用／快能用的券（不只註冊禮，夥伴先送給這支手機的券也算；已用、已過期不列）＋怎麼用＋生日禮／集點／等級（後台沒開的不列）。
+//   券名、日期、生日禮名都從後端讀，不寫死。結帳途中註冊的：有今天就能用的券 → 主按鈕「回購物車用券」，另一顆「不用券，直接結帳」；
+//   沒有今天能用的券 → 「繼續結帳」。按 ✕ 一律不送單（結帳途中的回購物車）。讀不到券也照樣歡迎，不擋點餐。
+let welcomeThenPay_ = false;
+function welcomeMd_(ymd) { return /^\d{4}-\d{2}-\d{2}$/.test(String(ymd || '')) ? Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)) : ''; }
+function showWelcome_(thenPay) {
+  welcomeThenPay_ = !!thenPay;
+  const body = document.getElementById('welcome-body');
+  const brand = brandLabel_();
+  body.innerHTML = '<div style="text-align:center;padding:18px 0;color:var(--muted);font-size:0.9rem;">載入中...</div>';
+  document.getElementById('welcome-overlay').classList.add('open');
+  const phone = document.getElementById('cust-phone').value.trim();
+  const soft = p => Promise.resolve(p).catch(() => null);
+  Promise.all([soft(apiGet_({ action: 'getMemberVouchers', phone })), soft(apiGet_({ action: 'birthdayGiftData' })), soft(promoSettingsReady)]).then(([vd, bd]) => {
+    const ok = !!(vd && vd.status === 'ok');
+    const list = (ok ? vd.vouchers : []).filter(v => v.statusText === '可使用' || v.statusText === '尚未生效');
+    const usableNow = list.some(v => v.usable && groupVoucherAllowed_(v));
+    const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    const rows = list.map(v => {
+      const from = v.statusText === '尚未生效' ? welcomeMd_(v.effectiveDate) + ' 起可用' : '今天就能用';
+      const e = voucherExpInfo_(v);
+      const to = e ? (e.days === 0 ? '今天到期' : e.md + ' 到期') : '';
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:0.9rem;">
+        <span style="font-weight:600;">🎟 ${escapeHtml_(v.type)}</span>
+        <span style="flex:none;text-align:right;font-size:0.78rem;color:${v.statusText === '尚未生效' ? 'var(--muted)' : 'var(--brand)'};">${from}${to ? '<br><span style="color:var(--muted);">' + to + '</span>' : ''}</span></div>`;
+    }).join('');
+    const bdNames = ((bd && bd.gifts) || []).filter(g => g.status !== '停用').map(g => '「' + escapeHtml_(g.voucherType) + '」').join('、');
+    const hasBd = !!(verifiedMember && verifiedMember.birthday);
+    const perks = [];
+    if (bdNames) perks.push('🎂 生日當月送 ' + bdNames + (hasBd ? '，當月 1 號自動放進帳戶' : '：<a href="javascript:void(0)" onclick="closeWelcome_(true);openProfile_()" style="color:var(--brand);">到「會員資料」填生日</a>就拿得到'));
+    if (typeof POINT_REDEMPTION_CATALOG !== 'undefined' && POINT_REDEMPTION_CATALOG.length) perks.push('⭐ 每次消費累積點數，可以換兌換券');
+    if (typeof SHOP_MEMBER_TIERS !== 'undefined' && SHOP_MEMBER_TIERS.length > 1) perks.push('🏅 半年累積消費升等級，享更多優惠');
+    const btn = (label, fn, primary) => `<button type="button" class="${primary ? 'btn-primary' : 'btn-secondary'}" style="margin-top:8px;" onclick="${fn}">${label}</button>`;
+    const btns = welcomeThenPay_
+      ? (usableNow ? btn('回購物車用券', 'welcomeUseVoucher_()', true) + btn('不用券，直接結帳', 'welcomePayNow_()') : btn('繼續結帳', 'welcomePayNow_()', true))
+      : btn('開始點餐', 'closeWelcome_()', true) + (list.length ? btn('看我的券', 'closeWelcome_(true);openWallet_(\'voucher\')') : '');
+    body.innerHTML = `
+      <div style="text-align:center;font-size:2rem;line-height:1.2;">🎉</div>
+      <h2 style="margin:4px 0 2px;text-align:center;">歡迎加入${brand ? escapeHtml_(brand) + ' ' : ''}會員！</h2>
+      ${list.length ? `<div style="text-align:center;font-size:0.9rem;margin-bottom:8px;">已送您 <b style="color:var(--brand);">${list.length} 張兌換券</b></div><div>${rows}</div>`
+        : `<div style="text-align:center;font-size:0.88rem;color:var(--muted);margin-bottom:8px;">${ok ? '會員已建立完成' : '兌換券都放在「兌換券與集點」裡'}</div>`}
+      ${list.length ? `<div style="background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:0.8rem;line-height:1.6;">
+        <b>怎麼用券</b><br>・線上點餐：結帳時在「兌換券」選用<br>・到門市：結帳時告訴夥伴您的手機號碼</div>` : ''}
+      ${perks.length ? `<div style="margin-top:10px;font-size:0.8rem;line-height:1.7;"><b>會員還有</b><br>${perks.join('<br>')}</div>` : ''}
+      <div style="margin-top:6px;">${btns}</div>`;
+  });
+}
+function closeWelcome_(stay) {
+  document.getElementById('welcome-overlay').classList.remove('open');
+  if (welcomeThenPay_ && !stay && cart.length && !document.getElementById('cart-overlay').classList.contains('open')) openCart();   // 結帳途中按 ✕：回購物車，不送單
+  welcomeThenPay_ = false;
+}
+function welcomeUseVoucher_() {
+  closeWelcome_(true);
+  if (cart.length && !document.getElementById('cart-overlay').classList.contains('open')) openCart();
+  openWallet_('voucher');
+}
+function welcomePayNow_() { closeWelcome_(true); continueToPayAfterReg_(); }
+
 // 建好會員：結帳途中登入的直接接著付款；還沒勾同意條款就捲到同意框提醒，不跳警告
 function continueToPayAfterReg_() {
   if (!cart.length) return;
@@ -1514,7 +1583,10 @@ function submitLineRegister_() {
     applyLineMember_(data.member);
     // 10-16 門市老會員第一次用 LINE 登入自動綁定：告訴顧客原本的點數等級都帶進來了
     if (data.autoBound) alert('已找到您在門市的會員資料，點數、等級、兌換券都已帶入，之後用這個 LINE 登入就可以了。');
-    if (thenPay) continueToPayAfterReg_();
+    // 12-19 新會員：先跳「歡迎」畫面告訴顧客拿到哪些券（結帳途中註冊的也先停在這裡，不直接送單）；
+    //   門市老會員自動綁定照舊只跳上面那句；從朋友送券連結進來的會跳領取視窗，不再疊一個
+    if (!data.autoBound && !GIFT_TOKEN_FROM_URL) showWelcome_(thenPay);
+    else if (thenPay) continueToPayAfterReg_();
   }).catch(() => { msg.textContent = '建立會員失敗，請確認網路連線後再試'; btn.disabled = false; });
 }
 // ---------------------------------------------------------------
@@ -5396,6 +5468,7 @@ function navBackLayer_(id) {
       closeCart(); break;
     case 'storeinfo-overlay': closeStoreInfo_(); break;
     case 'wallet-overlay': closeWallet_(); break;
+    case 'welcome-overlay': closeWelcome_(); break;   // 12-19 註冊成功畫面
     case 'pickup-overlay': closePickupPicker_(); break;
     case 'category-overlay': closeCategoryMenu(); break;
     case 'tier-overlay': closeTierOverlay(); break;
