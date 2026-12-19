@@ -866,7 +866,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.32.0","b":78};
+const POS_VERSION_ = {"v":"1.34.2","b":83};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -5807,14 +5807,14 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   const restoreBtn = () => { btn.disabled = false; btn.textContent = btnOriginalText; };
   // 10-22 LINE Pay 掃碼(反掃)：開掃碼視窗，掃到付款碼才送(斷網不能用)
   if (paymentMethod === LP_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 LINE Pay 掃碼，請改收現金或用 LINEPay mini'); restoreBtn(); return; }
+    if (posOffline_()) { alert('網路中斷時不能用 LINE Pay 掃碼，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     lpOpenScan_({ payload });
     return;
   }
   // 11-18 (3d) 線下TWQR：開 QR 視窗(斷網不能用)
   if (paymentMethod === TQ_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 TWQR，請改收現金或用 LINEPay mini'); restoreBtn(); return; }
+    if (posOffline_()) { alert('網路中斷時不能用 TWQR，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     tqOpen_({ payload });
     return;
@@ -5822,6 +5822,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   // 10-13 離線收銀：已判定離線就直接存平板＋直接印(兌換券要雲端核銷，離線不能用)
   if (posOffline_()) {
     if (appliedVouchers.length) { alert('網路中斷時不能用兌換券，請先拿掉兌換券再結帳'); restoreBtn(); return; }
+    if (!offlinePayGuard_(paymentMethod)) { restoreBtn(); return; }   // 12-19 斷網收款
     offlineCheckout_(payload, payload.clientKey).finally(restoreBtn);
     return;
   }
@@ -5841,6 +5842,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   }).catch(() => {
     // 10-13：卡頓只請店員再按一次(同一把結帳鍵，第一次其實有送到也不會重複)；已經判定離線才改走離線結帳
     if (posOffline_() && !appliedVouchers.length && confirm('網路中斷了，要改用「離線結帳」嗎？\n（照常出單，網路恢復後自動上傳）')) {
+      if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
       offlineCheckout_(payload, payload.clientKey);
       return;
     }
@@ -5848,6 +5850,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     posFail_ = posFail_.key === payload.clientKey ? { key: payload.clientKey, n: posFail_.n + 1 } : { key: payload.clientKey, n: 1 };
     if (posFail_.n >= 2 && !appliedVouchers.length && confirm('又送不出去（網路不穩）。\n\n要改用「離線結帳」嗎？照常出單，網路恢復後自動上傳。\n（按「取消」可以再試一次）')) {
       posFail_ = { key: '', n: 0 };
+      if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
       offlineCheckout_(payload, payload.clientKey);
       return;
     }
@@ -7223,6 +7226,19 @@ async function offlinePrint_(o) {
   } catch (e) { return false; }
 }
 
+// 12-19 斷網收款（門市斷網停電SOP 12-19 版）：原則只收現金；LINEPay mini 收款手機連店裡 Wi-Fi 收不到通知 → 擋；
+// LINEPay QR 等其他非現金 → 要夥伴確認收到錢才離線結帳；取餐付款（還沒收錢）不擋
+function offlinePayGuard_(m) {
+  if (!m || m === '現金' || m === '取餐付款') return true;
+  if (m === 'LINEPay mini') { alert('網路中斷時 LINEPay mini 收不到收款通知，請改收現金。\n（斷網、停電原則只收現金）'); return false; }
+  const lp = /LINE ?Pay/i.test(m);
+  return confirm('網路中斷：原則只收現金。\n\n你選的是「' + m + '」' + (lp
+    ? '：要用行動網路的手機看到 LINE Pay 商家 App「收款成功」才算收到錢（顧客手機畫面不算）。'
+    : '：要確定錢已經收到。') + '\n\n確定已經收到錢了嗎？（按「取消」回去改收現金）');
+}
+function offlineCashHint_() {
+  return '請改收現金。' + (posPayEnabled_('LINEPay QR') ? '\n店裡 LINE Pay 立牌（LINEPay QR）要用行動網路的手機收到 LINE Pay 商家 App「收款成功」才可以收，顧客手機畫面不算。' : '');
+}
 async function offlineCheckout_(p, clientKey) {
   const q = offlineLoad_();
   const same = q.find(o => o.clientKey === clientKey);   // 同一張已經離線結過(例如按兩下)
@@ -7356,7 +7372,7 @@ function offlineRender_() {
   const pend = offlinePending_().length, fail = offlineFailed_();
   if (netOffline_) {
     b.style.background = '#b71c1c';
-    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
+    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
   } else if (pend) {
     b.style.background = '#e65100';
     b.textContent = `⏳ 網路已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
