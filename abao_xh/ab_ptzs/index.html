@@ -5182,6 +5182,16 @@ function closeAll() {
 
 let pendingOrderContext = null;
 
+// 12-19 (30q) 最近已付款提醒：後端查到這位會員 15 分鐘內已經付款成功一筆 → 先問顧客；按「確定」把這個開關打開再送一次
+let recentPaidOk_ = false;
+function askRecentPaid_(ro) {
+  const when = ro.pickupDate ? (() => { const d = new Date(ro.pickupDate + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + ' '; })() : '';
+  const yes = confirm('你 ' + ro.minutesAgo + ' 分鐘前已經付款成功一筆訂單：\n訂單 ' + ro.orderId + '　$' + ro.total + (ro.pickupTime ? '　取餐 ' + when + ro.pickupTime : '')
+    + '\n\n確定要再下一筆新的訂單嗎？\n（按「取消」不送出，到「我的訂單」看剛剛那筆）');
+  if (yes) { recentPaidOk_ = true; submitOrder({ preventDefault() {} }); return; }
+  document.getElementById('cart-overlay').classList.remove('open');
+  switchHomeTab_('mine');
+}
 function submitOrder(e) {
   e.preventDefault();
   const dateValue = document.getElementById('pickup-date').value;
@@ -5254,6 +5264,7 @@ function submitOrder(e) {
   saveCartSession(); // 訂單送出後清空購物車暫存，避免下次進頁面殘留舊訂單內容
   document.getElementById('cart-view').style.display = 'none';
   if (!payAtPickupChosen) showPayBusy_('正在前往付款…');
+  const recentOk = recentPaidOk_; recentPaidOk_ = false;   // 12-19 (30q) 只用這一次
 
   createPendingOrderOnBackend({
     storeId: STORE_ID,
@@ -5270,6 +5281,8 @@ function submitOrder(e) {
     // 揪團結帳：後端改用揪團明細建單(不信任這裡的items)，並把訂單掛回揪團
     groupId: groupCheckoutMode && groupCtx ? groupCtx.groupId : undefined,
     hostToken: groupCheckoutMode && groupCtx ? groupCtx.hostToken : undefined,
+    recentCheck: groupCheckoutMode ? undefined : true,   // 12-19 (30q) 新版才帶：後端查 15 分鐘內已付款的單先問顧客
+    confirmRecent: recentOk || undefined,
     note: `訂單編號:${orderNo}　姓名:${name}　電話:${phone}${note ? '　備註:' + note : ''}`
   }).then(data => {
     if (data.status === 'ok') {
@@ -5289,13 +5302,14 @@ function submitOrder(e) {
       // 活動限量額滿(第三波)：這次把有限量的活動券拿掉(不然會自動再套上去、一直送不出去)，顧客照原價再送一次
       hidePayBusy_();
       const failMsg = data.message || '';
+      const recent = data.code === 'recent_paid' && data.recentOrder;   // 12-19 (30q) 不是錯誤：先放回購物車再問顧客
       const full = /名額已經滿了/.test(failMsg);
       const slotFull = /取餐時段已額滿/.test(failMsg);   // 後端 slot_full：這個時段真的不能再收了
       if (full) actVouchersForPickup_().forEach(v => { const a = HOME_ACTS.find(x => x.id === v.actId); if (a && Number(a.limit) > 0) actFullBlocked_.add(v.voucherId); });
       // 11-22 (19e)：「訂單金額異常，請重新整理頁面」照做沒用（購物車價格存在手機，重新整理不會重算）→ 改問要不要清空購物車重點
       const amountBad = /訂單金額異常/.test(failMsg);
       const clearCart = amountBad && confirm('購物車裡的價格跟店家現在的價格對不上（可能剛改過價格或優惠）。\n\n要清空購物車、重新點一次嗎？\n（按「取消」保留購物車，可以自己刪掉有問題的餐點）');
-      if (!amountBad) alert((failMsg || '訂單送出失敗，請稍後再試一次') + (full ? '\n\n已幫你取消這個活動的優惠，請確認金額後再送出一次。' : ''));
+      if (!amountBad && !recent) alert((failMsg || '訂單送出失敗，請稍後再試一次') + (full ? '\n\n已幫你取消這個活動的優惠，請確認金額後再送出一次。' : ''));
       cart = clearCart ? [] : cartBackup;
       saveCartSession();
       if (clearCart) updateCartBar();
@@ -5311,6 +5325,7 @@ function submitOrder(e) {
       }
       openCart();
       if (!gp && (slotFull || moved)) openPickupPicker_();
+      if (recent && !moved) setTimeout(() => askRecentPaid_(data.recentOrder), 0);
     }
   }).catch(err => {
     // 正式版：建單失敗(網路問題)不能讓顧客以為訂單成立，還原購物車並提示重試
