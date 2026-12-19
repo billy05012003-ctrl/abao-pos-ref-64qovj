@@ -402,6 +402,19 @@
   .ml-table th { background:#f3edfc; color:#4b2a86; padding:7px 9px; font-weight:600; text-align:left; white-space:nowrap; border-bottom:1px solid #e2d6f5; }
   .ml-table td { padding:7px 9px; border-bottom:1px solid #eee; }
   .ml-table tr:hover td { background:#faf7fd; }
+  /* 12-19 (30i) 會員分析 */
+  .ma-since { font-size:0.78rem; color:var(--muted); margin:4px 0 10px; }
+  .ma-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:14px; }
+  .ma-card { border:1px solid #e2d6f5; background:#faf7fd; border-radius:10px; padding:10px 12px; }
+  .ma-num { font-size:1.5rem; font-weight:700; color:#4b2a86; line-height:1.2; } .ma-lbl { font-size:0.82rem; color:#333; } .ma-sub { font-size:0.72rem; color:var(--muted); margin-top:2px; }
+  .ma-h { margin:18px 0 6px; font-size:0.95rem; color:#4b2a86; } .ma-note { font-size:0.75rem; color:var(--muted); margin:0 0 8px; }
+  .ma-bar-row { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .ma-bar-mon { width:62px; flex:none; font-size:0.82rem; color:#333; white-space:nowrap; }
+  .ma-bar-track { flex:1; display:flex; align-items:center; gap:6px; min-width:0; }
+  .ma-bar { height:16px; background:#8a63d2; border-radius:4px; min-width:3px; } .ma-bar-n { font-size:0.82rem; font-weight:600; white-space:nowrap; }
+  .ma-bar-sub { margin:2px 0 0 70px; font-size:0.74rem; color:var(--muted); }
+  .ma-tag { display:inline-block; background:#fff4e0; color:#8a5300; border-radius:4px; padding:0 5px; margin-left:4px; font-size:0.7rem; }
+  .ma-table td.n, .ma-table th.n { text-align:right; white-space:nowrap; }
   .rpt-table-wrap { overflow-x:auto; }
   .rpt-table { border-collapse:collapse; width:100%; font-size:0.85rem; white-space:nowrap; }
   .rpt-table th { background:#343a40; color:#fff; padding:7px 9px; font-weight:600; border:1px solid #4a5056; } .rpt-table td { padding:6px 9px; border-bottom:1px solid #eee; text-align:right; }
@@ -577,6 +590,7 @@
   <button class="nav-brand" id="mb-sub-btn-home" onclick="switchMemberSubview('home')">👥 會員</button>
   <button class="nav-brand" id="mb-sub-btn-members" style="display:none;" onclick="switchMemberSubview('members')">👥 會員清單</button>
   <button class="nav-brand" id="mb-sub-btn-ikkyu" style="display:none;" onclick="switchMemberSubview('ikkyu')">💡 一休和尚欄</button>
+  <button class="nav-brand" id="mb-sub-btn-analytics" style="display:none;" onclick="switchMemberSubview('analytics')">📊 會員分析</button>
   <button class="nav-brand" id="nav-btn-linebind" style="display:none;" onclick="switchPosManageSubview('linebind')">💬 會員 LINE 綁定</button>
   <button class="nav-brand" id="mb-sub-btn-tiers" style="display:none;" onclick="switchMemberSubview('tiers')">會員分級</button>
   <button class="nav-brand" id="mb-sub-btn-birthday" style="display:none;" onclick="switchMemberSubview('birthday')">生日禮</button>
@@ -978,6 +992,7 @@
   <div id="mb-subview-home" style="display:none;">
     <div class="pmg-grid">
       <button type="button" class="pmg-tile" id="mb-tile-members" onclick="switchMemberSubview('members')"><span class="ic">👥</span>會員清單</button>
+      <button type="button" class="pmg-tile" id="mb-tile-analytics" style="display:none;" onclick="switchMemberSubview('analytics')"><span class="ic">📊</span>會員分析<br><span class="pmg-soon">只限老闆</span></button>
       <button type="button" class="pmg-tile" id="mb-tile-ikkyu" onclick="switchMemberSubview('ikkyu')"><span class="ic">💡</span>一休和尚欄</button>
       <button type="button" class="pmg-tile" onclick="switchPosManageSubview('linebind')"><span class="ic">💬</span>LINE 綁定<br><span class="pmg-soon pmg-alert" id="bo-linebind-badge"></span></button>
       <button type="button" class="pmg-tile" id="mb-tile-tiers" onclick="switchMemberSubview('tiers')"><span class="ic">🏅</span>會員分級</button>
@@ -998,6 +1013,21 @@
     <div id="ml-info" style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;"></div>
     <div id="ml-list"><div class="empty-hint">載入中...</div></div>
     <button type="button" id="ml-more" class="mc-add-btn" style="display:none;margin-top:8px;" onclick="loadMemberList_(false)">載入更多</button>
+  </div>
+  <!-- 12-19 (30i) 會員分析＋兌換券統計（大麥借鏡「後台數據」，關卡一 12-18 老闆「照建議 交給主幹」）：只限老闆、只看彙總數字；後端 GET memberAnalytics（SQL 103） -->
+  <div id="mb-subview-analytics" style="display:none;">
+    <div class="pmg-crumb"><a onclick="switchMemberSubview('home')">← 會員</a> ／ 會員分析 <span class="ops-refresh" onclick="loadMemberAnalytics_()">重新整理</span></div>
+    <p class="bo-lead">全部門市一起算，<b>只有老闆看得到</b>；只有人數、張數，沒有顧客個資。</p>
+    <details class="bo-help"><summary>說明</summary><div>
+      <b>從哪天開始算</b>：新系統上線那天起算，之前的舊會員、舊訂單沒有搬過來，所以前兩個月的「新會員」裡有不少是老顧客重新註冊。<br>
+      <b>新會員</b>：照加入會員的日期算；下面的店名＝這位會員第一次消費在哪間店（還沒消費過的另外列）。新店第一個有營業額的月份標「開幕首月」，那個月人數會特別多。<br>
+      <b>較上月</b>：剛上線、新店開幕的月份比較會失真，所以前 4 個月不顯示百分比，先看人數；還沒過完的這個月也不比。<br>
+      <b>有消費的會員</b>：那個月有結帳（未取餐、已取餐，作廢、退款不算）的會員人數；結帳後才補電話、電話對得上的單也算。<br>
+      <b>回購</b>：上個月有消費的會員裡，這個月又來消費的有幾位；人數少的時候百分比跳很大，請一起看人數。這個月還沒過完，數字會再變。<br>
+      <b>兌換券</b>：照「發券日」分月份。已使用＝結帳用掉；還能用＝還沒用、也還沒過期（含還沒生效）；過期沒用＝過了到期日還沒用；贈送中＝會員送給朋友、朋友還沒領。訂單作廢會把用掉的券退回，所以「已使用」可能往回跳。來源：活動領券、夥伴贈送、集點兌換（朋友轉送）是合併同類來源後的名字。<br>
+      每次打開這頁會記在「POS管理 → 系統 → 改設定紀錄」的「報表查詢」裡。
+    </div></details>
+    <div id="ma-body"><div class="empty-hint">載入中...</div></div>
   </div>
   <!-- 12-06 一休和尚欄（老闆定）：LINE 會員在線上點餐「結帳完成頁」「我的訂單」留的點子；品牌共用一份、只能看；後端 GET suggestionList -->
   <div id="mb-subview-ikkyu" style="display:none;">
@@ -1421,7 +1451,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.34.2","b":83,"at":"2026-12-19","tablet":{"v":"1.34.2","b":83},"history":[{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]},{"v":"1.23.1","b":53,"at":"2026-12-09","notes":["健檢小修：點餐頁熱銷卡片的品名多一道保護；往下滑時分類列換亮更省電（舊手機不卡）","平板：店長看過報表再關掉 POS管理，數字清掉、店長 PIN 要重新輸入（原本 5 分鐘內夥伴點報表不用 PIN）"]}]};
+const POS_VERSION_ = {"v":"1.35.0","b":84,"at":"2026-12-19","tablet":{"v":"1.34.2","b":83},"history":[{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]},{"v":"1.25.3","b":62,"at":"2026-12-10","notes":["點餐頁、平板：分類標題下的說明改成「這類第一個有寫備註的品項」——第一道永久下架或排序變了，分類說明也不會不見（配合每類只留第一道備註）","平板：分類說明只放行 \u003cbr> 換行，其他符號當文字顯示（跟點餐頁一樣）"]},{"v":"1.25.2","b":61,"at":"2026-12-10","notes":["後台：品項「說明」格的範例改成組成、肉品產地（產地照總部提供的資料填）"]},{"v":"1.25.1","b":59,"at":"2026-12-10","notes":["後台：修 v1.25.0 後台打不開（一直停在「載入中…」）——品項說明的提示文字裡有一個 ` 符號，讓整段程式讀不進去"]},{"v":"1.25.0","b":58,"at":"2026-12-10","notes":["後台：品項編輯多一格「說明（選填，最多 100 字）」，線上點餐會顯示在品名下面；「備註」下面補提示（每類第一道的備註＝分類說明）","點餐頁：品名下一行小灰字說明（最多兩行，點進去看全文）；本店熱銷橫排不放說明","點餐頁：本店熱銷橫排照片固定 4:3，三張一樣高（直的照片原本會把框撐高）"]},{"v":"1.24.3","b":57,"at":"2026-12-10","notes":["點餐頁：在購物車按「兌換券 → 用券點餐」，品項視窗原本被壓在購物車後面看不到 → 改成先關購物車再打開品項；加入購物車、券套上後自動回到購物車，按 ← 不點也回購物車"]},{"v":"1.24.2","b":56,"at":"2026-12-09","notes":["點餐頁：CSP 改成所有顧客都套用（頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫；被塞進奇怪程式也送不出資料）；網址加 ?csp=1 改成只顯示被擋清單的除錯開關"]},{"v":"1.24.1","b":55,"at":"2026-12-09","notes":["點餐頁：加 CSP 測試開關（網址加 ?csp=1 的手機才套用，限制頁面只能連自己的後端、LINE 登入、藍新付款、自己的照片圖庫）；一般顧客不受影響"]},{"v":"1.24.0","b":54,"at":"2026-12-09","notes":["平板：查報表（選日期、品項排行）要店長 PIN，5 分鐘內輸過不用再輸；「查看當日營收」那格照舊","後台：改設定紀錄多一類「報表查詢」（誰、何時、從平板或後台查了哪一段日期，只限老闆看）","點餐頁：菜單品名、分類說明、選項名稱多一道保護（後台存菜單也會擋 \u003c > \" ' ` 這幾個符號）"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -1489,7 +1519,7 @@ function applyBoStoreProfile_(p) {
 //  store＝只影響這間店(其他所有頁：上下架、商家管理、飲品升級、POS管理、團購…)
 //  品牌名、店名都從門市資料讀(brandName／displayName)，不寫死
 let boCurrentTab_ = 'availability';
-const BO_BRAND_SUBVIEWS_ = ['home', 'members', 'ikkyu', 'tiers', 'birthday', 'register', 'openstore'];   // 12-06 一休和尚欄也是品牌共用
+const BO_BRAND_SUBVIEWS_ = ['home', 'members', 'analytics', 'ikkyu', 'tiers', 'birthday', 'register', 'openstore'];   // 12-06 一休和尚欄也是品牌共用；12-19 (30i) 會員分析也是
 const BO_SWITCH_SUBVIEWS_ = ['points', 'promo', 'blocks'];
 function boScopeNow_() {
   if (boCurrentTab_ === 'posmanage' && currentPosManageSubview === 'linebind') return 'brand';   // 11-25 會員 LINE 綁定搬到品牌共用
@@ -1512,7 +1542,7 @@ function boUpdateScope_() {
   bar.style.display = 'flex';
   bar.className = 'bo-scope-bar ' + (scope === 'brand' ? 'brand' : 'store');
   bar.innerHTML = scope === 'brand'
-    ? `<b>🏷 ${escapeHtml(brandName ? brandName + ' 品牌' : '品牌')}・所有門市共用</b><span>${boCurrentTab_ === 'posmanage' ? '會員 LINE 換綁全部門市共用（只限老闆）' : currentMemberSubview === 'home' ? '會員相關設定，全部門市一起生效' : currentMemberSubview === 'members' ? '會員全部門市共用，這一頁只能看' : currentMemberSubview === 'ikkyu' ? '顧客點子全部門市共用一份清單，這一頁只能看' : currentMemberSubview === 'openstore' ? '開新店、正式開放（只限老闆）' : '這一頁存了馬上生效，全部門市一起套用'}</span>`
+    ? `<b>🏷 ${escapeHtml(brandName ? brandName + ' 品牌' : '品牌')}・所有門市共用</b><span>${boCurrentTab_ === 'posmanage' ? '會員 LINE 換綁全部門市共用（只限老闆）' : currentMemberSubview === 'home' ? '會員相關設定，全部門市一起生效' : currentMemberSubview === 'members' ? '會員全部門市共用，這一頁只能看' : currentMemberSubview === 'analytics' ? '全部門市一起算，只限老闆、只能看' :currentMemberSubview === 'ikkyu' ? '顧客點子全部門市共用一份清單，這一頁只能看' : currentMemberSubview === 'openstore' ? '開新店、正式開放（只限老闆）' : '這一頁存了馬上生效，全部門市一起套用'}</span>`
     : `<b>🏪 只影響 ${escapeHtml(boStoreShortName_())}</b><span>這一頁的設定只改這間店，不會動到其他門市</span>`;
 }
 // 多店化第 1 段(2026-10-15，規格 多店化設計_2026-10-15.md)：呼叫後端沒帶店代號就補本店的，防後端「沒帶就當培英」把別店的單算到培英；有明確指定的(例如品牌範本 __brand__)照舊
@@ -1695,7 +1725,7 @@ const BO_LIC_MAP_ = {
   'tab-btn-group': 'group_order', 'mch-tile-drinkupgrade': 'promo', 'mch-tile-group': 'group_order',   // 11-25 格子頁
   'mb-sub-btn-points': 'member', 'mb-sub-btn-members': 'member', 'mb-sub-btn-tiers': 'member',
   'mb-sub-btn-birthday': 'member', 'mb-sub-btn-register': 'member',
-  'mb-tile-members': 'member', 'mb-tile-tiers': 'member', 'mb-tile-birthday': 'member', 'mb-tile-register': 'member',   // 11-25 會員格子頁
+  'mb-tile-members': 'member', 'mb-tile-analytics': 'member', 'mb-sub-btn-analytics': 'member', 'mb-tile-tiers': 'member', 'mb-tile-birthday': 'member', 'mb-tile-register': 'member',   // 11-25 會員格子頁
   'mb-sub-btn-openstore': 'vendor',
   'mb-tile-ikkyu': 'ordering', 'mb-sub-btn-ikkyu': 'ordering',   // 12-06 一休和尚欄跟著線上點餐
 };
@@ -1769,6 +1799,10 @@ function boRefreshLicense_() {
 // 店長登入時：只有老闆能改的地方改成唯讀並說明(後端也會擋，這裡是讓畫面不誤導)
 function applyBoRoleUi_() {
   const owner = isBoOwner_();
+  const maTile = document.getElementById('mb-tile-analytics');   // 12-19 (30i) 會員分析只限老闆：店長看不到格子（後端也擋）
+  if (maTile) maTile.style.display = owner ? '' : 'none';
+  const maView = document.getElementById('mb-subview-analytics');
+  if (maView && maView.style.display === 'block') { mbLoaded.analytics = true; loadMemberAnalytics_(); }   // 停在這頁換帳號登入：照新身分重畫
   const permBtn = document.querySelector('#pmg-subview-perm .mc-add-btn');
   if (permBtn) { permBtn.disabled = !owner; permBtn.title = owner ? '' : '只有老闆可以修改'; }
   document.querySelectorAll('#perm-list select').forEach(sel => sel.disabled = !owner);
@@ -2388,8 +2422,8 @@ function switchMerchantSubview(name) {
 }
 
 // 「會員相關」側欄巢狀展開：會員分級/生日禮/註冊禮/集點禮/優惠券共用同一套子分頁切換邏輯
-const MB_SUBVIEWS = ['home', 'members', 'ikkyu', 'tiers', 'birthday', 'register', 'points', 'promo', 'blocks', 'drinkupgrade', 'openstore'];
-let mbLoaded = { home: true, members: false, ikkyu: false, tiers: false, birthday: false, register: false, points: false, promo: false, blocks: false, drinkupgrade: false, openstore: false };
+const MB_SUBVIEWS = ['home', 'members', 'analytics', 'ikkyu', 'tiers', 'birthday', 'register', 'points', 'promo', 'blocks', 'drinkupgrade', 'openstore'];   // 12-19 (30i) analytics 會員分析
+let mbLoaded = { home: true, members: false, analytics: false, ikkyu: false, tiers: false, birthday: false, register: false, points: false, promo: false, blocks: false, drinkupgrade: false, openstore: false };
 let currentMemberSubview = 'tiers';
 function toggleMemberGroup() { switchMemberSubview(currentMemberSubview); }   // 11-14 側欄分段後「會員相關」群組鈕拿掉了，保留給舊呼叫
 function switchMemberSubview(name) {
@@ -4312,7 +4346,7 @@ function switchBackofficeTab(name) {
     document.getElementById('mb-sub-btn-' + sv).classList.toggle('active', name === 'member' && currentMemberSubview === sv && sv !== 'drinkupgrade');
     document.getElementById('mb-subview-' + sv).style.display = (name === 'member' && currentMemberSubview === sv) ? 'block' : 'none';
   });
-  document.getElementById('mb-sub-btn-home').classList.toggle('active', (name === 'member' && ['home', 'members', 'ikkyu', 'tiers', 'birthday', 'register'].includes(currentMemberSubview)) || (name === 'posmanage' && currentPosManageSubview === 'linebind'));   // 11-25
+  document.getElementById('mb-sub-btn-home').classList.toggle('active', (name === 'member' && ['home', 'members', 'analytics', 'ikkyu', 'tiers', 'birthday', 'register'].includes(currentMemberSubview)) || (name === 'posmanage' && currentPosManageSubview === 'linebind'));   // 11-25
   if (name === 'member' && currentMemberSubview === 'home') mbHomeBadge_();
   if (name === 'member') {
     document.getElementById('member-sublist')?.classList.add('open');
@@ -4320,6 +4354,7 @@ function switchBackofficeTab(name) {
     if (!mbLoaded[currentMemberSubview]) {
       mbLoaded[currentMemberSubview] = true;
       if (currentMemberSubview === 'members') loadMemberList_(true);
+      else if (currentMemberSubview === 'analytics') loadMemberAnalytics_();
       else if (currentMemberSubview === 'ikkyu') loadIkkyuList_(true);
       else if (currentMemberSubview === 'openstore') osLoad_();
       else if (currentMemberSubview === 'tiers') loadMemberTiers();
@@ -4515,6 +4550,97 @@ function loadMemberList_(reset) {
         + `<td style="white-space:nowrap;">${escapeHtml(m.joinedAt)}</td><td>${escapeHtml(m.birthday) || '—'}</td><td>${m.line ? '✅' : '—'}</td></tr>`).join('')
       + '</table></div>';
   }).catch(() => { if (seq === mlSeq_) { more.disabled = false; box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; } });
+}
+
+// ---- 12-19 (30i) 會員分析＋兌換券統計：後端 GET memberAnalytics（只限老闆、只回人數張數；SQL 103）----
+//   關卡一 12-18 定：畫面註明新系統起算、舊會員沒搬；新店第一個有營業額的月標「開幕首月」；先給每月人數長條，
+//   「較上月 %」前 4 個月不顯示；回購＝上月有消費、本月又來，分子分母都列；會員少以人數為主
+let maSeq_ = 0, maData_ = null;
+function maPct_(a, b) { return b > 0 ? (Math.round(a * 1000 / b) / 10) + '%' : '—'; }
+function maMon_(ym) { return ym.slice(0, 4) + '/' + Number(ym.slice(5, 7)); }
+function loadMemberAnalytics_() {
+  const box = document.getElementById('ma-body');
+  if (!isBoOwner_()) { box.innerHTML = '<div class="empty-hint">會員分析只有老闆可以看，請用老闆帳號登入後台。</div>'; return; }
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  const seq = ++maSeq_;
+  apiGet({ action: 'memberAnalytics', storeId: BO_HOME_STORE_ }).then(d => {
+    if (seq !== maSeq_) return;
+    if (!d || d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗') + '</div>'; return; }
+    maData_ = d;
+    renderMemberAnalytics_();
+  }).catch(() => { if (seq === maSeq_) box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
+}
+function renderMemberAnalytics_() {
+  const d = maData_, box = document.getElementById('ma-body');
+  const months = d.months || [], cur = String(d.today || '').slice(0, 7), firstMon = months.length ? months[0].month : '';
+  const storeName = {}, openMon = {};
+  (d.stores || []).forEach(s => { storeName[s.id] = s.name || s.id; if (s.firstSaleMonth) (openMon[s.firstSaleMonth] = openMon[s.firstSaleMonth] || []).push(s.id); });
+  const t = d.totals || {}, thisM = months.find(m => m.month === cur) || { newMembers: 0, active: 0 };
+  const card = (n, label, sub) => '<div class="ma-card"><div class="ma-num">' + n + '</div><div class="ma-lbl">' + label + '</div>' + (sub ? '<div class="ma-sub">' + sub + '</div>' : '') + '</div>';
+  let h = '<div class="ma-since">從 ' + escapeHtml(d.since || '—') + ' 新系統上線起算（之前的舊會員、舊訂單沒有搬過來）・資料到 ' + escapeHtml(d.today || '') + '</div>';
+  h += '<div class="ma-cards">'
+    + card(t.members || 0, '會員總數', t.disabled ? '含停用 ' + t.disabled + ' 位' : '全部門市共用')
+    + card(t.everBought || 0, '消費過的會員', '佔會員 ' + maPct_(t.everBought || 0, t.members || 0))
+    + card(thisM.newMembers, '這個月新會員', '到今天為止')
+    + card(thisM.active, '這個月有消費的會員', '到今天為止') + '</div>';
+
+  // ① 每月新會員：長條＋第一次消費的店＋標籤
+  const max = Math.max(1, ...months.map(m => m.newMembers));
+  h += '<h4 class="ma-h">每月新會員</h4><p class="ma-note">長條＝那個月加入幾位；下面＝他們第一次消費在哪間店。</p>';
+  h += months.slice().reverse().map(m => {
+    const i = months.indexOf(m), prev = months[i - 1];
+    const tags = [];
+    if (m.month === firstMon && d.since && d.since.slice(8) !== '01') tags.push(Number(d.since.slice(5, 7)) + '/' + Number(d.since.slice(8)) + ' 起，不是整個月');
+    if (m.month === cur) tags.push('到今天為止');
+    if (m.month !== firstMon) (openMon[m.month] || []).forEach(id => tags.push(escapeHtml(storeName[id]) + ' 開幕首月'));
+    const cmp = (i >= 4 && m.month !== cur && prev && prev.newMembers > 0) ? '<span class="ma-tag" style="background:#eef6ee;color:#2d6a2d;">較上月 ' + (m.newMembers >= prev.newMembers ? '+' : '') + maPct_(m.newMembers - prev.newMembers, prev.newMembers) + '</span>' : '';
+    const by = Object.entries(m.newByStore || {}).sort((a, b) => (a[0] === '') - (b[0] === '') || b[1] - a[1])
+      .map(([id, n]) => (id ? escapeHtml(storeName[id] || id) : '還沒消費') + ' ' + n).join('・');
+    return '<div class="ma-bar-row"><div class="ma-bar-mon">' + maMon_(m.month) + '</div><div class="ma-bar-track">'
+      + '<div class="ma-bar" style="width:' + Math.round(m.newMembers * 78 / max) + '%;"></div><span class="ma-bar-n">' + m.newMembers + ' 位</span>' + cmp + '</div></div>'
+      + '<div class="ma-bar-sub">' + (by || '—') + tags.map(x => '<span class="ma-tag">' + x + '</span>').join('') + '</div>';
+  }).join('') || '<div class="empty-hint">還沒有會員</div>';
+  if (months.length && months.length <= 4) h += '<p class="ma-note" style="margin-top:8px;">「較上月 %」剛上線、新店開幕的月份容易失真，第 5 個月起才顯示（還沒過完的這個月不比）。</p>';
+
+  // ② 回購：上個月有消費、這個月又來
+  h += '<h4 class="ma-h">有消費的會員、回購</h4><p class="ma-note">回購＝上個月有消費的會員裡，這個月又來消費的人數。人少的時候百分比跳很大，請一起看人數。</p>';
+  h += '<div style="overflow-x:auto;"><table class="ml-table ma-table"><tr><th>月份</th><th class="n">有消費的會員</th><th class="n">上個月有消費</th><th class="n">其中這個月又來</th><th class="n">回購</th></tr>'
+    + months.slice().reverse().map((m, k) => {
+      const first = m.month === firstMon;
+      return '<tr><td style="white-space:nowrap;">' + maMon_(m.month) + (m.month === cur ? '<span class="ma-tag">到今天為止</span>' : '') + '</td>'
+        + '<td class="n">' + m.active + ' 位</td>'
+        + (first ? '<td class="n" colspan="3" style="color:var(--muted);">第一個月，沒有上個月可以比</td>'
+          : '<td class="n">' + m.prevActive + ' 位</td><td class="n">' + m.repeat + ' 位</td><td class="n"><b>' + maPct_(m.repeat, m.prevActive) + '</b></td>')
+        + '</tr>';
+    }).join('') + '</table></div>';
+
+  // ③ 兌換券統計
+  const vm = [...new Set((d.vouchers || []).map(v => v.month))].sort().reverse();
+  h += '<h4 class="ma-h">兌換券統計</h4><p class="ma-note">照發券日分月份。使用率＝已使用 ÷ 發出。</p>'
+    + '<label style="font-size:0.85rem;">發券月份 <select id="ma-vmon" onchange="renderMaVouchers_()" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font-size:0.85rem;">'
+    + '<option value="">全部</option>' + vm.map(x => '<option value="' + x + '">' + maMon_(x) + '</option>').join('') + '</select></label>'
+    + '<div id="ma-vlist" style="margin-top:8px;"></div>';
+  box.innerHTML = h;
+  renderMaVouchers_();
+}
+function renderMaVouchers_() {
+  const box = document.getElementById('ma-vlist'), sel = document.getElementById('ma-vmon');
+  if (!box || !maData_) return;
+  const mon = sel ? sel.value : '', g = new Map();
+  (maData_.vouchers || []).filter(v => !mon || v.month === mon).forEach(v => {
+    const k = v.kind + '\u0001' + v.src;
+    const x = g.get(k) || { kind: v.kind, src: v.src, issued: 0, used: 0, usable: 0, expired: 0, gifting: 0 };
+    ['issued', 'used', 'usable', 'expired', 'gifting'].forEach(f => x[f] += Number(v[f]) || 0);
+    g.set(k, x);
+  });
+  const rows = [...g.values()].sort((a, b) => b.issued - a.issued || a.kind.localeCompare(b.kind));
+  if (!rows.length) { box.innerHTML = '<div class="empty-hint">這段時間沒有發過兌換券</div>'; return; }
+  const sum = rows.reduce((s, r) => { ['issued', 'used', 'usable', 'expired', 'gifting'].forEach(f => s[f] += r[f]); return s; }, { issued: 0, used: 0, usable: 0, expired: 0, gifting: 0 });
+  const tr = (r, total) => '<tr' + (total ? ' style="font-weight:700;background:#faf7fd;"' : '') + '><td>' + (total ? '合計' : escapeHtml(r.kind)) + '</td><td>' + (total ? '' : escapeHtml(r.src)) + '</td>'
+    + '<td class="n">' + r.issued + '</td><td class="n">' + r.used + '</td><td class="n">' + r.usable + '</td><td class="n">' + r.expired + '</td><td class="n">' + (r.gifting || '—') + '</td>'
+    + '<td class="n"><b>' + maPct_(r.used, r.issued) + '</b></td></tr>';
+  box.innerHTML = '<div style="overflow-x:auto;"><table class="ml-table ma-table"><tr><th>券名</th><th>來源</th><th class="n">發出</th><th class="n">已使用</th><th class="n">還能用</th><th class="n">過期沒用</th><th class="n">贈送中</th><th class="n">使用率</th></tr>'
+    + rows.map(r => tr(r)).join('') + (rows.length > 1 ? tr(sum, true) : '') + '</table></div>';
 }
 
 // 12-06 一休和尚欄清單（後端 GET suggestionList：品牌共用、新的在前、一頁 50 則；老闆完整電話、店長遮罩）
