@@ -866,7 +866,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.34.2","b":83};
+const POS_VERSION_ = {"v":"1.37.0","b":86};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1135,6 +1135,12 @@ function revenueToday_() { const inp = document.getElementById('revenue-date'); 
 
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
+// 12-19 (6c) 揪團的單：後端有帶 group（團主名字，可能空字串）才標；沒帶＝不是揪團單
+function groupTag_(o) {
+  if (!o || o.group === undefined || o.group === null || o.group === false) return '';
+  const host = typeof o.group === 'string' ? o.group.trim() : '';
+  return ' <span style="font-size:0.78rem;font-weight:700;padding:1px 8px;border-radius:999px;background:#e8f0fe;color:#1a4f8a;white-space:nowrap;">👥 揪團' + (host ? '・團主 ' + escapeHtml_(host) : '') + '</span>';
+}
 function loadOrders() {
   loadUpcomingOrders_();
   apiGet({ action: 'todayOrders', storeId: STORE_ID }).then(data => {
@@ -1150,7 +1156,7 @@ function loadOrders() {
     container.innerHTML = data.orders.map(o => `
       <div class="order-card">
         <div>
-          <div><strong>${o.orderId}</strong>${o.tail ? ' <span style="font-weight:700;color:var(--brand);">末三碼 ' + escapeHtml_(o.tail) + '</span>' : ''}${posOrderName_(o.note) ? ' <span style="color:#444;">' + escapeHtml_(posOrderName_(o.note)) + '</span>' : ''}${o.unpaid ? ' <span style="color:#c0392b;font-weight:bold;">［取餐現場付款・待收款］</span>' : ''}</div>
+          <div><strong>${o.orderId}</strong>${groupTag_(o)}${o.tail ? ' <span style="font-weight:700;color:var(--brand);">末三碼 ' + escapeHtml_(o.tail) + '</span>' : ''}${posOrderName_(o.note) ? ' <span style="color:#444;">' + escapeHtml_(posOrderName_(o.note)) + '</span>' : ''}${o.unpaid ? ' <span style="color:#c0392b;font-weight:bold;">［取餐現場付款・待收款］</span>' : ''}</div>
           <div class="meta">取餐時間 ${o.pickupTime}　$${o.totalAmount}${data.readyNotify && o.readyAt ? '　<span style="color:#1a4f8a;">🔔 已通知 ' + readyHm_(o.readyAt) + '</span>' : ''}</div>${o.items && o.items.length ? '<div class="meta" style="color:#333;margin-top:2px;">' + o.items.map(escapeHtml_).join('、') + '</div>' : ''}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${readyBtn_(data.readyNotify, o)}${o.unpaid
@@ -6055,7 +6061,7 @@ function ocRenderList_() {
         <b style="font-size:1.05rem">${escapeHtml_(ocWhenText_(o))} 取餐</b>
         <span style="font-size:0.75rem;padding:2px 8px;border-radius:999px;background:${o.preorder ? '#fff3cd' : '#fde8e8'};color:${o.preorder ? '#7a5300' : '#a32d2d'}">${o.preorder ? '預訂' : '即時'}</span>
       </div>
-      <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・下單 ${placed}</div>
+      <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・下單 ${placed}${groupTag_(o)}</div>
       <div style="font-size:0.92rem;line-height:1.5">${lines}</div>
       ${needs.length ? `<div style="font-size:0.85rem;margin-top:4px">其他需求：${needs.map(it => escapeHtml_(it.name)).join('、')}</div>` : ''}
       ${o.note && o.payText === '已付款' && PAID_NOTE_RE_.test(o.note) ? `<div style="font-size:0.9rem;margin-top:4px;padding:3px 8px;background:#1a1a1a;color:#fff;font-weight:700;border-radius:4px;display:inline-block">★ 已線上付款，不用再收錢</div>` : ''}

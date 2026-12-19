@@ -1727,6 +1727,10 @@ function formatDateLabel(offsetDays) {
 
 function applyScheduleSettings_(data) {
   const config = data.config || {};
+  if (data.groupOrder && typeof data.groupOrder === 'object') {   // 12-19 (6c) 揪團開關＋截止範圍
+    GROUP_SERVER_ = { on: data.groupOrder.on !== false, deadlineMin: Number(data.groupOrder.deadlineMin) || 5, deadlineMax: Number(data.groupOrder.deadlineMax) || 180 };
+    if (document.getElementById('home-group-btn')) renderStoreStrip_();
+  }
   SLOT_STEP_MIN = config.slotStepMinutes || 15;
   MAX_SLOT_CAPACITY = config.maxSlotCapacity || 2;
   MIN_LEAD_MIN = config.prepBufferMinutes || 10;
@@ -6030,7 +6034,7 @@ function formatBusinessHoursLines_(list) {
   return lines;
 }
 function renderStoreStrip_() {
-  document.getElementById('home-group-btn').style.display = GROUP_FEATURE_ON ? '' : 'none';
+  document.getElementById('home-group-btn').style.display = groupOpen_() ? '' : 'none';
 }
 function renderStoreInfoPanels_() {
   const si = STORE_INFO_;
@@ -6083,6 +6087,10 @@ const GROUP_ORDER_OPEN = true;
 const URL_PARAMS_ = new URLSearchParams(location.search);
 const GROUP_ID_FROM_URL = URL_PARAMS_.get('g') || '';
 const GROUP_FEATURE_ON = GROUP_ORDER_OPEN || URL_PARAMS_.get('grouptest') === '1';
+// 12-19 (6c) 每店揪團開關＋截止範圍（後端 storeScheduleSettings 的 groupOrder；沒帶＝照舊開、5～180 分）。
+//   關掉只藏「開新團」的入口；朋友收到的舊連結照樣能加入（後端開團才擋）
+let GROUP_SERVER_ = { on: true, deadlineMin: 5, deadlineMax: 180 };
+function groupOpen_() { return GROUP_FEATURE_ON && GROUP_SERVER_.on !== false; }
 const GROUP_PICKUP_IDS_ = { date: 'group-pickup-date', grid: 'group-pickup-time-grid', time: 'group-pickup-time' };
 let groupCtx = null;          // {groupId, hostToken, memberToken, name}，存在localStorage(同一支手機回來還認得)
 let groupView = null;         // 後端最新揪團內容
@@ -6271,11 +6279,24 @@ function onGroupPayModeChange_() {
     : '大家點餐時會用自己的會員身分套當天的活動優惠。你付款前可以改取餐時間（日期不能改）；截止後 2 小時內沒有完成付款，揪團會自動作廢。';
   populatePickupDate(GROUP_PICKUP_IDS_); populatePickupTime(document.getElementById(GROUP_PICKUP_IDS_.date).value, GROUP_PICKUP_IDS_);
 }
+// 12-19 (6c) 截止選單只列這間店設定的範圍（最短～最長）；原本選 20 分，不在範圍就選最接近的
+const GROUP_DEADLINE_STEPS_ = [5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180];
+function renderGroupDeadlineOptions_() {
+  const sel = document.getElementById('group-deadline');
+  const lo = Number(GROUP_SERVER_.deadlineMin) || 5, hi = Number(GROUP_SERVER_.deadlineMax) || 180;
+  const keep = Number(sel.value) || 20;
+  const steps = [...new Set(GROUP_DEADLINE_STEPS_.filter(m => m >= lo && m <= hi).concat([lo, hi]))].sort((a, b) => a - b);
+  const label = m => m < 60 ? m + ' 分鐘後' : (m % 60 ? (m / 60).toFixed(1).replace(/\.0$/, '') : m / 60) + ' 小時後';
+  const pick = steps.reduce((b, m) => Math.abs(m - keep) < Math.abs(b - keep) ? m : b, steps[0]);
+  sel.innerHTML = steps.map(m => `<option value="${m}"${m === pick ? ' selected' : ''}>${label(m)}</option>`).join('');
+}
 function openGroupCreate() {
+  if (!groupOpen_()) { alert('這間店目前沒有開放揪團'); return; }
   if (!groupVerifiedPhone_()) { alert(LINE_LOGIN_ON ? '揪團需要會員，請先在下方用 LINE 登入並完成會員註冊' : '揪團需要會員，請先在下方輸入手機號碼並完成會員驗證'); document.getElementById('cust-phone').focus(); return; }
   closeCart();
   const nm = document.getElementById('group-host-name');
   if (!nm.value && verifiedMember && verifiedMember.name) nm.value = String(verifiedMember.name).slice(0, 12);
+  renderGroupDeadlineOptions_();
   document.getElementById('group-create-overlay').classList.add('open');
   onGroupPayModeChange_();
 }
@@ -6450,7 +6471,7 @@ function renderGroupPanel_() {
       </details></div>`;
   }
   if (!host && !g.myMemberId && st === '收單中') {
-    h += `<div style="background:#fff3e0;border:1px solid #ffd699;border-radius:10px;padding:10px;margin-bottom:10px;font-size:0.88rem;line-height:1.6;">${escapeHtml_(g.hostName)} 邀請你一起點早餐！<br>在菜單點好你要的餐點 → 到「查看訂單」完成會員驗證 → ${each ? '按「送出並付款」付你自己那份' : '按「送出我的餐點到揪團」'}就完成了。</div>`;
+    h += `<div style="background:#fff3e0;border:1px solid #ffd699;border-radius:10px;padding:10px;margin-bottom:10px;font-size:0.88rem;line-height:1.6;">${escapeHtml_(g.hostName)} 邀請你一起點餐！<br>在菜單點好你要的餐點 → 到「查看訂單」完成會員驗證 → ${each ? '按「送出並付款」付你自己那份' : '按「送出我的餐點到揪團」'}就完成了。</div>`;
   }
   g.members.forEach(m => {
     const paid = each && m.payState && m.payState !== '未付款';
@@ -6503,7 +6524,7 @@ function renderGroupPanel_() {
   }
   h += `<button type="button" class="btn-secondary" onclick="openGroupPanel()">重新整理</button>`;
   h += isGroupFinished_()
-    ? `<button type="button" class="btn-primary" onclick="leaveGroupView()">回到一般點餐${GROUP_FEATURE_ON ? '／開新的揪團' : ''}</button>`
+    ? `<button type="button" class="btn-primary" onclick="leaveGroupView()">回到一般點餐${groupOpen_() ? '／開新的揪團' : ''}</button>`
     : `<button type="button" style="width:100%;margin-top:8px;background:none;border:none;color:var(--muted);font-size:0.82rem;text-decoration:underline;cursor:pointer;" onclick="leaveGroupView()">暫時離開，回到一般點餐（揪團資料會保留，點原連結可以回來）</button>`;
   body.innerHTML = h;
   if (groupTimeEditOpen_) fillGroupTimeGrid_();
