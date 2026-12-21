@@ -1266,7 +1266,7 @@ function showLineLoginBar_() {
   if (document.getElementById('line-login-bar')) return;
   document.body.insertAdjacentHTML('afterbegin', `
     <div id="line-login-bar" style="background:#06C755;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:0.82rem;">
-      <span style="flex:1;line-height:1.4;">可以先點餐，結帳時再用 LINE 登入；登入可累積點數、使用優惠券${LOGIN_TERMS_HTML_.replace('color:var(--muted)', 'color:#e8fff0')}</span>
+      <span style="flex:1;line-height:1.4;">可以先點餐，結帳時再用 LINE 登入；登入可累積點數、使用兌換券${LOGIN_TERMS_HTML_.replace('color:var(--muted)', 'color:#e8fff0')}</span>
       <button type="button" onclick="lineLoginRedirect_()" style="flex:none;background:#fff;color:#06C755;border:none;border-radius:6px;padding:6px 12px;font-weight:700;">用 LINE 登入</button>
     </div>`);
 }
@@ -1406,7 +1406,7 @@ function showLineRegBar_() {
   if (document.getElementById('line-reg-bar')) return;
   document.body.insertAdjacentHTML('afterbegin', `
     <div id="line-reg-bar" style="background:#06C755;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:0.82rem;">
-      <span style="flex:1;line-height:1.4;">還差一步：填手機完成會員註冊，就能累積點數、使用優惠券</span>
+      <span style="flex:1;line-height:1.4;">還差一步：填手機完成會員註冊，就能累積點數、使用兌換券</span>
       <button type="button" onclick="openLineRegister_()" style="flex:none;background:#fff;color:#06C755;border:none;border-radius:6px;padding:6px 12px;font-weight:700;">完成註冊</button>
     </div>`);
 }
@@ -1416,7 +1416,7 @@ function openLineRegister_(keep) {
   const name = (keep && keep.name) || (nmEl && nmEl.value.trim()) || lineRegName_;
   smsStopCountdown_();
   document.getElementById('reg-body').innerHTML = `
-    <div style="color:var(--muted);font-size:0.84rem;margin:0 0 10px;line-height:1.5;">填好手機就完成（免費，立即生效），之後用這個 LINE 點餐都會自動認得你，還能累積點數、使用優惠券。<b style="color:var(--text);">在門市辦過會員的，填同一支手機會自動帶入點數與等級。</b></div>
+    <div style="color:var(--muted);font-size:0.84rem;margin:0 0 10px;line-height:1.5;">填好手機就完成（免費，立即生效），之後用這個 LINE 點餐都會自動認得你，還能累積點數、使用兌換券。<b style="color:var(--text);">在門市辦過會員的，填同一支手機會自動帶入點數與等級。</b></div>
     <label style="margin-top:0;">手機</label>
     <input type="tel" id="line-reg-phone" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="09xxxxxxxx" value="${escapeHtml_((keep && keep.phone) || '')}">
     ${lineSmsVerify_ ? `
@@ -1611,7 +1611,7 @@ let POINT_REDEMPTION_CATALOG = [];
 // 2026-09-16會員等級說明頁新增：保留一份原始promos陣列(含minTier/allowNonMember)，
 // 上面VOUCHER_BEHAVIOR轉換過程會把這些欄位丟掉，等級說明頁篩選「這個等級能用的限定優惠」要用原始資料
 let ALL_PROMOS = [];
-let SHOP_ADDONS = [];   // 加價購(2026-09-27)：×1套餐加購價商品／×2結帳其他需求，後台「優惠券 → 加價購」設定
+let SHOP_ADDONS = [];   // 加價購(2026-09-27)：×1套餐加購價商品／×2結帳其他需求，後台「優惠設定 → 加價購」設定
 
 function applyPromoSettings_(data) {
   VOUCHER_BEHAVIOR = {};
@@ -2911,7 +2911,7 @@ function redeemPointsInCart_(btn, idx) {
   if (!verifiedMember) { alert('請先完成會員驗證'); return; }
   if (!confirm(`確定要用 ${points} 點兌換「${voucherType}」嗎？`)) return;
   btn.disabled = true;
-  apiPost_({ action: 'redeemPoints', phone: verifiedMember.phone, voucherType }).then(data => {
+  apiPost_({ action: 'redeemPoints', phone: verifiedMember.phone, voucherType, points }).then(data => {   // 12-21 (31b) 帶畫面看到的點數，老闆剛改過會擋、請重新整理
     if (data.status !== 'ok') { alert(data.message || '兌換失敗'); btn.disabled = false; return; }
     verifiedMember.points = data.remainingPoints;
     alert(`已兌換「${voucherType}」，剩餘 ${data.remainingPoints} 點。到「兌換券」分頁就可以套用在這張單。`);
@@ -4341,7 +4341,7 @@ const WIZ_EXCLUSIVE_GROUPS = ['deluxe_upgrade', 'dine_set_addon'];   // 套餐�
 function wizGroupTitle_(gk) { return String((OPTION_GROUPS[gk] || {}).label || gk).replace('*必選', '').replace(/[（(].*$/, '').trim(); }
 function wizEl_(id) { return document.getElementById(id); }
 
-// 加價購×1(2026-09-27第4波)：後台「優惠券 → 加價購」設定、勾了這個套餐分類、啟用、期間內、平板沒設本日售完的加購價商品。
+// 加價購×1(2026-09-27第4波)：後台「優惠設定 → 加價購」設定、勾了這個套餐分類、啟用、期間內、平板沒設本日售完的加購價商品。
 // 只在套餐流程裡問(單點/單點飲品不能用加購價，老闆定案：避免跟折扣衝突)；選了有醬料的商品才多一頁醬料選擇
 function shopX1For_(cat) {
   return SHOP_ADDONS.filter(a => a.type === 'x1' && a.status !== '停用' && isPromoInPeriod_(a) && (a.sets || []).includes(cat)
@@ -6996,7 +6996,7 @@ function reorderMyOrder_(orderId) {
   if (added.length) parts.push(`已照現在的價格放進購物車：${added.join('、')}`);
   if (skipped.length) parts.push(`下面${skipped.length}樣沒有放進去，請重新點：\n・${skipped.join('\n・')}`);
   if (!added.length && !skipped.length) parts.push('這張單沒有可以再點的餐點');
-  setTimeout(() => alert(parts.join('\n\n') + (added.length ? '\n\n優惠券和活動優惠會在結帳時照今天的規則重新計算。' : '')), 0);
+  setTimeout(() => alert(parts.join('\n\n') + (added.length ? '\n\n兌換券和活動優惠會在結帳時照今天的規則重新計算。' : '')), 0);
 }
 function reorderLine_(line) {
   const snap = line.edit || {};

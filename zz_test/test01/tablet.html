@@ -862,7 +862,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.38.3","b":90};
+const POS_VERSION_ = {"v":"1.39.0","b":91};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2667,7 +2667,7 @@ function renderMergedItemStatusList() {
     if (!grouped.has(it.category)) grouped.set(it.category, []);
     grouped.get(it.category).push(it);
   });
-  // 加價購(2026-09-27)：後台「優惠券 → 加價購」設定的×1/×2項目，只在線上點餐出現，所以只有「線上點餐」開關；
+  // 加價購(2026-09-27)：後台「優惠設定 → 加價購」設定的×1/×2項目，只在線上點餐出現，所以只有「線上點餐」開關；
   // 狀態存在同一份品項狀態表，名稱加前綴ADDON_STATUS_PREFIX避免跟菜單品項撞名
   if (POS_ADDONS.length) grouped.set(ADDON_STATUS_GROUP, POS_ADDONS.map(a => ({ category: ADDON_STATUS_GROUP, name: a.name, statusKey: ADDON_STATUS_PREFIX + a.name, addonType: a.type })));
   grouped.forEach((items, cat) => {
@@ -3196,7 +3196,8 @@ function redeemPointsForVoucher(btn, voucherType) {
 }
 function redeemPointsSubmit_(btn, voucherType, staffName, staffPin) {
   btn.disabled = true;
-  apiPost({ action: 'redeemPoints', phone: selectedMember.phone, voucherType: voucherType, staffName, staffPin }).then(data => {
+  const shownPoints = ((POINT_REDEMPTION_CATALOG || []).find(g => g.voucherType === voucherType) || {}).points;   // 12-21 (31b) 帶畫面看到的點數，老闆剛改過會擋、請重新整理
+  apiPost({ action: 'redeemPoints', phone: selectedMember.phone, voucherType: voucherType, points: shownPoints, staffName, staffPin }).then(data => {
     if (data.status !== 'ok') { alert(data.message || '兌換失敗'); return; }
     selectedMember.points = data.remainingPoints;
     alert(`已兌換「${voucherType}」，剩餘點數 ${data.remainingPoints}`);
@@ -4217,7 +4218,7 @@ function renderPosMenu() {
   discountBtn.id = 'pos-cat-btn-discount';
   discountBtn.className = 'pos-cat-btn';
   discountBtn.style.cssText = 'color:var(--brand);font-weight:700;';
-  discountBtn.textContent = '🎟 優惠券';
+  discountBtn.textContent = '🎟 優惠';
   discountBtn.onclick = () => goToPosDiscountCategory();
   topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
