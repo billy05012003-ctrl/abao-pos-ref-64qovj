@@ -800,6 +800,8 @@
       <div class="cart-total"><span>總計</span><span id="cart-total">$0</span></div>
       <!-- 11-22 (19f)：購物車直接有兌換券入口（以前只有首頁會員卡的小圓鈕 🎟） -->
       <div id="cart-voucher-row" onclick="openWallet_('voucher')" style="display:none;align-items:center;gap:8px;margin-top:8px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:0.9rem;cursor:pointer;"><span>🎟 兌換券</span><b id="cart-voucher-text" style="flex:1;font-weight:normal;color:var(--muted);"></b><span style="color:var(--brand);">›</span></div>
+      <!-- 12-21 (31c)：你點的哪一樣可以用兌換券＋［套用］（不跳窗、不擋結帳） -->
+      <div id="cart-voucher-hint"></div>
       <div id="cart-otherneeds"></div>
       <div id="cust-note-box">
         <label>備註（選填，其他需求未滿足）</label>
@@ -1499,10 +1501,13 @@ function showWelcome_(thenPay) {
   Promise.all([soft(apiGet_({ action: 'getMemberVouchers', phone })), soft(apiGet_({ action: 'birthdayGiftData' })), soft(promoSettingsReady)]).then(([vd, bd]) => {
     const ok = !!(vd && vd.status === 'ok');
     const list = (ok ? vd.vouchers : []).filter(v => v.statusText === '可使用' || v.statusText === '尚未生效');
-    const usableNow = list.some(v => v.usable && groupVoucherAllowed_(v));
+    // 12-21 (31c)：只算線上能用的券（後台沒設線上效果＝限門市、適用品項線上看不到）；優惠設定讀不到時照舊全部算
+    const promoOk = Object.keys(VOUCHER_BEHAVIOR).length > 0;
+    const onlineOk = v => { const b = VOUCHER_BEHAVIOR[v.type]; return !promoOk || (!!b && !(b.mode === 'item' && b.targetItem && !onlineItemNameOk_(b.targetItem))); };
+    const usableNow = list.some(v => v.usable && groupVoucherAllowed_(v) && onlineOk(v));
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const rows = list.map(v => {
-      const from = v.statusText === '尚未生效' ? welcomeMd_(v.effectiveDate) + ' 起可用' : '今天就能用';
+      const from = v.statusText === '尚未生效' ? welcomeMd_(v.effectiveDate) + ' 起可用' : onlineOk(v) ? '今天就能用' : '請到門市使用';
       const e = voucherExpInfo_(v);
       const to = e ? (e.days === 0 ? '今天到期' : e.md + ' 到期') : '';
       return `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:0.9rem;">
@@ -2379,19 +2384,30 @@ function applyPendingVoucherUse_() {
   if (!checkoutMemberVouchers.some(v => v.voucherId === pv.voucherId) || checkoutSelectedVouchers.some(v => v.voucherId === pv.voucherId)) { pendingVoucherUse_ = null; return; }
   if (!findCartLineForVoucher(pv.type)) return;   // 加的不是對應品項，先留著
   pendingVoucherUse_ = null;
-  toggleCheckoutVoucher(pv.voucherId, pv.type);
-  alert(`已套用「${pv.type}」`);
+  if (toggleCheckoutVoucher(pv.voucherId, pv.type)) alert(`已套用「${pv.type}」`);   // 12-21 (31c)：套不上時 toggle 自己會說明
   return pv.fromCart ? 'fromCart' : 'applied';   // 12-10：從購物車來的，呼叫端加完要回購物車
 }
-function findCartLineForVoucher(type) {
+function findCartLineForVoucher(type) { return voucherLinesFor_(type)[0] || null; }
+// 12-21 (31c) 大麥第三包：品項券能折的「每一列」（冰量、加料不同就是不同列）；活動贈品列（c.gift）不算，那是別張券送的
+function voucherLinesFor_(type) {
   if (type === '美式狂想乙套兌換券') {
     const mainNames = (CATALOG[SET_MEAL_CATEGORY] || []).map(it => it.name);
-    return cart.find(c => mainNames.includes(c.baseName));
+    return cart.filter(c => !c.x2 && !c.gift && mainNames.includes(c.baseName));
   }
   const b = VOUCHER_BEHAVIOR[type];
-  if (!b || !b.targetItem) return null;
-  if (b.requireCat && !cartHasReqCat_(b)) return null;   // 週四雞塊券：要有定食
-  return cart.find(c => !c.x2 && c.baseName === b.targetItem && (!b.targetSize || String(c.size || '').toUpperCase() === b.targetSize)) || null;
+  if (!b || !b.targetItem) return [];
+  if (b.requireCat && !cartHasReqCat_(b)) return [];   // 週四雞塊券：要有定食
+  return cart.filter(c => !c.x2 && !c.gift && c.baseName === b.targetItem && (!b.targetSize || String(c.size || '').toUpperCase() === b.targetSize));
+}
+// 還有沒被折掉的份數、最貴的那一列（跟後端 discount.js takeUnit 同一套：沒用過、最貴的優先）
+function freeVoucherLine_(type, used) {
+  return voucherLinesFor_(type).filter(c => (used[c.lineKey] || 0) < c.qty).sort((x, y) => lineBase_(y) - lineBase_(x))[0] || null;
+}
+// 顧客自己按「套用」的一般品項券（含美式狂想乙套）：一張折一份。活動券、固定金額、配對類不算
+function isManualItemVoucher_(v) {
+  const b = VOUCHER_BEHAVIOR[v.type];
+  if (!b || v.auto || b.mode !== 'item' || b.targetCat || isSamePair_(b) || isSpendStep_(b) || isPickGift_(b) || b.pairMode === '每份送一份') return false;
+  return !!b.targetItem || v.type === '美式狂想乙套兌換券';
 }
 
 // ---------------------------------------------------------------
@@ -2695,8 +2711,9 @@ function scheduleCartRerender_() {
     if (document.getElementById('cart-overlay').classList.contains('open')) renderCart();
   }, 0);
 }
-function recalcVoucherDiscounts_() {
-  if (syncActGifts_()) scheduleCartRerender_();
+// dry（12-21 (31c)）：純試算用，不加減活動贈品、不改購物車、不自動領券（voucherTrial_ 用，算完會把狀態還原）
+function recalcVoucherDiscounts_(dry) {
+  if (!dry && syncActGifts_()) scheduleCartRerender_();
   const pick = currentPickupISO_();
   // 活動券一律自動：贈品券綁到贈品那一列；任兩件的券自動加入(下面算完是 $0 就拿掉，免得付款時白白核銷)
   actVouchersForPickup_().forEach(v => {
@@ -2748,6 +2765,16 @@ function recalcVoucherDiscounts_() {
       return;
     }
     if (b.targetCat || isSamePair_(b)) return;
+    if (isManualItemVoucher_(v)) {
+      // 12-21 (31c)：不再固定綁第一次套用的那列——找還有剩份數、最貴的那列（冰量不同的兩杯＋兩張同款券兩杯都折，跟後端一致）；
+      //   沒有剩份數＝這張折 0 元（送出前會自動取消，不讓券白白被核銷）
+      const fl = freeVoucherLine_(v.type, used);
+      if (!fl) { v.discountAmount = 0; return; }
+      v.targetLineKey = fl.lineKey;
+      used[fl.lineKey] = (used[fl.lineKey] || 0) + 1;
+      v.discountAmount = b.effect && b.effect !== 'free' ? tierPromoUnitDiscount_(b.effect, lineBase_(fl)) : lineBase_(fl);
+      return;
+    }
     const line = v.targetLineKey ? cart.find(c => c.lineKey === v.targetLineKey) : null;
     if (!line) return;   // 美式狂想乙套等特例維持原本算好的金額
     const base = line.basePrice != null ? line.basePrice : line.price;
@@ -2812,7 +2839,7 @@ function recalcVoucherDiscounts_() {
   // 被不併用擠掉的活動券：它的贈品/第二件也要拿掉(不然會照原價收)，不併用的券拿掉後自動回來
   const keep = new Set(checkoutSelectedVouchers.map(v => v.voucherId));
   const blocked = new Set(exc.length ? actVouchersForPickup_().map(v => v.voucherId).filter(id => !keep.has(id)) : []);
-  if ([...blocked].join() !== [...exclusiveBlocked_].join()) {
+  if (!dry && [...blocked].join() !== [...exclusiveBlocked_].join()) {
     exclusiveBlocked_ = blocked;
     const before = cart.length;
     cart = cart.filter(c => !c.gift || !blocked.has(c.gift.voucherId));
@@ -2821,9 +2848,32 @@ function recalcVoucherDiscounts_() {
       setTimeout(() => { updateCartBar(); if (document.getElementById('cart-overlay').classList.contains('open')) renderCart(); }, 0);
     }
   }
-  maybeAutoClaim_();
+  if (!dry) maybeAutoClaim_();
 }
 var exclusiveNote_ = '', exclusiveBlocked_ = new Set();
+// 12-21 (31c)：純試算——多套 extra 這張券，整張單的折扣（兌換券＋會員等級優惠）多多少；不動購物車、算完還原
+function voucherTrial_(extra) {
+  const saveSel = checkoutSelectedVouchers, saveNote = exclusiveNote_, saveUsed = voucherUsedUnits_;
+  const run = list => {
+    checkoutSelectedVouchers = list.map(v => Object.assign({}, v));
+    recalcVoucherDiscounts_(true);
+    const total = checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0) + myTierPerks_(cart).total;
+    return { total, v: checkoutSelectedVouchers.find(v => v.voucherId === extra.voucherId) };
+  };
+  try {
+    const before = run(saveSel), after = run(saveSel.filter(v => v.voucherId !== extra.voucherId).concat([extra]));
+    return { gain: after.total - before.total, v: after.v };
+  } finally { checkoutSelectedVouchers = saveSel; exclusiveNote_ = saveNote; voucherUsedUnits_ = saveUsed; }
+}
+// 12-21 (31c)：送出前把還是折 0 元的手動品項券取消（例：套完又把數量減少），券留著下次用；後端也會擋
+function dropZeroManualVouchers_() {
+  recalcVoucherDiscounts_();
+  const zero = checkoutSelectedVouchers.filter(v => isManualItemVoucher_(v) && !(v.discountAmount > 0));
+  if (!zero.length) return;
+  checkoutSelectedVouchers = checkoutSelectedVouchers.filter(v => !zero.includes(v));
+  recalcVoucherDiscounts_();
+  alert(`「${[...new Set(zero.map(v => v.type))].join('」「')}」這次沒有可以折的那一份（同一份只能用一張），已幫你取消套用，券會留著下次用`);
+}
 function voucherDiscountTotal_() {
   recalcVoucherDiscounts_();
   return checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0);
@@ -3392,6 +3442,7 @@ function toggleCheckoutVoucher(voucherId, type, quiet) {
   const idx = checkoutSelectedVouchers.findIndex(v => v.voucherId === voucherId);
   if (idx !== -1) {
     checkoutSelectedVouchers.splice(idx, 1);
+    cartHintDeclined_.add(type);   // 12-21 (31c)：這張單取消過的那一款券，購物車不再提示（同款別張也不提示）
   } else {
     const behavior = VOUCHER_BEHAVIOR[type];
     if (!behavior) return;
@@ -3404,9 +3455,17 @@ function toggleCheckoutVoucher(voucherId, type, quiet) {
       checkoutSelectedVouchers.push({ voucherId, type, discountAmount: behavior.amount, targetLineKey: null });
     } else {
       const line = findCartLineForVoucher(type);
-      if (!line) { alert(voucherTargetText_(type) ? `購物車裡要有「${voucherTargetText_(type)}」才能套用此券` : '購物車裡沒有對應的品項，無法套用此券'); return; }
-      const base = line.basePrice != null ? line.basePrice : line.price;
-      checkoutSelectedVouchers.push({ voucherId, type, discountAmount: base, targetLineKey: line.lineKey });
+      if (!line) { alert(voucherTargetText_(type) ? `購物車裡要有「${voucherTargetText_(type)}」才能套用此券` : '購物車裡沒有對應的品項，無法套用此券'); return false; }
+      const cand = { voucherId, type, discountAmount: 0, targetLineKey: null };
+      // 12-21 (31c)：先試算（不動購物車）——沒有剩份數、或那一份已經有其他優惠（買一送一、等級優惠…）套了不會比較省 → 不套並說明
+      const t = isManualItemVoucher_(cand) ? voucherTrial_(cand) : null;
+      if (t && t.v && !t.v.targetLineKey) { alert(`同一份只能用一張「${type}」，要再加一份才能用第二張`); return false; }
+      if (t && t.v && t.gain <= 0) {
+        const tl = cart.find(c => c.lineKey === t.v.targetLineKey) || line;
+        alert(`「${tl.baseName}」已經有其他優惠，套這張不會比較省，先幫你留著`);
+        return false;
+      }
+      checkoutSelectedVouchers.push(cand);   // 金額由 recalcVoucherDiscounts_ 找有剩份數的那列算
     }
     // 不併用(第三波)：剛選的券如果因為不能併用被拿掉(其他券比較划算)，跟顧客說一聲，不然看起來像沒反應
     recalcVoucherDiscounts_();
@@ -3414,6 +3473,7 @@ function toggleCheckoutVoucher(voucherId, type, quiet) {
   }
   renderCheckoutVoucherList();
   updateCheckoutTotalDisplay();
+  return checkoutSelectedVouchers.some(v => v.voucherId === voucherId);   // 12-21 (31c)：有沒有真的套上
 }
 
 // ---------------------------------------------------------------
@@ -3592,9 +3652,38 @@ function renderCartTotals_(d) {
     vRow.style.display = show ? 'flex' : 'none';
     if (show) {
       const n = checkoutMemberVouchers.length;
-      document.getElementById('cart-voucher-text').textContent = d.discount > 0 ? `已折 $${d.discount}` : (n ? `${voucherCountText_()} 張可用` : '目前沒有可用的券');
+      document.getElementById('cart-voucher-text').textContent = d.discount > 0 ? `已折 ${d.discount}` : (n ? `${voucherCountText_()} 張可用` : '目前沒有可用的券');
     }
+    renderCartVoucherHint_(show);
   }
+}
+// 12-21 (31c) 大麥第三包（老闆選 A）：購物車提示「你點的『X』可以用兌換券［套用］」——
+//   會員、券今天可用（後端看今天，預訂單也一樣）、有還沒被折的那一份、試算真的比較省、不是不併用券、不是固定金額券；
+//   多張只提示到期最近的一張；這張單取消過的那一款不再提示；券清單還沒讀好不提示；不加呼吸光
+var cartHintDeclined_ = new Set();
+function cartVoucherHintPick_() {
+  if (!vouchersLoadedAt_ || !cart.length) return null;
+  const sel = new Set(checkoutSelectedVouchers.map(v => v.voucherId));
+  const days = v => { const e = voucherExpInfo_(v); return e ? e.days : 99999; };
+  const cands = checkoutMemberVouchers.filter(v => {
+    const b = VOUCHER_BEHAVIOR[v.type];
+    return b && !v.actDate && !b.exclusive && b.mode !== 'fixed' && !sel.has(v.voucherId) && !cartHintDeclined_.has(v.type)
+      && isManualItemVoucher_({ type: v.type }) && findCartLineForVoucher(v.type);
+  }).sort((x, y) => days(x) - days(y));
+  for (const v of cands) {
+    const t = voucherTrial_({ voucherId: v.voucherId, type: v.type, discountAmount: 0, targetLineKey: null });
+    if (t.v && t.v.targetLineKey && t.gain > 0) return { v, line: cart.find(c => c.lineKey === t.v.targetLineKey) };
+  }
+  return null;
+}
+function renderCartVoucherHint_(show) {
+  const el = document.getElementById('cart-voucher-hint');
+  if (!el) return;
+  if (!cart.length) cartHintDeclined_.clear();   // 換一張新的單，重新提示
+  const h = show ? cartVoucherHintPick_() : null;
+  el.innerHTML = h ? `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;padding:8px 12px;border:1px dashed var(--brand);border-radius:10px;font-size:0.86rem;">
+      <span style="flex:1;line-height:1.4;">你點的「${escapeHtml_(h.line ? h.line.baseName : h.v.type)}」可以用兌換券<br><span style="color:var(--muted);font-size:0.76rem;">${escapeHtml_(h.v.type)}</span></span>
+      <button type="button" class="btn-secondary" style="width:auto;padding:5px 14px;margin-top:0;font-size:0.82rem;flex:none;" onclick="toggleCheckoutVoucher('${h.v.voucherId}','${h.v.type}')">套用</button></div>` : '';
 }
 
 function updateCheckoutTotalDisplay() {
@@ -5217,6 +5306,7 @@ function submitOrder(e) {
   const time = gp ? groupPickupText_() : `${formatDateLabel(Number(dateValue))} ${document.getElementById('pickup-time').value}`;
   const note = document.getElementById('cust-note').value;
   const rawTotal = cart.reduce((s, c) => s + c.qty * c.price, 0);
+  dropZeroManualVouchers_();   // 12-21 (31c)：折 0 元的手動品項券先取消，不讓券白白被核銷
   const voucherDiscount = voucherDiscountTotal_();
   const perks = myTierPerks_(cart);   // 會員等級權益(後端會用同一套規則驗證)
   const otherNeeds = otherNeedsChosen_();   // 加價購×2其他需求(不打折，直接加在應付金額上)
@@ -6412,6 +6502,7 @@ function payMyGroupShare_(myCart, phone, name, myNeeds) {
   // 其他需求也是自己那份的品項：後端建單用揪團裡存的品項(含其他需求)算等級權益與金額，這裡用同一份才對得上
   const allLines = myCart.concat(myNeeds || []);
   const rawTotal = allLines.reduce((s, c) => s + c.qty * c.price, 0);
+  dropZeroManualVouchers_();   // 12-21 (31c)
   const voucherDiscount = checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0);
   const perks = myTierPerks_(allLines);   // 各付各的：套自己的等級
   const total = Math.max(0, rawTotal - voucherDiscount - perks.total);
