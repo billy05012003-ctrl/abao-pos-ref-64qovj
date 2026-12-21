@@ -862,7 +862,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.38.2","b":89};
+const POS_VERSION_ = {"v":"1.38.3","b":90};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3557,6 +3557,19 @@ function posCouponState_(type) {
     if (!posCart.some(c => t.includes(c.baseName))) return { tag: '先點' + t.join('或'), cls: 'need', lines: [] };
     if (!posSpendCap_(b)) return { tag: `先點滿 $${b.spendStep}`, cls: 'need', lines: [] };
     return { tag: '', lines: null };
+  }
+  // 12-21 流程化（老闆選 D）：美式狂想乙套兌換券只列美式狂想套餐的品項——照品名比對，跟點餐頁 findCartLineForVoucher、
+  //   後端 discount.js 同一條規則（11-20 R4）；原本 12-04 (4l) 當「沒指定品項的券」列整張單，夥伴點哪項就免哪項。
+  //   菜單找不到這個分類（例如分類改名）就照舊列整張單，不會整個擋死；不加店長 PIN 例外（老闆 12-21 定）
+  if (type === '美式狂想乙套兌換券') {
+    const setNames = (CATALOG[SET_MEAL_CATEGORY] || []).map(it => it.name);
+    if (setNames.length) {
+      const inCart = posCart.filter(c => setNames.includes(c.baseName));
+      const left = inCart.filter(c => posLineLeft_(c) > 0);
+      if (!left.length) return { tag: (inCart.length ? '再點一份' : '先點') + '美式狂想套餐', cls: 'need', lines: [] };
+      if (left.length > 1) return { tag: '選一份折', cls: 'pick', lines: left };
+      return { tag: '', lines: left, auto: true };
+    }
   }
   const targets = [b.targetItem, b.targetItem2].filter(Boolean);
   const free = !targets.length && !b.targetCat;
