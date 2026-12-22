@@ -461,6 +461,84 @@
   .mi-tbl .gl { color:var(--muted); font-size:0.78rem; }
   .mi-tbl th, .mi-tbl td:nth-child(1), .mi-tbl td:nth-child(5) { white-space:nowrap; }
   .mi-photo-row { font-size:0.84rem; padding:3px 0; }
+  /* 12-22 (31e) 菜單時段（特殊菜單） */
+  .mvb-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:0 0 12px; }
+  .mvb-card h3 { margin:0 0 8px; font-size:0.95rem; }
+  .mvb-row { display:flex; align-items:center; gap:10px; padding:11px 2px; border-top:1px solid #f3ebe4; }
+  .mvb-row:first-of-type { border-top:none; }
+  .mvb-row.click { cursor:pointer; } .mvb-row .m { flex:1; min-width:0; }
+  .mvb-row .m b { display:block; font-size:0.95rem; } .mvb-row .m small { display:block; color:#666; font-size:0.8rem; line-height:1.55; }
+  .mvb-pill { flex-shrink:0; font-size:0.78rem; font-weight:700; border-radius:999px; padding:3px 10px; background:#eee; color:#555; white-space:nowrap; }
+  .mvb-pill.on { background:#e8f6ec; color:#1f7a3a; }
+  .mvb-dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; }
+  .mvb-ax { display:flex; justify-content:space-between; color:#888; font-size:0.7rem; }
+  .mvb-nav { display:flex; align-items:center; gap:8px; margin:0 0 8px; }
+  .mvb-nav button { border:1px solid var(--border); background:#fff; border-radius:7px; min-width:38px; height:36px; cursor:pointer; font-size:0.95rem; font-family:inherit; }
+  .mvb-nav b { flex:1; text-align:center; font-size:0.92rem; }
+  .mvb-cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; max-width:420px; }
+  .mvb-cal span { text-align:center; font-size:0.75rem; color:#888; }
+  .mvb-cal button { height:44px; border:1px solid var(--border); background:#fff; border-radius:8px; cursor:pointer; font-size:0.9rem; font-family:inherit; color:#222; }
+  .mvb-cal button.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:700; }
+  .mvb-cal button.today:not(.on) { border:2px solid var(--brand); }
+  .mvb-cal button:disabled { color:#ccc; background:#fafafa; cursor:default; }
+  .mvb-in { width:100%; max-width:420px; box-sizing:border-box; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:0.95rem; font-family:inherit; }
+  .mvb-chk { display:flex; align-items:flex-start; gap:8px; font-size:0.9rem; line-height:1.5; cursor:pointer; }
+  .mvb-chk input { width:18px; height:18px; margin:2px 0 0; flex-shrink:0; }
+  .mvb-cat { display:grid; grid-template-columns:minmax(120px,1fr) 164px minmax(130px,1fr); gap:8px; align-items:center; padding:8px 0; border-top:1px solid #f3ebe4; font-size:0.88rem; }
+  .mvb-cat .p { display:flex; gap:6px; align-items:center; } .mvb-cat .p.off { visibility:hidden; }
+  .mvb-cat select, .mvb-cat input[type=number], .mvb-slot select { padding:7px 8px; border:1px solid var(--border); border-radius:7px; font-family:inherit; font-size:0.88rem; background:#fff; }
+  .mvb-cat input[type=number] { width:64px; } .mvb-cat .ex { color:#666; font-size:0.8rem; }
+  .mvb-slot { border:1px solid var(--border); border-radius:10px; padding:12px; margin:0 0 10px; position:relative; background:#fff; }
+  .mvb-slot.bad { border-color:#c0392b; }
+  .mvb-slot.flash { box-shadow:0 0 0 3px rgba(232,99,44,.35); }
+  .mvb-days { display:flex; flex-wrap:wrap; gap:6px; margin:0 52px 10px 0; }
+  .mvb-days button { min-width:44px; height:44px; padding:0 9px; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer; font-size:0.86rem; font-family:inherit; color:#222; }
+  .mvb-days button.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:700; }
+  .mvb-x { position:absolute; top:10px; right:10px; width:44px; height:44px; border:none; background:#f5f0ea; border-radius:8px; cursor:pointer; font-size:0.95rem; }
+  .mvb-time { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; font-size:0.88rem; margin-top:8px; }
+  .mvb-bar { position:relative; height:12px; background:#eee8df; border-radius:6px; overflow:hidden; } .mvb-bar i { position:absolute; top:0; bottom:0; background:var(--brand); }
+  .mvb-err { color:#a32d2d; font-size:0.82rem; margin-top:6px; }
+  @media (max-width:640px) {
+    .mvb-cat { grid-template-columns:1fr auto; } .mvb-cat .ex { grid-column:1 / -1; padding-left:26px; } .mvb-cat .ex:empty { display:none; }
+  }
+  /* 12-22 (31e) 整週圖（營業時間設定、菜單時段共用）：老闆選設計範本庫 cal 的版面＋我們自己的顏色，色塊不寫字 */
+  .wk { display:grid; grid-template-columns:max-content minmax(0,1fr); font-size:0.82rem; color:#333; }
+  .wk .d { padding:0 14px 0 2px; line-height:33px; border-top:1px solid #e9e6e1; white-space:nowrap; }
+  .wk .d small { color:#777; font-size:0.76rem; margin-left:5px; } .wk .d.now { font-weight:700; color:var(--brand); } .wk .d.now small { color:var(--brand); }
+  .wk .d.off { color:#999; }
+  .wk .t { position:relative; border-top:1px solid #e9e6e1; background:linear-gradient(#ece9e4,#ece9e4) 100% 0/1px 100% no-repeat, repeating-linear-gradient(90deg,#ece9e4 0,#ece9e4 1px,transparent 1px,transparent 12.5%); }
+  .wk .t i { position:absolute; border-left:3px solid; border-radius:2px 5px 5px 2px; box-sizing:border-box; }
+  .wk .ax { position:relative; height:22px; color:#777; font-size:0.74rem; } .wk .ax span { position:absolute; top:3px; transform:translateX(-50%); } .wk .ax span:last-child { transform:translateX(-100%); } .wk .ax span:first-child { transform:none; }
+  .wk .ax.b { border-top:1px solid #e9e6e1; }
+  .wk-dot { display:inline-block; width:12px; height:12px; border-left:3px solid; border-radius:2px; margin-right:8px; vertical-align:-1px; box-sizing:border-box; flex-shrink:0; }
+  .cal-card { background:#fff; border:1px solid #e5e2dc; border-radius:12px; padding:16px 18px; margin:0 0 14px; }
+  .bh-row { display:grid; grid-template-columns:minmax(110px,.8fr) minmax(0,2fr) auto; gap:12px; align-items:center; padding:10px 0; border-top:1px solid #e9e6e1; font-size:0.92rem; } .bh-row:first-child { border-top:none; padding-top:0; }
+  .bh-row b { font-weight:600; } .bh-row .off { color:#999; }
+  .cal-btn { min-height:44px; padding:0 16px; border:1px solid #d9d5ce; background:#fff; border-radius:8px; font-family:inherit; font-size:0.88rem; color:#222; cursor:pointer; }
+  .cal-btn.pri { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; } .cal-btn:disabled { opacity:.5; cursor:default; } .cal-btn.txt { border:none; background:none; color:var(--brand); padding:0 8px; }
+  .bh-ed { border:1px solid var(--brand); border-radius:12px; padding:14px 16px; margin:6px 0 10px; background:#fffdfb; }
+  .bh-ed .lb { font-size:0.84rem; color:#666; margin:0 0 8px; }
+  .bh-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; max-width:430px; } .bh-days button { height:44px; border:1px solid #d9d5ce; border-radius:8px; background:#fff; font-family:inherit; font-size:0.95rem; color:#222; cursor:pointer; padding:0; }
+  .bh-days button.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:700; }
+  .bh-q { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 14px; } .bh-q .cal-btn { min-height:44px; padding:0 12px; font-size:0.82rem; color:#555; }
+  .hm { display:inline-flex; align-items:center; gap:3px; } .hm select { height:44px; padding:0 6px; border:1px solid #d9d5ce; border-radius:8px; background:#fff; font-family:inherit; font-size:0.95rem; }
+  .bh-rg { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
+  .mvb-tb { display:grid; grid-template-columns:minmax(120px,1fr) minmax(0,2fr) 56px 56px 112px; gap:12px; align-items:start; padding:13px 0; border-top:1px solid #e9e6e1; font-size:0.9rem; }
+  .mvb-tb.h { border-top:none; padding:0 0 9px; color:#777; font-size:0.8rem; } .mvb-tb .st { text-align:right; } .mvb-tb small { display:block; color:#666; font-size:0.79rem; line-height:1.55; }
+  .mvb-tb .nm { font-weight:600; display:flex; align-items:baseline; } .mvb-tb .nm button { border:none; background:none; padding:0; font:inherit; color:#222; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:#cfc9c0; text-underline-offset:4px; }
+  .mvb-tb a.lk { color:#6a3db8; text-decoration:underline; cursor:pointer; white-space:nowrap; }
+  .mvb-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; } .mvb-tools select { height:44px; min-width:150px; padding:0 10px; border:1px solid #d9d5ce; border-radius:8px; background:#fff; font-family:inherit; font-size:0.9rem; } .mvb-tools b { font-weight:600; font-size:0.9rem; } .mvb-tools .cal-btn { padding:0 14px; }
+  @media (max-width:640px) {
+    .wk .d { padding-right:8px; } .wk .d .w { display:none; } .wk .ax span.o { display:none; }
+    .cal-card { padding:14px 12px; } .bh-row { grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; } .bh-row .tm { grid-column:1; } .bh-row .cal-btn { grid-column:2; grid-row:1 / span 2; }
+    .mvb-tb { grid-template-columns:auto minmax(0,1fr) auto; gap:4px 10px; } .mvb-tb.h { display:none; } .mvb-tb.h + .mvb-tb { border-top:none; padding-top:0; } .mvb-tb .nm { grid-column:1 / 3; } .mvb-tb .st { grid-column:3; grid-row:1; } .mvb-tb .tm { grid-column:1 / -1; } .mvb-tb .ct { font-size:0.8rem; color:#666; } .mvb-tb .ct::after { content:attr(data-u); } .mvb-tb .c1 { grid-column:1; }
+    .bh-rg { gap:5px; } .bh-ed { padding:12px; } .bh-rg .hm { gap:2px; } .bh-rg .hm select { padding:0 3px; }
+    .mvb-tools select { flex:1 1 100%; } .mvb-tools b { flex:1; text-align:center; }
+  }
+  @media (max-width:360px) {   /* 12-22 小手機：「正在改：」下拉太長會把整個菜單管理撐寬；時間那列縮小，✕ 留在同一行 */
+    #mc-store-select { width:100%; min-width:0; max-width:100%; }
+    .bh-rg { gap:3px; } .bh-rg .hm select { font-size:0.82rem; padding:0; } .bh-rg .cal-btn.txt { width:28px !important; }
+  }
   .pl-live { display:inline-block; background:#e8f6ec; color:#1f7a3a; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:700; margin:0 0 10px; }
   .pl-tbl { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
   .pl-row { display:grid; grid-template-columns:minmax(150px,1.3fr) 64px 110px 150px minmax(180px,2fr); gap:10px; align-items:center; padding:9px 12px; border-top:1px solid #f3ebe4; font-size:0.86rem; }
@@ -623,6 +701,7 @@
     <button class="sub-item" id="mc-sub-btn-categories" onclick="switchMcSubview('categories')">品項分類</button>
     <button class="sub-item" id="mc-sub-btn-options" onclick="switchMcSubview('options')">客製化選項庫</button>
     <button class="sub-item" id="mc-sub-btn-printlabels" onclick="switchMcSubview('printlabels')">出單簡稱</button>
+    <button class="sub-item" id="mc-sub-btn-menuver" onclick="switchMcSubview('menuver')">菜單時段</button><!-- 12-22 (31e) 特殊菜單 -->
     <button class="sub-item" id="mc-sub-btn-industry" style="display:none;" onclick="switchMcSubview('industry')">套用行業範本</button><!-- 11-28 (12h-5)：只在品牌範本出現 -->
     <button class="sub-item" id="mc-sub-btn-menuimport" style="display:none;" onclick="switchMcSubview('menuimport')">菜單匯入</button><!-- 12-04 (12h-6)：只在品牌範本出現 -->
   </div>
@@ -812,8 +891,14 @@
     <button type="button" class="sched-tab-btn" id="sched-tab-btn-special" onclick="switchSchedSubview('special')">特殊營業時段</button>
   </div>
   <div id="sched-subview-hours">
-    <p style="font-size:0.78rem;color:var(--muted);">可以設多段（例如中間午休）；顧客看到的營業時間、取餐時段都照這個。</p>
-    <div id="sched-hours-list"><div class="empty-hint">載入中...</div></div>
+    <p class="bo-lead">顧客看到的營業時間、能選的取餐時間都照這裡。按「改」可以一次改好幾天。</p>
+    <details class="bo-help"><summary>說明</summary><div>
+      ・時間一樣的日子會排在同一列；要改其中一天，按「改」以後只留那一天就好。<br>
+      ・一天可以設好幾段，例如中午休息。<br>
+      ・某一天臨時公休、提早關，請用「特殊營業時段」。<br>
+      ・特殊菜單在月曆點到的日子（例如過年），營業時間照那份菜單，不在這張圖裡。
+    </div></details>
+    <div id="sched-hours-list" style="margin-top:10px;"><div class="empty-hint">載入中...</div></div>
   </div>
   <div id="sched-subview-order" style="display:none;">
     <p class="bo-lead">顧客什麼時間能送出訂單，<b>跟營業時間分開設</b>。</p>
@@ -952,6 +1037,7 @@
       <button type="button" class="pmg-tile" onclick="switchMcSubview('categories')"><span class="ic">📂</span>品項分類</button>
       <button type="button" class="pmg-tile" onclick="switchMcSubview('options')"><span class="ic">🧩</span>客製化選項庫</button>
       <button type="button" class="pmg-tile" onclick="switchMcSubview('printlabels')"><span class="ic">🏷</span>出單簡稱</button>
+      <button type="button" class="pmg-tile" id="mc-tile-menuver" onclick="switchMcSubview('menuver')"><span class="ic">🗓</span>菜單時段</button>
       <button type="button" class="pmg-tile" id="mc-tile-industry" style="display:none;" onclick="switchMcSubview('industry')"><span class="ic">🏭</span>套用行業範本</button>
       <button type="button" class="pmg-tile" id="mc-tile-menuimport" style="display:none;" onclick="switchMcSubview('menuimport')"><span class="ic">📥</span>菜單匯入</button>
     </div>
@@ -984,6 +1070,25 @@
     </div></details>
     <div id="pl-table" class="pl-tbl"><div class="empty-hint">載入中...</div></div>
     <div class="pl-bar"><button type="button" class="mc-save-btn" id="pl-save-btn" onclick="savePrintLabels_()">儲存</button><button type="button" class="mc-add-btn" style="width:auto;padding:6px 14px;" onclick="loadPrintLabels_()">放棄修改</button><span id="pl-msg" style="font-size:0.85rem;"></span></div>
+  </div>
+  <!-- 12-22 (31e) 菜單時段（SQL 111；後端 menuver.js）：品牌從基本菜單勾分類做特殊菜單，各店自己開關 -->
+  <div id="mc-subview-menuver" style="display:none;">
+    <div class="pmg-crumb"><a onclick="switchMcSubview('home')">← 菜單管理</a> ／ 菜單時段</div>
+    <p class="bo-lead" id="mvb-lead">什麼時候賣哪一份菜單。</p>
+    <div class="pl-live">✅ 存檔馬上生效，不用按發布</div>
+    <details class="bo-help"><summary>說明</summary><div>
+      ・<b>品牌範本</b>做特殊菜單，<b>各門市自己打開</b>。沒有打開就跟平常一樣。<br>
+      ・價錢看<b>取餐時間</b>：今天預訂過年那天的餐，照過年菜單算。<br>
+      ・加價只加在品項本身（單點、M、L、套餐價）；加料、選項、套餐換飲料、加價購都不加。加 % 會四捨五入到元。<br>
+      ・基本菜單照營業時間賣，時間在「商家管理 → 商店時段設定 → 營業時間設定」改。<br>
+      ・每週固定賣的特殊菜單（例如晚餐）要在營業時間內才賣得到，超出的時段會用紅字提醒。<br>
+      ・勾「取代基本菜單」＝那段時間只賣這份；沒勾＝跟基本菜單一起賣，同一道品項照特殊菜單的價錢。<br>
+      ・月曆點到的日子就算營業，平常公休也會開。那幾天的其他時段，可以選賣基本菜單或不賣。關掉特殊菜單就恢復平常的營業時間。<br>
+      ・打開以後那天臨時要休息：到「特殊營業時段」把那天設公休，就照公休。<br>
+      ・兌換券的品項不在特殊菜單裡，那段時間就不能用，畫面會寫「這段期間沒有供應」。<br>
+      ・兩份「取代」的特殊菜單同時段，照清單排前面的那份。
+    </div></details>
+    <div id="mvb-body" style="margin-top:10px;"><div class="empty-hint">載入中...</div></div>
   </div>
   <!-- 11-28 (12h-5) 套用行業範本：選行業 → 勾品項類型 → 預覽 → 套用（只寫品牌範本草稿；設計 11_行業選項庫/16） -->
   <div id="mc-subview-industry" style="display:none;">
@@ -1529,7 +1634,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.41.0","b":93,"at":"2026-12-22","tablet":{"v":"1.41.0","b":93},"history":[{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]}]};
+const POS_VERSION_ = {"v":"1.42.0","b":94,"at":"2026-12-22","tablet":{"v":"1.42.0","b":94},"history":[{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -2366,17 +2471,387 @@ function miUploadPhotos_(input) {
   next(0);
 }
 
+// ---- 12-22 (31e) 菜單時段（SQL 111；後端 GET menuVersions／POST saveMenuVersion、deleteMenuVersion、setStoreMenuVersion）----
+// 品牌範本＝建特殊菜單（勾分類、加價、日期、時段）；門市＝每份一個開關、可以改這間店自己的時段。存檔馬上生效，不用發布
+// 畫面上時段卡片的 dates 一律寫明是哪幾天；存檔時「全部的日子都勾」才換成空陣列（＝以後加的日子也算）
+let mvbState_ = null;   // { sid, brand, versions, categories, items, days, hours, orderHours, special, hoursName, week, only, edit, own }
+const MVB_WD_ = ['日', '一', '二', '三', '四', '五', '六'];
+function mvbSyncChrome_() {
+  const show = boCurrentTab_ === 'menucms' && currentMcSubview === 'menuver';
+  ['mc-tile-menuver', 'mc-sub-btn-menuver'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = BO_VENDOR_ ? 'none' : ''; });
+  const sb = document.getElementById('mc-sub-btn-menuver');
+  if (sb) sb.classList.toggle('active', show);
+  const v = document.getElementById('mc-subview-menuver');
+  if (v) v.style.display = show ? 'block' : 'none';
+}
+function mvbToday_() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+function mvbAdd_(ymd, n) { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function mvbDow_(ymd) { return new Date(ymd + 'T00:00:00Z').getUTCDay(); }
+function mvbMd_(ymd) { return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
+function mvbMin_(hm) { return Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)); }
+function mvbTimeText_(s) { return s.start === '00:00' && s.end === '23:59' ? '24 小時' : s.start + '～' + s.end; }
+// 連在一起的日子寫成 2/16～2/20，跳著的用頓號
+function mvbDatesText_(dates) {
+  const out = []; let i = 0;
+  while (i < dates.length) {
+    let j = i; while (j + 1 < dates.length && dates[j + 1] === mvbAdd_(dates[j], 1)) j++;
+    out.push(j - i >= 2 ? mvbMd_(dates[i]) + '～' + mvbMd_(dates[j]) : dates.slice(i, j + 1).map(mvbMd_).join('、'));
+    i = j + 1;
+  }
+  return out.join('、');
+}
+function mvbDaysText_(days) { return wkDaysText_(days.map(Number)); }
+function mvbSlotsText_(slots, dates) {
+  if (!slots.length) return '整天';
+  return slots.map(s => (dates.length ? (s.dates && s.dates.length ? mvbDatesText_(s.dates) + ' ' : '') : mvbDaysText_(s.days || []) + ' ') + mvbTimeText_(s)).join('；');
+}
+// 什麼時候賣：每張卡片都有寫日子就不再重複寫一次全部日期
+function mvbWhenText_(slots, dates) {
+  if (!dates.length) return mvbSlotsText_(slots, dates);
+  if (slots.some(s => s.dates && s.dates.length)) return mvbSlotsText_(slots.slice().sort((a, b) => ((a.dates || [])[0] || '') < ((b.dates || [])[0] || '') ? -1 : 1), dates);
+  return mvbDatesText_(dates) + '　' + mvbSlotsText_(slots, dates);
+}
+function mvbOver_(v) { return v.dates.length > 0 && v.dates[v.dates.length - 1] < mvbToday_(); }
+function mvbColor_(v) { return WK_COLORS_[Math.max(0, mvbState_.versions.indexOf(v)) % WK_COLORS_.length]; }
+function mvbSlotsOf_(v) { return (!mvbState_.brand && Array.isArray(v.storeSlots)) ? v.storeSlots : v.slots; }
+function mvbSlotOn_(s, ymd) { return s.dates && s.dates.length ? s.dates.includes(ymd) : (s.days && s.days.length ? s.days.map(Number).includes(mvbDow_(ymd)) : true); }
+
+function loadMenuVer_(force) {
+  const el = document.getElementById('mvb-body');
+  if (!el || BO_VENDOR_) return Promise.resolve();
+  const sid = MC_STORE_ID;
+  if (!force && mvbState_ && mvbState_.sid === sid && mvbDirty_()) { mvbRender_(); return Promise.resolve(); }   // 切出去再回來：改到一半的留著
+  mvbState_ = null;
+  el.innerHTML = '<div class="empty-hint">載入中...</div>';
+  const brand = sid === '__brand__';
+  return Promise.all([apiGet({ action: 'menuVersions', storeId: sid }), apiGet({ action: 'menuCmsData', storeId: sid, status: brand ? 'draft' : 'live' }), apiGet({ action: 'storeScheduleSettings', storeId: brand ? BO_HOME_STORE_ : sid })]).then(([d, menu, sch]) => {
+    if (sid !== MC_STORE_ID) return;
+    if (!d || d.status !== 'ok') { el.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗，請重新整理') + '</div>'; return; }
+    if (d.sqlReady === false) { el.innerHTML = '<div class="empty-hint">這個功能還沒開放（資料庫還沒更新）</div>'; return; }
+    const t = mvbToday_();
+    mvbState_ = { sid, brand, versions: (d.versions || []).map(v => ({ ...v, dates: v.dates || [], slots: v.slots || [], cats: v.cats || [] })), categories: d.categories || [], days: d.days || {},
+      hours: (sch && sch.businessHours) || [], orderHours: (sch && sch.orderHours) || [], special: (sch && sch.specialDates) || [], hoursName: (sch && sch.storeInfo && sch.storeInfo.name) || '',
+      items: (menu && menu.catalog) || {}, week: mvbMonday_(t), only: '', edit: null, own: null };
+    mvbRender_();
+  }).catch(err => { if (sid === MC_STORE_ID) el.innerHTML = '<div class="empty-hint">讀取失敗，請確認網路連線後重新整理</div>'; console.warn('菜單時段讀取失敗', err); });
+}
+function mvbRender_() {
+  const s = mvbState_, el = document.getElementById('mvb-body');
+  if (!s) return;
+  const lead = document.getElementById('mvb-lead');
+  if (lead) lead.textContent = s.brand ? '什麼時候賣哪一份菜單。特殊菜單（例如過年）在這裡做，各門市自己打開。' : '什麼時候賣哪一份菜單。特殊菜單自己打開，都沒開就跟平常一樣。';
+  el.innerHTML = s.edit ? mvbEditHtml_() : mvbListHtml_() + '<div class="cal-card" id="mvb-week">' + mvbWeekHtml_() + '</div>';
+}
+
+// 對不上的分類（改過名、刪掉，或這間店還沒同步）：不會賣也不會加價，要寫出來
+function mvbMissHtml_(v) {
+  if (!(v.missing || []).length) return '';
+  return `<small style="color:#a32d2d;">⚠ ${mvbState_.brand ? '基本菜單找不到' : '這間店沒有'}：${escapeHtml(v.missing.map(plShowName_).join('、'))}。${mvbState_.brand ? '分類可能改過名或刪掉了，請點進去重新勾再儲存' : '這些不會賣、也不會加價，請先從品牌範本同步菜單並發布'}</small>`;
+}
+
+// ---------- 清單（品牌） ----------
+function mvbMonday_(ymd) { return mvbAdd_(ymd, -((mvbDow_(ymd) + 6) % 7)); }
+function mvbItemCount_(names) { const s = mvbState_; return names.reduce((n, c) => n + (s.items[c] || []).length, 0); }
+function mvbCatNames_(v) { return v.cats.map(c => { const now = mvbState_.categories.find(x => x.key === c.key) || mvbState_.categories.find(x => x.name === c.name); return now && now.name; }).filter(Boolean); }
+// 時段運算（分鐘）：合併、扣掉、取交集
+function mvbMins_(slots) { return mvbJoin_(slots.filter(x => x.start < x.end).map(x => ({ s: wkMin_(x.start), e: wkMin_(x.end) }))); }
+function mvbJoin_(l) { const o = []; l.slice().sort((a, b) => a.s - b.s).forEach(x => { const p = o[o.length - 1]; if (p && x.s <= p.e) p.e = Math.max(p.e, x.e); else o.push({ s: x.s, e: x.e }); }); return o; }
+function mvbCut_(a, b) { return b.reduce((l, y) => l.flatMap(x => [{ s: x.s, e: Math.min(x.e, y.s) }, { s: Math.max(x.s, y.e), e: x.e }].filter(z => z.s < z.e)), a); }
+function mvbMeet_(a, b) { return mvbCut_(a, mvbCut_([{ s: 0, e: 1440 }], b)); }
+function mvbHoursOf_(ymd) { return mvbMins_(bhOf_(mvbState_.hours, mvbDow_(ymd))); }
+// 這一天每份菜單實際賣的時段 → { open, base, menus: [{ v, l }] }（跟點餐頁同一套規則：取代的蓋掉別份、門市不超出營業時間）
+function mvbDayPlan_(ymd) {
+  const s = mvbState_, live = s.versions.filter(v => v.status !== '停用' && (s.brand || v.enabled) && (!v.dates.length || v.dates.includes(ymd)));
+  const at = v => { const l = mvbSlotsOf_(v); return l.length ? mvbMins_(l.filter(x => mvbSlotOn_(x, ymd))) : [{ s: 0, e: 1440 }]; };
+  let open = mvbHoursOf_(ymd), base = open;
+  const day = !s.brand && s.days[ymd], sp = !s.brand && s.special.find(x => x.date === ymd);
+  if (day) { open = mvbMins_(day.ranges); base = mvbMins_(day.base); }
+  else if (sp && sp.closed) open = base = [];
+  else if (sp && sp.start && sp.end) open = base = mvbMins_([sp]);
+  else if (s.brand) {
+    const dated = live.filter(v => v.dates.length);
+    if (dated.some(v => v.rest === 'none') && base.length) base = mvbJoin_(dated.filter(v => !v.replace).flatMap(at));
+    open = mvbJoin_(base.concat(live.flatMap(at)));
+  }
+  let left = open; const menus = [];
+  live.filter(v => v.replace).forEach(v => { const l = mvbMeet_(at(v), left); left = mvbCut_(left, l); base = mvbCut_(base, l); menus.push({ v, l }); });
+  live.filter(v => !v.replace).forEach(v => menus.push({ v, l: mvbMeet_(at(v), left) }));
+  return { open, base, menus };
+}
+// 要提醒的事：每週固定的超出營業時間、點到的日子另外設了公休、下單時間太早結束
+function mvbWarn_(v) {
+  const s = mvbState_, out = [], slots = mvbSlotsOf_(v);
+  if (s.brand || v.status === '停用' || mvbOver_(v)) return '';
+  if (!v.dates.length) {
+    const g = {};
+    slots.forEach(x => (x.days || []).forEach(d => mvbCut_(mvbMins_([x]), mvbMins_(bhOf_(s.hours, Number(d)))).forEach(z => { const k = wkHm_(z.s) + '～' + wkHm_(z.e); (g[k] = g[k] || []).push(Number(d)); })));
+    const l = Object.keys(g).map(k => wkDaysText_(g[k]) + ' ' + k);
+    if (l.length) out.push('不在營業時間內，顧客選不到：' + l.join('；') + (s.sid === BO_HOME_STORE_ ? '。<a class="lk" onclick="mvbGoHours_()">去改營業時間</a>' : ''));
+  } else if (v.enabled) {
+    const t = mvbToday_(), ds = v.dates.filter(d => d >= t);
+    const off = ds.filter(d => !s.days[d] && s.special.some(x => x.date === d && x.closed));
+    if (off.length) out.push(mvbDatesText_(off) + ' 在「特殊營業時段」設了公休，那天不會營業');
+    const late = ds.filter(d => { const p = mvbDayPlan_(d).open, o = mvbMins_(bhOf_(s.orderHours, mvbDow_(d))); return p.length && o.length && o[o.length - 1].e < 1439 && p[p.length - 1].e > o[o.length - 1].e && mvbHoursOf_(d).length && p[p.length - 1].e > mvbHoursOf_(d)[mvbHoursOf_(d).length - 1].e; });
+    if (late.length) out.push(mvbDatesText_(late) + ' 營業變晚，但當天 ' + bhOf_(s.orderHours, mvbDow_(late[0])).slice(-1)[0].end + ' 以後就不能下當天的單（在「顧客下單時間」改）');
+  }
+  return out.map(x => '<small style="color:#a32d2d;">⚠ ' + x + '</small>').join('');
+}
+function mvbGoHours_() { switchMerchantSubview('schedule'); switchSchedSubview('hours'); }
+function mvbSub_(v) {
+  return escapeHtml(mvbWhenText_(mvbSlotsOf_(v), v.dates)) + '<small>' + (v.replace ? '取代基本菜單' : '跟基本菜單一起賣') + (v.dates.length ? (v.rest === 'none' ? '；其他時段不賣' : '；其他時段賣基本菜單') : '') + '</small>' + mvbMissHtml_(v) + mvbWarn_(v);
+}
+function mvbListHtml_() {
+  const s = mvbState_, all = s.categories.map(c => c.name);
+  return '<div class="cal-card"><div class="mvb-tb h"><span>名稱</span><span>菜單時段</span><span>分類</span><span>品項</span><span class="st">' + (s.brand ? '狀態' : '這間店要不要賣') + '</span></div>'
+    + '<div class="mvb-tb"><span class="nm">' + wkDot_(WK_BASE_) + '基本菜單</span><span class="tm">照營業時間' + (s.brand ? '<small>各門市自己設</small>' : '<small>' + escapeHtml(bhGroups_(s.hours).map(g => wkDaysText_(g.days) + ' ' + g.k).join('；')) + (s.sid === BO_HOME_STORE_ ? '　<a class="lk" onclick="mvbGoHours_()">改營業時間</a>' : '') + '</small>') + '</span><span class="ct c1" data-u=" 個分類">' + all.length + '</span><span class="ct" data-u=" 項">' + mvbItemCount_(all) + '</span><span class="st"></span></div>'
+    + s.versions.map((v, i) => {
+      const names = mvbCatNames_(v), off = v.status === '停用' || mvbOver_(v);
+      const st = s.brand ? '<span class="mvb-pill' + (!off && v.stores > 0 ? ' on' : '') + '">' + (v.status === '停用' ? '停用' : mvbOver_(v) ? '日期已過' : v.stores > 0 ? v.stores + ' 間門市開著' : '還沒有門市開') + '</span>'
+        : (off ? '<small>' + (v.status === '停用' ? '品牌已停用' : '日期已過') + '</small>' : '') + '<button type="button" class="pl-sw' + (v.enabled && v.status !== '停用' ? ' on' : '') + '" ' + (off && !v.enabled ? 'disabled style="opacity:.45;cursor:default;"' : '') + ' onclick="mvbToggle_(' + i + ')" aria-label="' + escapeHtml(v.name) + ' 開關"></button>';
+      return '<div class="mvb-tb"><span class="nm">' + wkDot_(mvbColor_(v)) + '<button type="button" onclick="' + (s.brand ? 'mvbOpen_' : 'mvbOwn_') + '(' + i + ')"' + (!s.brand && off ? ' disabled' : '') + '>' + escapeHtml(v.name) + '</button></span><span class="tm">' + mvbSub_(v)
+        + (!s.brand && Array.isArray(v.storeSlots) ? '<small style="color:#a8401a;">時段是這間店自己改的</small>' : '') + '</span><span class="ct c1" data-u=" 個分類">' + names.length + '</span><span class="ct" data-u=" 項">' + mvbItemCount_(names) + '</span><span class="st">' + st + '</span></div>'
+        + (s.own && s.own.i === i ? '<div class="bh-ed"><p class="lb">改這間店的時段（內容和價錢在品牌範本改）</p><div id="mvb-slots">' + mvbSlotsHtml_() + '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button type="button" class="cal-btn pri" onclick="mvbSaveOwn_()">儲存時段</button>' + (Array.isArray(v.storeSlots) ? '<button type="button" class="cal-btn" onclick="mvbResetOwn_()">改回照品牌</button>' : '') + '<button type="button" class="cal-btn" onclick="mvbState_.own=null;mvbRender_()">取消</button></div></div>' : '');
+    }).join('')
+    + (s.brand ? '<div style="border-top:1px solid #e9e6e1;padding-top:14px;"><button type="button" class="cal-btn" onclick="mvbOpen_(-1)">＋ 新增特殊菜單</button></div>' : s.versions.length ? '' : '<div style="border-top:1px solid #e9e6e1;padding-top:12px;font-size:0.84rem;color:#666;">品牌還沒有做特殊菜單。上面「正在改：」切到品牌範本可以新增。</div>') + '</div>';
+}
+// ---------- 這間店：開關、自己的時段 ----------
+function mvbToggle_(i) {
+  const v = mvbState_.versions[i], on = !v.enabled;
+  const when = mvbWhenText_(mvbSlotsOf_(v), v.dates);
+  if (!confirm(on
+    ? '打開「' + v.name + '」？\n\n' + when + '\n' + (v.replace ? '這段時間只賣這份菜單。' : '這段時間跟基本菜單一起賣。') + (v.dates.length ? '\n點到的日子就算營業，平常公休也會開；其他時段' + (v.rest === 'none' ? '不賣' : '賣基本菜單') + '。' : '') + ((v.missing || []).length ? '\n\n⚠ 這間店沒有這些分類，不會賣也不會加價：\n' + v.missing.map(plShowName_).join('、') : '') + '\n\n點餐頁和平板約 1 分鐘內換新。'
+    : '關掉「' + v.name + '」？\n\n約 1 分鐘內恢復基本菜單和原本的價錢' + (v.dates.length ? '，那幾天也恢復平常的營業時間' : '') + '。\n已經成立的訂單不會變。')) return;
+  mvbStoreSet_(v, on, Array.isArray(v.storeSlots) ? v.storeSlots : undefined);
+}
+function mvbStoreSet_(v, enabled, slots) {
+  const sid = mvbState_.sid;
+  return apiPost({ action: 'setStoreMenuVersion', storeId: sid, id: v.id, enabled, ...(slots ? { slots } : {}) }).then(d => {
+    if (sid !== MC_STORE_ID) return;
+    if (d && d.status === 'ok') loadMenuVer_(true); else mvbRender_();
+  }).catch(() => { if (sid === MC_STORE_ID) mvbRender_(); });
+}
+function mvbOwn_(i) {
+  const s = mvbState_, v = s.versions[i];
+  if (mvbDirty_() && !confirm('剛剛改的時段還沒儲存，要放棄嗎？')) return;
+  const dates = v.dates.filter(d => d >= mvbToday_());
+  s.own = { i, dates, all: v.dates, slots: mvbToUi_(mvbSlotsOf_(v), dates) };
+  s.own.base = JSON.stringify(s.own.slots);
+  mvbRender_();
+}
+function mvbSaveOwn_() {
+  const s = mvbState_, o = s.own, v = s.versions[o.i], e = mvbSlotErr_(o);
+  if (e) { mvbShowErr_(e); return; }
+  mvbStoreSet_(v, v.enabled, mvbFromUi_(o));
+}
+function mvbResetOwn_() {
+  const v = mvbState_.versions[mvbState_.own.i];
+  if (!confirm('「' + v.name + '」的時段改回跟品牌一樣？\n\n' + mvbWhenText_(v.slots, v.dates))) return;
+  mvbStoreSet_(v, v.enabled);
+}
+
+// ---------- 整週圖（只看） ----------
+function mvbWeekHtml_() {
+  const s = mvbState_, t = mvbToday_(), rows = [];
+  for (let n = 0; n < 7; n++) {
+    const d = mvbAdd_(s.week, n), p = mvbDayPlan_(d);
+    const bars = (s.only === '' || s.only === 'base' ? p.base.map(x => ({ ...x, c: WK_BASE_, name: '基本菜單' })) : [])
+      .concat(p.menus.filter(m => s.only === '' || s.only === String(m.v.id)).flatMap(m => m.l.map(x => ({ ...x, c: mvbColor_(m.v), name: m.v.name }))));
+    rows.push({ label: '<span class="w">星期</span>' + MVB_WD_[mvbDow_(d)], sub: mvbMd_(d) + (p.open.length ? '' : ' 公休'), now: d === t, off: !p.open.length, bars });
+  }
+  const list = s.versions.filter(v => v.status !== '停用' && !mvbOver_(v) && (s.brand || v.enabled));
+  return '<div class="mvb-tools"><select aria-label="看哪一份菜單" onchange="mvbState_.only=this.value;mvbWeekDraw_()">' + [['', '所有菜單'], ['base', '基本菜單']].concat(list.map(v => [String(v.id), v.name])).map(o => '<option value="' + o[0] + '"' + (s.only === o[0] ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>').join('') + '</select>'
+    + '<button type="button" class="cal-btn" onclick="mvbWeek_(-7)" aria-label="上一週">‹</button><b>' + mvbMd_(s.week) + '～' + mvbMd_(mvbAdd_(s.week, 6)) + '</b><button type="button" class="cal-btn" onclick="mvbWeek_(7)" aria-label="下一週">›</button>' + (s.week === mvbMonday_(t) ? '' : '<button type="button" class="cal-btn txt" onclick="mvbWeek_(0)">回這週</button>') + '</div>'
+    + wkHtml_(rows) + (s.brand && s.hoursName ? '<p class="bo-lead" style="margin-top:10px;">圖上的營業時間用「' + escapeHtml(s.hoursName) + '」當例子。特殊菜單要門市打開才會賣；每週固定的還要在那間店的營業時間內，顧客才選得到。</p>' : '');
+}
+function mvbWeekDraw_() { document.getElementById('mvb-week').innerHTML = mvbWeekHtml_(); }
+function mvbWeek_(n) { const s = mvbState_; s.week = n ? mvbAdd_(s.week, n) : mvbMonday_(mvbToday_()); mvbWeekDraw_(); }
+
+// ---------- 編輯頁（品牌） ----------
+function mvbCur_() { return mvbState_ && (mvbState_.edit || mvbState_.own); }
+function mvbSnap_(e) { return JSON.stringify([e.name, e.replace, e.rest, e.status, e.dates, e.cats, e.slots]); }
+function mvbDirty_() { const s = mvbState_; return !!s && (s.edit ? mvbSnap_(s.edit) !== s.edit.base : !!s.own && JSON.stringify(s.own.slots) !== s.own.base); }
+function mvbToUi_(slots, dates) {
+  const list = slots.length ? slots : [{ days: [], dates: [], start: '00:00', end: '23:59' }];
+  const ui = list.map(s => ({ days: (s.days || []).map(Number), dates: dates.length ? (s.dates && s.dates.length ? s.dates.filter(d => dates.includes(d)) : dates.slice()) : [], start: s.start, end: s.end }))
+    .filter(s => !dates.length || s.dates.length);
+  return ui.length ? ui : [{ days: [], dates: dates.slice(), start: '07:00', end: '14:00' }];
+}
+function mvbFromUi_(o) {
+  return o.slots.map(s => ({ days: o.dates.length ? [] : s.days.slice().sort(), dates: o.dates.length && s.dates.length < o.dates.length ? s.dates.slice().sort() : [], start: s.start, end: s.end }));
+}
+function mvbOpen_(i) {
+  const s = mvbState_, v = i >= 0 ? s.versions[i] : null, t = mvbToday_();
+  const cats = {};
+  (v ? v.cats : []).forEach(c => { const now = s.categories.find(x => x.key === c.key) || s.categories.find(x => x.name === c.name); if (now) cats[now.key] = { mode: c.mode || 'none', value: c.mode && c.mode !== 'none' ? String(c.value) : '' }; });
+  const lost = v ? v.cats.filter(c => !s.categories.some(x => x.key === c.key || x.name === c.name)).map(c => plShowName_(c.name)) : [];
+  const dates = v ? v.dates.filter(d => d >= t) : [];
+  s.edit = { id: v ? v.id : '', orig: v, name: v ? v.name : '', replace: v ? !!v.replace : true, rest: v && v.rest === 'none' ? 'none' : 'base', status: v ? v.status : '啟用', dates, cats, lost,
+    slots: v ? mvbToUi_(v.slots, dates) : [{ days: [], dates: [], start: '07:00', end: '14:00' }], month: (dates[0] || t).slice(0, 7) };
+  s.edit.base = mvbSnap_(s.edit);
+  mvbRender_();
+  document.getElementById('mc-subview-menuver').scrollIntoView({ block: 'start' });
+}
+function mvbBack_() { if (mvbDirty_() && !confirm('剛剛改的還沒儲存，要放棄嗎？')) return; mvbState_.edit = null; mvbRender_(); }
+function mvbEditHtml_() {
+  const e = mvbState_.edit, s = mvbState_;
+  return `<div style="margin:0 0 10px;"><button type="button" class="mc-add-btn" style="display:inline-block;width:auto;padding:8px 14px;margin:0;" onclick="mvbBack_()">← 回清單</button></div>
+    <div class="mvb-card"><h3>名稱</h3><input class="mvb-in" id="mvb-name" maxlength="30" value="${escapeHtml(e.name)}" placeholder="例如：過年菜單" oninput="mvbState_.edit.name=this.value">
+      <label class="mvb-chk" style="margin-top:12px;"><input type="checkbox" ${e.replace ? 'checked' : ''} onchange="mvbState_.edit.replace=this.checked"><span>這段時間取代基本菜單<br><small style="color:#666;">勾＝只賣這份；沒勾＝跟基本菜單一起賣</small></span></label>
+      ${e.id ? `<label class="mvb-chk" style="margin-top:10px;"><input type="checkbox" ${e.status === '停用' ? 'checked' : ''} onchange="mvbState_.edit.status=this.checked?'停用':'啟用'"><span>停用這份菜單<br><small style="color:#666;">全部門市都不賣，資料留著</small></span></label>` : ''}</div>
+    <div class="mvb-card" id="mvb-cal">${mvbCalHtml_()}</div>
+    <div class="mvb-card"><h3>時段</h3><div id="mvb-slots">${mvbSlotsHtml_()}</div></div>
+    <div class="mvb-card"><h3>要賣的分類</h3>
+      <div style="display:flex;gap:8px;margin:0 0 6px;"><button type="button" class="mc-add-btn" style="width:auto;padding:7px 14px;margin:0;" onclick="mvbCatAll_(true)">全部勾</button><button type="button" class="mc-add-btn" style="width:auto;padding:7px 14px;margin:0;" onclick="mvbCatAll_(false)">全部不勾</button></div>
+      ${e.lost.length ? '<div class="mvb-err">這些分類已經從基本菜單刪掉，存檔後會拿掉：' + escapeHtml(e.lost.join('、')) + '</div>' : ''}
+      <div id="mvb-cats">${s.categories.map((c, i) => mvbCatHtml_(c, i)).join('')}</div></div>
+    <div class="pl-bar" style="flex-wrap:wrap;"><button type="button" class="mc-save-btn" onclick="mvbSave_()">儲存</button>${e.id ? '<button type="button" class="mc-delete-btn" onclick="mvbDelete_()">刪除這份</button>' : ''}<span id="mvb-msg" class="mvb-err" style="margin:0;"></span></div>`;
+}
+function mvbCalHtml_() {
+  const e = mvbState_.edit, t = mvbToday_(), first = e.month + '-01', lead = mvbDow_(first);
+  const y = Number(e.month.slice(0, 4)), m = Number(e.month.slice(5, 7)), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let cells = MVB_WD_.map(w => '<span>' + w + '</span>').join('') + '<span></span>'.repeat(lead);
+  for (let d = 1; d <= days; d++) {
+    const ymd = e.month + '-' + String(d).padStart(2, '0');
+    cells += `<button type="button" class="${e.dates.includes(ymd) ? 'on' : ''}${ymd === t ? ' today' : ''}" ${ymd < t ? 'disabled' : ''} onclick="mvbDate_('${ymd}')">${d}</button>`;
+  }
+  return `<h3>哪幾天賣</h3><p class="bo-lead" style="margin:0 0 8px;">點日子選起來，可以跳著選。都不選＝每週照星期賣。</p>
+    <div class="mvb-nav" style="max-width:420px;"><button type="button" ${e.month <= t.slice(0, 7) ? 'disabled style="opacity:.4;"' : ''} onclick="mvbMonth_(-1)" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button type="button" onclick="mvbMonth_(1)" aria-label="下個月">›</button></div>
+    <div class="mvb-cal">${cells}</div>
+    ${e.dates.length ? `<div style="font-size:0.88rem;margin-top:10px;">已選 <b>${e.dates.length}</b> 天：${escapeHtml(mvbDatesText_(e.dates))}　<a style="color:#6a3db8;text-decoration:underline;cursor:pointer;" onclick="mvbDatesClear_()">全部取消</a><br><span style="color:#b35c00;">點到的日子就算營業，平常公休也會開。</span></div>
+    <div style="margin-top:14px;font-size:0.9rem;"><b>這幾天的其他時段</b>${[['base', '賣基本菜單', '那天平常有營業的時間照賣'], ['none', '不賣', '那天只在下面設的時段營業']].map(o => `<label class="mvb-chk" style="margin-top:10px;"><input type="radio" name="mvb-rest" ${e.rest === o[0] ? 'checked' : ''} onchange="mvbState_.edit.rest='${o[0]}'"><span>${o[1]}<br><small style="color:#666;">${o[2]}</small></span></label>`).join('')}</div>` : ''}`;
+}
+function mvbMonth_(n) { const e = mvbState_.edit; const d = new Date(e.month + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); e.month = d.toISOString().slice(0, 7); document.getElementById('mvb-cal').innerHTML = mvbCalHtml_(); }
+function mvbDate_(ymd) {
+  const e = mvbState_.edit;
+  if (e.dates.includes(ymd)) {
+    e.dates = e.dates.filter(d => d !== ymd);
+    e.slots.forEach(s => { s.dates = s.dates.filter(d => d !== ymd); });
+    if (e.dates.length) { const keep = e.slots.filter(s => s.dates.length); if (keep.length) e.slots = keep; }   // 沒有日子的卡片跟著拿掉
+  } else {
+    e.dates = e.dates.concat(ymd).sort();
+    e.slots[0].dates = e.slots[0].dates.concat(ymd).sort();   // 新選的日子先跟第一張卡片
+  }
+  document.getElementById('mvb-cal').innerHTML = mvbCalHtml_();
+  mvbSlotsDraw_();
+}
+function mvbDatesClear_() { const e = mvbState_.edit; e.dates = []; e.slots.forEach(s => { s.dates = []; }); document.getElementById('mvb-cal').innerHTML = mvbCalHtml_(); mvbSlotsDraw_(); }
+
+// ---------- 分類勾選＋加價 ----------
+function mvbExample_(c, r) {
+  if (!r) return '';
+  const add = p => r.mode === 'amount' ? p + Number(r.value) : Math.round(p * (100 + Number(r.value)) / 100);
+  const it = (mvbState_.items[c.name] || []).map(x => [['price', ''], ['price_m', ' M'], ['price_l', ' L'], ['price_set', ' 套餐']].map(f => [x.name + f[1], Number(x[f[0]])]).find(f => f[1] > 0)).find(Boolean);
+  if (!it) return '';
+  return Number(r.value) > 0 && r.mode !== 'none' ? it[0] + ' $' + it[1] + '→$' + add(it[1]) : it[0] + ' $' + it[1] + '（不變）';
+}
+function mvbCatHtml_(c, i) {
+  const r = mvbState_.edit.cats[c.key];
+  return `<div class="mvb-cat" data-i="${i}"><label class="mvb-chk"><input type="checkbox" ${r ? 'checked' : ''} onchange="mvbCat_(${i},this.checked)"><span>${escapeHtml(plShowName_(c.name))}</span></label>
+    <div class="p${r ? '' : ' off'}"><select aria-label="加價方式" onchange="mvbCatMode_(${i},this.value)">${[['none', '不加價'], ['amount', '加 $'], ['pct', '加 %']].map(o => `<option value="${o[0]}" ${r && r.mode === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${r && r.mode !== 'none' ? `<input type="number" inputmode="numeric" min="1" max="${r.mode === 'pct' ? 100 : 500}" step="1" value="${escapeHtml(r.value)}" aria-label="加多少" oninput="mvbCatVal_(${i},this.value)">` : ''}</div>
+    <div class="ex">${escapeHtml(mvbExample_(c, r))}</div></div>`;
+}
+function mvbCatRedraw_(i) { const el = document.querySelector('#mvb-cats .mvb-cat[data-i="' + i + '"]'); if (el) el.outerHTML = mvbCatHtml_(mvbState_.categories[i], i); }
+function mvbCat_(i, on) { const c = mvbState_.categories[i], e = mvbState_.edit; if (on) e.cats[c.key] = { mode: 'none', value: '' }; else delete e.cats[c.key]; mvbCatRedraw_(i); }
+function mvbCatMode_(i, mode) {
+  const r = mvbState_.edit.cats[mvbState_.categories[i].key]; r.mode = mode; if (mode === 'none') r.value = '';
+  mvbCatRedraw_(i);
+  const inp = document.querySelector('#mvb-cats .mvb-cat[data-i="' + i + '"] input[type=number]'); if (inp) inp.focus();
+}
+function mvbCatVal_(i, v) { const c = mvbState_.categories[i], r = mvbState_.edit.cats[c.key]; r.value = v; document.querySelector('#mvb-cats .mvb-cat[data-i="' + i + '"] .ex').textContent = mvbExample_(c, r); }
+function mvbCatAll_(on) {
+  const s = mvbState_, e = s.edit;
+  if (!on) e.cats = {}; else s.categories.forEach(c => { if (!e.cats[c.key]) e.cats[c.key] = { mode: 'none', value: '' }; });
+  document.getElementById('mvb-cats').innerHTML = s.categories.map((c, i) => mvbCatHtml_(c, i)).join('');
+}
+
+// ---------- 時段卡片（品牌編輯頁、這間店自己的時段共用） ----------
+function mvbSlotsHtml_() {
+  const o = mvbCur_(), byDate = o.dates.length > 0;
+  return o.slots.map((s, i) => {
+    const all = s.start === '00:00' && s.end === '23:59', a = mvbMin_(s.start) / 14.4, w = Math.max(0, (mvbMin_(s.end) + 1) / 14.4 - a);
+    return `<div class="mvb-slot" id="mvb-slot-${i}">${o.slots.length > 1 ? `<button type="button" class="mvb-x" onclick="mvbSlotDel_(${i})" aria-label="刪掉這張時段卡片">✕</button>` : ''}
+      <div class="mvb-days">${byDate ? o.dates.map(d => `<button type="button" class="${s.dates.includes(d) ? 'on' : ''}" onclick="mvbSlotDay_(${i},${jsq_(d)})">${mvbMd_(d)}（${MVB_WD_[mvbDow_(d)]}）</button>`).join('') : WK_ORDER_.map(d => `<button type="button" class="${s.days.includes(d) ? 'on' : ''}" onclick="mvbSlotDay_(${i},${d})">${MVB_WD_[d]}</button>`).join('')}</div>
+      <div class="mvb-bar"><i style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%;"></i></div><div class="mvb-ax"><span>00:00</span><span>12:00</span><span>23:59</span></div>
+      <div class="mvb-time"><span>${hmSel_(s.start, `mvbSlotTime_.bind(null,${i},&quot;start&quot;)`, '開始', all)}</span><span>～</span><span>${hmSel_(s.end, `mvbSlotTime_.bind(null,${i},&quot;end&quot;)`, '結束', all)}</span><label class="mvb-chk"><input type="checkbox" ${all ? 'checked' : ''} onchange="mvbSlotAll_(${i},this.checked)"><span>24 小時</span></label></div>
+      <div class="mvb-err" id="mvb-slot-err-${i}">${escapeHtml(s.note || '')}</div></div>`;
+  }).join('') + `<button type="button" class="mc-add-btn" style="min-height:42px;" onclick="mvbSlotAdd_()">＋ 新增更多日期和時段</button><div class="mvb-err" id="mvb-slots-err"></div>`;
+}
+function mvbSlotsDraw_() { document.getElementById('mvb-slots').innerHTML = mvbSlotsHtml_(); }
+function mvbHit_(a, b) { return a.start <= b.end && b.start <= a.end; }
+function mvbSlotDay_(i, d) {
+  const o = mvbCur_(), k = o.dates.length ? 'dates' : 'days', s = o.slots[i];
+  o.slots.forEach(x => { delete x.note; });
+  if (s[k].includes(d)) s[k] = s[k].filter(x => x !== d);
+  else {
+    s[k] = s[k].concat(d).sort();
+    let moved = false;
+    o.slots.forEach((x, n) => { if (n !== i && x[k].includes(d) && mvbHit_(x, s)) { x[k] = x[k].filter(y => y !== d); moved = true; } });   // 同一天時間重疊：搬到剛剛勾的這張（時間不重疊＝一天兩段，都留）
+    if (moved) s.note = (k === 'dates' ? mvbMd_(d) : '星期' + MVB_WD_[d]) + ' 已經從另一張卡片移過來（時間重疊）';
+  }
+  mvbSlotsDraw_();
+}
+function mvbSlotTime_(i, f, v) { mvbCur_().slots[i][f] = v; mvbSlotsDraw_(); }
+function mvbSlotAll_(i, on) { Object.assign(mvbCur_().slots[i], on ? { start: '00:00', end: '23:59' } : { start: '07:00', end: '14:00' }); mvbSlotsDraw_(); }
+function mvbSlotAdd_() { mvbCur_().slots.push({ days: [], dates: [], start: '07:00', end: '14:00' }); mvbSlotsDraw_(); }
+function mvbSlotDel_(i) { mvbCur_().slots.splice(i, 1); mvbSlotsDraw_(); }
+// 回 null＝可以存；不然回 { i: 第幾張卡片（-1＝整區）, msg }
+function mvbSlotErr_(o) {
+  const k = o.dates.length ? 'dates' : 'days', label = d => k === 'dates' ? mvbMd_(d) : '星期' + MVB_WD_[d];
+  for (let i = 0; i < o.slots.length; i++) {
+    const s = o.slots[i];
+    if (!s[k].length) return { i, msg: '這張卡片還沒勾哪一天' };
+    if (s.start >= s.end) return { i, msg: '開始時間要早於結束時間' };
+    for (let j = 0; j < i; j++) {
+      const both = o.slots[j][k].filter(d => s[k].includes(d));
+      if (both.length && mvbHit_(o.slots[j], s)) return { i, msg: both.map(label).join('、') + ' 的時間跟上面的卡片重疊' };
+    }
+  }
+  const miss = o.dates.filter(d => !o.slots.some(s => s.dates.includes(d)));
+  return miss.length ? { i: -1, msg: miss.map(mvbMd_).join('、') + ' 還沒有時段，請在卡片上勾起來，或從月曆取消' } : null;
+}
+function mvbShowErr_(e) {
+  document.querySelectorAll('#mvb-slots .mvb-slot').forEach((x, n) => { x.classList.toggle('bad', n === e.i); document.getElementById('mvb-slot-err-' + n).textContent = n === e.i ? e.msg : ''; });
+  const all = document.getElementById('mvb-slots-err'); all.textContent = e.i < 0 ? e.msg : '';
+  (e.i < 0 ? all : document.getElementById('mvb-slot-' + e.i)).scrollIntoView({ block: 'center' });
+}
+function mvbSave_() {
+  const s = mvbState_, e = s.edit, msg = t => { document.getElementById('mvb-msg').textContent = t; };
+  msg('');
+  if (!e.name.trim()) { msg('請填名稱'); document.getElementById('mvb-name').focus(); return; }
+  if (e.orig && e.orig.dates.length && !e.dates.length && !confirm('這份菜單現在沒有選日子，會變成每週照星期賣。確定嗎？')) return;
+  const se = mvbSlotErr_(e);
+  if (se) { msg('時段還沒設好'); mvbShowErr_(se); return; }
+  const cats = s.categories.filter(c => e.cats[c.key]).map(c => ({ key: c.key, name: c.name, mode: e.cats[c.key].mode, value: e.cats[c.key].mode === 'none' ? 0 : Number(e.cats[c.key].value) }));
+  if (!cats.length) { msg('請至少勾一個分類'); return; }
+  const bad = cats.find(c => c.mode !== 'none' && !(Number.isInteger(c.value) && c.value >= 1 && c.value <= (c.mode === 'pct' ? 100 : 500)));
+  if (bad) { msg('「' + plShowName_(bad.name) + '」的加價要填 1～' + (bad.mode === 'pct' ? '100' : '500') + ' 的整數'); return; }
+  if (e.orig && e.orig.stores > 0 && !confirm('有 ' + e.orig.stores + ' 間門市正開著「' + e.orig.name + '」，存了約 1 分鐘內就換新。\n已經成立的訂單不會變。確定儲存？')) return;
+  apiPost({ action: 'saveMenuVersion', storeId: '__brand__', version: { id: e.id, name: e.name.trim(), replace: e.replace, rest: e.rest, dates: e.dates, cats, slots: mvbFromUi_(e), status: e.status } }).then(d => {
+    if (d && d.status === 'ok') { if (mvbState_ === s) { s.edit = null; if (MC_STORE_ID === '__brand__') loadMenuVer_(true); } return; }
+    if (mvbState_ === s && s.edit) msg((d && d.message) || '沒有儲存成功，請再試一次');
+  }).catch(() => { if (mvbState_ === s && s.edit) msg('網路異常，沒有儲存成功，請再試一次'); });
+}
+function mvbDelete_() {
+  const s = mvbState_, e = s.edit;
+  if (!confirm('刪除「' + e.orig.name + '」？' + (e.orig.stores > 0 ? '\n\n有 ' + e.orig.stores + ' 間門市正開著，會一起關掉，恢復基本菜單和原本的價錢。' : '') + '\n\n刪掉就不能復原。只是暫時不用可以勾「停用這份菜單」。')) return;
+  apiPost({ action: 'deleteMenuVersion', storeId: '__brand__', id: e.id }).then(d => {
+    if (d && d.status === 'ok') { if (mvbState_ === s) { s.edit = null; if (MC_STORE_ID === '__brand__') loadMenuVer_(true); } return; }
+    if (mvbState_ === s && s.edit) document.getElementById('mvb-msg').textContent = (d && d.message) || '沒有刪除成功，請再試一次';
+  }).catch(() => { if (mvbState_ === s && s.edit) document.getElementById('mvb-msg').textContent = '網路異常，沒有刪除成功，請再試一次'; });
+}
+
 // ---- 11-23 出單簡稱（SQL 54；後端 GET printLabels／POST savePrintLabels）----
 // 一頁列出這份菜單的全部分類：開關＋簡稱（最多 6 字）＋放前面／放後面＋「印出來的樣子」（這個分類前 3 項）。
 // 品牌範本＝所有門市預設；門市那份＝自己改過的才存（蓋過品牌），「改回品牌設定」＝刪掉門市那列。存檔馬上生效，不用發布
 let plState_ = null;   // { scope, rows: [{cat, items, on, label, pos, own, dirty}], reset: Set }
 const PL_MAX_ = 6;
 function plSyncChrome_() {
-  const onPl = currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms';
+  const onMv = currentMcSubview === 'menuver' && boCurrentTab_ === 'menucms';   // 12-22 (31e) 菜單時段也是存了就生效
+  const onPl = (currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms') || onMv;
   const tools = document.getElementById('mc-draft-tools');
   if (tools) tools.style.display = (onPl || currentMcSubview === 'home' || currentMcSubview === 'industry' || currentMcSubview === 'menuimport') ? 'none' : '';   // 11-25 格子頁不顯示發布／同步那塊；11-28 套用行業範本頁、12-04 菜單匯入頁也不顯示
   const hint = document.getElementById('mc-target-hint');
-  if (hint) hint.textContent = onPl ? (MC_STORE_ID === '__brand__' ? '所有門市的預設；存檔馬上生效' : '只影響這間店；存檔馬上生效')
+  if (hint) hint.textContent = onPl ? (MC_STORE_ID === '__brand__' ? (onMv ? '在這裡做特殊菜單，各門市自己打開' : '所有門市的預設；存檔馬上生效') : '只影響這間店；存檔馬上生效')
     : (MC_STORE_ID === '__brand__' ? '改好按下面「同步到分店」，各店再各自發布' : '這間店的草稿，按「發布到正式版」才生效');
 }
 function plShowName_(cat) { const i = cat.indexOf('_'); return (i >= 0 ? cat.slice(i + 1) : cat).trim() || cat; }
@@ -4482,6 +4957,8 @@ function switchBackofficeTab(name) {
   document.getElementById('mc-subview-printlabels').style.display = (name === 'menucms' && currentMcSubview === 'printlabels') ? 'block' : 'none';
   plSyncChrome_();
   if (name === 'menucms' && currentMcSubview === 'printlabels') loadPrintLabels_();
+  mvbSyncChrome_();   // 12-22 (31e) 菜單時段
+  if (name === 'menucms' && currentMcSubview === 'menuver') loadMenuVer_();
   itSyncChrome_();   // 11-28 (12h-5) 套用行業範本
   if (name === 'menucms' && currentMcSubview === 'industry') loadIndustryTpl_();
   miSyncChrome_();   // 12-04 (12h-6) 菜單匯入
@@ -4958,7 +5435,7 @@ function loadScheduleData() {
     schedOrderHours = data.orderHours || [];
     schedSpecialDates = data.specialDates || [];
     schedConfig = data.config || {};
-    renderSchedHours('hours', '營業時間', schedBusinessHours, 'sched-hours-list');
+    bhRender_();   // 12-22 (31e) 營業時間改成條列＋整週圖、一次存
     renderSchedHours('order', '接單時間', schedOrderHours, 'sched-order-list');
     renderSchedPickupForm();
     renderSchedSpecialList();
@@ -4987,6 +5464,139 @@ function t24Upgrade_(root) {
     const sync = () => { inp.value = hs.value && ms.value ? hs.value + ':' + ms.value : ''; };
     hs.onchange = () => { if (hs.value && !ms.value) ms.value = '00'; sync(); };
     ms.onchange = sync;
+  });
+}
+
+// ---- 12-22 (31e) 整週圖（營業時間設定、菜單時段共用）----
+// rows＝[{ label, sub, now, off, bars: [{ s, e, c }] }]，s／e＝分鐘，c＝WK_COLORS_ 的一組；時間沒重疊的放同一排
+const WK_BASE_ = { bg: '#fbe0d3', ln: '#e8632c' };
+const WK_COLORS_ = [{ bg: '#e3ddf4', ln: '#5b4a9e' }, { bg: '#d3ebe1', ln: '#1d7a5f' }, { bg: '#d9e6f6', ln: '#2a66a8' }, { bg: '#f6e6bd', ln: '#a06a00' }, { bg: '#f6d9e5', ln: '#a83a6b' }];
+const WK_ORDER_ = [1, 2, 3, 4, 5, 6, 0];
+function wkDot_(c) { return '<span class="wk-dot" style="background:' + c.bg + ';border-color:' + c.ln + ';"></span>'; }
+function wkMin_(hm) { return Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)); }
+function wkHm_(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function wkHtml_(rows) {
+  const ax = cls => '<div></div><div class="ax ' + cls + '">' + [0, 3, 6, 9, 12, 15, 18, 21, 24].map(h => '<span' + (h % 6 ? ' class="o"' : '') + ' style="left:' + (h / 0.24).toFixed(2) + '%">' + String(h).padStart(2, '0') + '</span>').join('') + '</div>';
+  return '<div class="wk">' + ax('') + rows.map(r => {
+    const lanes = [];
+    r.bars.forEach(b => { let n = lanes.findIndex(l => l.every(x => x.e <= b.s || b.e <= x.s)); if (n < 0) { n = lanes.length; lanes.push([]); } lanes[n].push(b); b.n = n; });
+    const h = Math.max(33, lanes.length * 26 + 7);
+    return '<div class="d' + (r.now ? ' now' : '') + (r.off ? ' off' : '') + '" style="line-height:' + h + 'px;">' + r.label + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</div><div class="t" style="height:' + h + 'px;">'
+      + r.bars.map(b => '<i title="' + escapeHtml((b.name ? b.name + ' ' : '') + wkHm_(b.s) + '～' + wkHm_(b.e)) + '" style="left:' + (b.s / 14.4).toFixed(2) + '%;width:' + ((b.e - b.s) / 14.4).toFixed(2) + '%;top:' + (4 + b.n * 26) + 'px;height:24px;background:' + b.c.bg + ';border-color:' + b.c.ln + ';"></i>').join('') + '</div>';
+  }).join('') + ax('b') + '</div>';
+}
+// 星期寫法：每天／星期一～五／星期六、日（一～日排，三天以上連著才用～）
+function wkDaysText_(days) {
+  const idx = WK_ORDER_.map((d, i) => days.includes(d) ? i : -1).filter(i => i >= 0), name = i => SCHED_WEEKDAY_LABELS[WK_ORDER_[i]];
+  if (idx.length === 7) return '每天';
+  const out = []; let i = 0;
+  while (i < idx.length) { let j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++; out.push(j - i >= 2 ? name(idx[i]) + '～' + name(idx[j]) : idx.slice(i, j + 1).map(name).join('、')); i = j + 1; }
+  return '星期' + out.join('、');
+}
+// 時、分兩個下拉（24 小時制、每 5 分鐘；原本就不是 5 的倍數的照樣選得到）；call＝字串，選了就執行 call(完整的 HH:MM)
+function hmSel_(val, call, label, dis) {
+  const h = val.slice(0, 2), m = val.slice(3, 5), ms = [];
+  for (let k = 0; k < 60; k += 5) ms.push(String(k).padStart(2, '0'));
+  if (h === '23') ms.push('59');
+  if (!ms.includes(m)) { ms.push(m); ms.sort(); }
+  const o = (l, c) => l.map(x => '<option' + (x === c ? ' selected' : '') + '>' + x + '</option>').join('');
+  const hs = Array.from({ length: 24 }, (_, k) => String(k).padStart(2, '0')), d = dis ? ' disabled' : '';
+  return '<span class="hm"><select aria-label="' + label + '：時"' + d + ' onchange="' + call + '(this.value+&quot;:' + (m === '59' ? '55' : m) + '&quot;)">' + o(hs, h) + '</select><span>:</span><select aria-label="' + label + '：分"' + d + ' onchange="' + call + '(&quot;' + h + ':&quot;+this.value)">' + o(ms, m) + '</select></span>';
+}
+
+// ---- 12-22 (31e) 營業時間設定：條列＋整週圖；選幾天、設時間、一次存（後端 POST saveBusinessHours，SQL 111 business_hours_set）----
+let bhEdit_ = null;   // { at: 從哪一列打開, days, closed, ranges: [{start, end}], err, busy }
+function bhOf_(rules, wd) { return rules.filter(r => Number(r.weekday) === wd).map(r => ({ start: String(r.start).slice(0, 5), end: String(r.end).slice(0, 5) })).sort((a, b) => a.start < b.start ? -1 : 1); }
+function bhText_(rs) { return rs.length ? rs.map(r => r.start + '～' + r.end).join('、') : '公休'; }
+function bhGroups_(rules) {
+  const g = [];
+  WK_ORDER_.forEach(wd => { const rs = bhOf_(rules, wd), k = bhText_(rs), hit = g.find(x => x.k === k); if (hit) hit.days.push(wd); else g.push({ k, days: [wd], rs }); });
+  return g;
+}
+function bhDraft_() {   // 改到一半的樣子：選到的日子換成新的，其他照舊
+  const e = bhEdit_; if (!e) return schedBusinessHours;
+  return schedBusinessHours.filter(r => !e.days.includes(Number(r.weekday))).concat(e.closed ? [] : e.days.flatMap(d => e.ranges.map(r => ({ weekday: d, start: r.start, end: r.end }))));
+}
+function bhRender_() {
+  const el = document.getElementById('sched-hours-list'), gs = bhGroups_(schedBusinessHours);
+  if (bhEdit_ && !gs[bhEdit_.at]) bhEdit_.at = gs.length - 1;
+  el.innerHTML = '<div class="cal-card">' + gs.map((g, i) => '<div class="bh-row"><b' + (g.rs.length ? '' : ' class="off"') + '>' + wkDaysText_(g.days) + '</b><span class="tm' + (g.rs.length ? '' : ' off') + '">' + escapeHtml(g.k) + '</span><button type="button" class="cal-btn" onclick="bhOpen_(' + i + ')"' + (bhEdit_ && bhEdit_.at === i ? ' disabled' : '') + '>改</button></div>'
+    + (bhEdit_ && bhEdit_.at === i ? '<div class="bh-ed" id="bh-ed">' + bhEditHtml_() + '</div>' : '')).join('') + '</div><div class="cal-card"><div id="bh-wk">' + bhWkHtml_() + '</div></div>';
+}
+function bhWkHtml_() {
+  const rules = bhDraft_();
+  return (bhEdit_ ? '<div class="lb" style="font-size:0.84rem;color:#a8401a;margin:0 0 8px;">改好會變這樣（還沒儲存）</div>' : '') + wkHtml_(WK_ORDER_.map(wd => {
+    const rs = bhOf_(rules, wd).filter(r => r.start < r.end);
+    return { label: '<span class="w">星期</span>' + SCHED_WEEKDAY_LABELS[wd], sub: rs.length ? '' : '公休', off: !rs.length, now: !!(bhEdit_ && bhEdit_.days.includes(wd)), bars: rs.map(r => ({ s: wkMin_(r.start), e: wkMin_(r.end), c: WK_BASE_ })) };
+  }));
+}
+function bhOpen_(i) {
+  if (bhDirty_() && !confirm('剛剛改的還沒儲存，要放棄嗎？')) return;
+  const g = bhGroups_(schedBusinessHours)[i];
+  bhEdit_ = { at: i, days: g.days.slice(), closed: !g.rs.length, ranges: g.rs.length ? g.rs.map(r => ({ ...r })) : [bhUsual_()], err: '' };
+  bhEdit_.base = bhSnap_();
+  bhRender_();
+}
+function bhUsual_() { const c = {}; schedBusinessHours.forEach(r => { const k = String(r.start).slice(0, 5) + '|' + String(r.end).slice(0, 5); c[k] = (c[k] || 0) + 1; }); const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; const p = (k || '07:00|14:00').split('|'); return { start: p[0], end: p[1] }; }   // 平常最多天用的時間
+function bhSnap_() { return JSON.stringify([bhEdit_.days.slice().sort(), bhEdit_.closed, bhEdit_.ranges]); }
+function bhDirty_() { return !!bhEdit_ && bhSnap_() !== bhEdit_.base; }
+function bhEditHtml_() {
+  const e = bhEdit_, q = (t, d) => '<button type="button" class="cal-btn" onclick="bhQuick_([' + d + '])">' + t + '</button>';
+  return '<p class="lb">要改哪幾天（沒選到的日子不會變）</p><div class="bh-days">' + WK_ORDER_.map(d => '<button type="button" class="' + (e.days.includes(d) ? 'on' : '') + '" aria-pressed="' + e.days.includes(d) + '" aria-label="星期' + SCHED_WEEKDAY_LABELS[d] + '" onclick="bhDay_(' + d + ')">' + SCHED_WEEKDAY_LABELS[d] + '</button>').join('') + '</div>'
+    + '<div class="bh-q">' + q('每天', '1,2,3,4,5,6,0') + q('星期一～五', '1,2,3,4,5') + q('星期六、日', '6,0') + '</div>'
+    + '<label class="mvb-chk" style="min-height:44px;align-items:center;"><input type="checkbox" style="margin:0;" ' + (e.closed ? 'checked' : '') + ' onchange="bhClosed_(this.checked)"><span>這幾天公休</span></label>'
+    + (e.closed ? '' : e.ranges.map((r, i) => '<div class="bh-rg">' + hmSel_(r.start, 'bhStart' + '_.bind(null,' + i + ')', '開始') + '<span>～</span>' + hmSel_(r.end, 'bhEnd' + '_.bind(null,' + i + ')', '結束') + (e.ranges.length > 1 ? '<button type="button" class="cal-btn txt" style="width:36px;padding:0;" onclick="bhDel_(' + i + ')" aria-label="刪掉這段">✕</button>' : '') + '</div>').join('')
+      + '<button type="button" class="cal-btn txt" style="padding-left:0;" onclick="bhAdd_()">＋ 再加一段</button>')
+    + '<div class="mvb-err" id="bh-err">' + escapeHtml(e.err || '') + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="cal-btn pri" onclick="bhSave_()">儲存</button><button type="button" class="cal-btn" onclick="bhCancel_()">取消</button></div>';
+}
+function bhDraw_() { bhEdit_.err = ''; document.getElementById('bh-ed').innerHTML = bhEditHtml_(); document.getElementById('bh-wk').innerHTML = bhWkHtml_(); }
+function bhDay_(d) { const e = bhEdit_; e.days = e.days.includes(d) ? e.days.filter(x => x !== d) : e.days.concat(d); bhDraw_(); }
+function bhQuick_(l) { bhEdit_.days = l; bhDraw_(); }
+function bhClosed_(on) { bhEdit_.closed = on; bhDraw_(); }
+function bhStart_(i, v) { bhEdit_.ranges[i].start = v; bhDraw_(); }
+function bhEnd_(i, v) { bhEdit_.ranges[i].end = v; bhDraw_(); }
+function bhAdd_() { const l = bhEdit_.ranges, a = Math.min(wkMin_(l[l.length - 1].end) + 120, 1320); l.push({ start: wkHm_(a - a % 5), end: wkHm_(Math.min(a - a % 5 + 120, 1435)) }); bhDraw_(); }
+function bhDel_(i) { bhEdit_.ranges.splice(i, 1); bhDraw_(); }
+function bhCancel_() { if (bhDirty_() && !confirm('剛剛改的還沒儲存，要放棄嗎？')) return; bhEdit_ = null; bhRender_(); }
+function bhErr_(t) { if (!bhEdit_) return; bhEdit_.err = t; const el = document.getElementById('bh-err'); if (el) { el.textContent = t; el.scrollIntoView({ block: 'nearest' }); } }
+// 改短、改公休：先查那幾天已經收的預約單，存之前就講清楚
+function bhLostOrders_(next) {
+  const out = [], max = Math.min(14, Number(schedConfig.maxAdvanceDays) || 1), today = schedTodayTp_();
+  for (let n = 0; n <= max; n++) {
+    const d = new Date(Date.parse(today + 'T00:00:00Z') + n * 86400000), ymd = d.toISOString().slice(0, 10), wd = d.getUTCDay();
+    if (schedSpecialDates.some(x => x.date === ymd)) continue;   // 那天另外設過，不受每週的影響
+    if (bhText_(bhOf_(schedBusinessHours, wd)) !== bhText_(bhOf_(next, wd))) out.push({ ymd, rs: bhOf_(next, wd) });
+  }
+  return Promise.all(out.map(x => apiGet({ action: 'dayOnlineOrders', storeId: SCHED_STORE_ID, date: x.ymd }).then(d => {
+    if (!d || d.status !== 'ok') return schedDayMd_(x.ymd) + ' 的預約單查不到，請自己確認';
+    const lost = (d.orders || []).filter(o => { const t = String(o.pickupTime || '').slice(0, 5); return /^\d\d:\d\d$/.test(t) && !x.rs.some(r => t >= r.start && t <= r.end); });
+    return lost.length ? schedDayMd_(x.ymd) + ' 已經有 ' + lost.length + ' 張（' + lost.slice(0, 4).map(o => String(o.pickupTime).slice(0, 5)).join('、') + (lost.length > 4 ? '…' : '') + '）' : '';
+  }).catch(() => schedDayMd_(x.ymd) + ' 的預約單查不到，請自己確認'))).then(l => l.filter(Boolean));
+}
+function bhSave_() {
+  const e = bhEdit_; if (!e || e.busy) return;
+  if (!e.days.length) { bhErr_('請選要改哪幾天'); return; }
+  if (!e.closed) {
+    if (e.ranges.some(r => r.start >= r.end)) { bhErr_('開始時間要早於結束時間'); return; }
+    const l = e.ranges.slice().sort((a, b) => a.start < b.start ? -1 : 1);
+    if (l.some((r, i) => i && r.start < l[i - 1].end)) { bhErr_('兩段時間重疊了'); return; }
+  }
+  const next = bhDraft_(), diff = {};
+  WK_ORDER_.forEach(wd => { const a = bhText_(bhOf_(schedBusinessHours, wd)), b = bhText_(bhOf_(next, wd)); if (a !== b) (diff[a + ' → ' + b] = diff[a + ' → ' + b] || []).push(wd); });
+  if (!Object.keys(diff).length) { bhErr_('跟現在一樣，沒有要改的'); return; }
+  e.busy = true;
+  const click = boLastClick_;
+  bhLostOrders_(next).then(lost => {
+    e.busy = false;
+    if (bhEdit_ !== e) return;
+    if (!confirm('營業時間改成：\n\n' + Object.keys(diff).map(k => wkDaysText_(diff[k]) + '：' + k).join('\n') + (lost.length ? '\n\n⚠ 不在新時間內的預約單：\n' + lost.join('\n') + '\n這些單不會自動取消，要另外處理。' : '') + '\n\n存了馬上生效，確定嗎？')) return;
+    boLastClick_ = click ? { btn: click.btn, at: Date.now() } : null;   // 查預約單花了時間，讓「處理中…／已儲存」照樣出現
+    const norm = l => l.map(r => ({ weekday: Number(r.weekday), start: String(r.start).slice(0, 5), end: String(r.end).slice(0, 5) }));
+    apiPost({ action: 'saveBusinessHours', storeId: SCHED_STORE_ID, rules: norm(next), expect: norm(schedBusinessHours) }).then(d => {
+      if (d && d.status === 'ok') { if (bhEdit_ === e) bhEdit_ = null; schedReloadKeep_(null); }
+      else if (bhEdit_ === e) bhErr_((d && d.message) || '沒有儲存成功，請再試一次');
+    }).catch(() => { if (bhEdit_ === e) bhErr_('網路異常，沒有儲存成功，請再試一次'); });
   });
 }
 
@@ -5265,6 +5875,8 @@ function schedSpecialAutoTime_() {
 }
 
 function schedDeleteSpecialDate(date) {
+  const mvRow = schedSpecialDates.find(x => x.date === date);   // 12-22 (31e) 特殊菜單打開的那天：刪了也會照菜單再寫回來，講清楚要去哪裡改
+  if (mvRow && mvRow.note === '特殊菜單營業') { alert('這天的時間是特殊菜單設的。\n\n那天要休息：上面新增同一天、勾「公休」。\n那天不要賣特殊菜單：到「菜單管理 → 菜單時段」取消那天。'); return; }
   if (!confirm('確定要刪除「' + date + '」這筆特殊日期設定嗎？')) return;
   apiPost({ action: 'deleteSpecialDate', storeId: SCHED_STORE_ID, date }).then(data => {
     if (data.status === 'ok') schedReloadKeep_(null);
@@ -6204,6 +6816,10 @@ function mcSwitchStoreEverywhere_(storeId) {
   mcSwitchStore(storeId);
 }
 function mcSwitchStore(storeId) {
+  if (storeId !== MC_STORE_ID && currentMcSubview === 'menuver' && boCurrentTab_ === 'menucms' && mvbDirty_() && !confirm('菜單時段剛剛改的還沒儲存，要放棄嗎？')) {   // 12-22 (31e)
+    const back = document.getElementById('mc-store-select'); if (back) back.value = MC_STORE_ID;
+    return;
+  }
   MC_STORE_ID = storeId;
   boUpdateScope_();
   const bar = document.getElementById('mc-target-bar');
@@ -6226,6 +6842,7 @@ function mcSwitchStore(storeId) {
   else if (currentMemberSubview === 'blocks') { mbLoaded.blocks = true; loadHomeBlocks(); }
   plSyncChrome_();
   if (currentMcSubview === 'printlabels' && boCurrentTab_ === 'menucms') loadPrintLabels_();
+  if (currentMcSubview === 'menuver' && boCurrentTab_ === 'menucms') loadMenuVer_();
   itSyncChrome_();   // 11-28 (12h-5)：格子、側欄的「套用行業範本」只在品牌範本出現
   if (currentMcSubview === 'industry' && boCurrentTab_ === 'menucms') loadIndustryTpl_();
   miSyncChrome_();   // 12-04 (12h-6)：「菜單匯入」也只在品牌範本出現

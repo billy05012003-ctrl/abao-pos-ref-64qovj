@@ -891,7 +891,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.41.0","b":93};
+const POS_VERSION_ = {"v":"1.42.0","b":94};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2647,7 +2647,7 @@ let itemStatusExpandedCats = new Set();
 // 原本寫死的 ITEM_LIST 只留「加購品項/配料選擇」那組(客製化選項的上下架，菜單裡沒有)；菜單還沒讀到時先用舊清單
 function posItemStatusList_() {
   const list = [];
-  Object.entries(CATALOG || {}).forEach(([cat, items]) => (items || []).forEach(it => list.push({ category: cat, name: it.name })));
+  Object.entries(CATALOG_ALL_ || {}).forEach(([cat, items]) => (items || []).forEach(it => list.push({ category: cat, name: it.name })));
   if (!list.length) return STORE_ID === 'meibao' ? ITEM_LIST : [];   // 11-16 (15b)：菜單還沒讀到時只有培英退回舊快照，別家店空著等菜單
   return list.concat(posAddonNames_().map(name => ({ category: POS_LOCAL_ADDON_STATUS_CATEGORY, name })));
 }
@@ -2946,6 +2946,7 @@ function currentTierPerks_() {
 // 11-23 出單簡稱：活動自動加的品項找它的分類（找不到＝不帶，出單照原本品名）
 function findCatalogItemCat_(name) {
   for (const cat in CATALOG) if ((CATALOG[cat] || []).some(it => it.name === name)) return cat;
+  for (const cat in CATALOG_ALL_) if ((CATALOG_ALL_[cat] || []).some(it => it.name === name)) return cat;   // 12-22 (31e)
   return undefined;
 }
 function findCatalogItemPrice_(name) {
@@ -2953,9 +2954,18 @@ function findCatalogItemPrice_(name) {
     const item = (CATALOG[cat] || []).find(it => it.name === name);
     if (item) return item.price != null ? item.price : (item.priceM != null ? item.priceM : 0);
   }
+  const all = mvFind_(CATALOG_ALL_, '', name);   // 12-22 (31e) 特殊菜單沒有這道（活動贈品）：用平常的價錢，不能變 $0
+  if (all) return all.price != null ? all.price : 0;
   return 0;
 }
 
+// 12-22 (31e) 這張券的品項不在現在的特殊菜單裡（老闆定：這段期間不能用，要寫清楚）；固定金額券、品項有賣的照用
+function mvVoucherNote_(type) {
+  if (!MV_) return '';
+  const p = POS_ALL_PROMOS.find(x => x.name === type), sets = CATALOG_ALL_[SET_MEAL_CATEGORY] || [];
+  const off = type === '美式狂想乙套兌換券' ? sets.length > 0 && sets.every(it => mvMissing_(it.name)) : p && p.mode === 'item' && p.targetItem && mvMissing_(p.targetItem) && (!p.targetItem2 || mvMissing_(p.targetItem2));
+  return off ? '<br><span style="font-size:0.72rem;color:#a8401a;">這段期間（' + escapeHtml_(mvNames_()) + '）沒有供應</span>' : '';
+}
 let memberVouchers = []; // 目前查到的會員兌換券清單(getMemberVouchers回傳)
 let appliedVouchers = []; // 本次結帳已套用的兌換券(有backend voucherId的持久記錄)，可複選多張：[{voucherId, type, mode, discountAmount, targetLineKey?}, ...]
 let pendingVoucherForItemPick = null; // item模式兌換券選好後、等待店員點選購物車品項時的暫存
@@ -3158,8 +3168,8 @@ function renderMemberVoucherPanel() {
         </div>`
       : `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:0.8rem;">
-          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span>${(e => e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '')(voucherExpInfo_(v))}</span>
-          <button class="btn" style="padding:3px 8px;font-size:0.76rem;" onclick="selectVoucherToApply('${v.voucherId}','${v.type}')">使用</button>
+          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span>${(e => e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '')(voucherExpInfo_(v))}${mvVoucherNote_(v.type)}</span>
+          <button class="btn" style="padding:3px 8px;font-size:0.76rem;" ${mvVoucherNote_(v.type) ? 'disabled' : ''} onclick="selectVoucherToApply('${v.voucherId}','${v.type}')">使用</button>
         </div>`).join('')
     : '<div style="color:var(--muted);font-size:0.78rem;">目前無可用兌換券</div>';
 
@@ -3168,7 +3178,7 @@ function renderMemberVoucherPanel() {
     const shortBy = entry.points - selectedMember.points;
     return `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:3px 0;font-size:0.78rem;${enough ? '' : 'opacity:0.5;'}">
-        <span>${entry.points}點 → ${entry.voucherType}${enough ? '' : `<span style="color:#c0392b;"> (還差${shortBy}點)</span>`}</span>
+        <span>${entry.points}點 → ${entry.voucherType}${enough ? '' : `<span style="color:#c0392b;"> (還差${shortBy}點)</span>`}${mvVoucherNote_(entry.voucherType)}</span>
         <button class="btn" style="padding:2px 7px;font-size:0.74rem;" ${enough ? '' : 'disabled'} onclick="redeemPointsForVoucher(this,'${entry.voucherType}')">兌換</button>
       </div>`;
   }).join('');
@@ -3691,7 +3701,7 @@ function posCouponState_(type) {
   //   後端 discount.js 同一條規則（11-20 R4）；原本 12-04 (4l) 當「沒指定品項的券」列整張單，夥伴點哪項就免哪項。
   //   菜單找不到這個分類（例如分類改名）就照舊列整張單，不會整個擋死；不加店長 PIN 例外（老闆 12-21 定）
   if (type === '美式狂想乙套兌換券') {
-    const setNames = (CATALOG[SET_MEAL_CATEGORY] || []).map(it => it.name);
+    const setNames = (CATALOG_ALL_[SET_MEAL_CATEGORY] || []).map(it => it.name);   // 12-22 (31e) 看完整菜單：特殊菜單沒賣套餐時，不能退回「整張單隨便一項都能免」
     if (setNames.length) {
       const inCart = posCart.filter(c => setNames.includes(c.baseName));
       const left = inCart.filter(c => posLineLeft_(c) > 0);
@@ -3950,6 +3960,131 @@ function clearAppliedVoucher(voucherId) {
 // ---------------------------------------------------------------
 // 菜單CMS化Phase 1（2026-09-06）：CATALOG不再寫死在這裡，改成頁面載入時向雲端讀取（見下方loadMenuCmsData）
 let CATALOG = {};
+// ---- 12-22 (31e) 特殊菜單（例：過年菜單；品牌範本建、各店開關；SQL 111）----
+//   CATALOG＝現在要賣的那份（分類、價格已照特殊菜單算好）；CATALOG_ALL_＝完整基本菜單（上下架清單、杯貼、套餐飲料用這份）。
+//   現場單看現在、電話預約看取餐時間。沒開任何一份（MV_＝null）＝兩份是同一份，跟以前一樣。
+//   時間到了換菜單：正在點的那張單照原本的菜單點完，下一張才換；改預約時間＝馬上換、訂單裡的價錢跟著換並跳提示。
+/*==MENUVER-CORE-BEGIN==*/
+// 特殊菜單規則（後端 09_新後端/src/menuver.js、點餐頁、平板三處同一段，改一處要三處一起改）
+// mv＝{ menus: [{ id, name, replace, dates: ['YYYY-MM-DD'], slots: [{ days, dates, start, end }], cats: [{ name, mode, value }] }],
+//       days: { 'YYYY-MM-DD': { ranges: [{ start, end }], base: [{ start, end }] } } }　days＝月曆點到、營業時間跟平常不一樣的日子：ranges 那天的營業時段、base 那天基本菜單賣的時段（空＝不賣）
+function mvSlotOn_(slot, ymd) {
+  if (Array.isArray(slot.dates) && slot.dates.length) return slot.dates.indexOf(ymd) >= 0;
+  if (Array.isArray(slot.days) && slot.days.length) return slot.days.map(Number).indexOf(new Date(ymd + 'T00:00:00Z').getUTCDay()) >= 0;
+  return true;
+}
+// 這份菜單在取餐日 ymd、時間 hm（'HH:MM'；空＝只看日期）有沒有效；開始和結束那一分鐘都算
+function mvActive_(m, ymd, hm) {
+  if (Array.isArray(m.dates) && m.dates.length && m.dates.indexOf(ymd) < 0) return false;
+  const slots = Array.isArray(m.slots) ? m.slots : [];
+  if (!slots.length) return true;
+  return slots.some(s => mvSlotOn_(s, ymd) && (!hm || (hm >= s.start && hm <= s.end)));
+}
+// 回 null＝照基本菜單（跟沒有這個功能一樣）；不然回 { base: 基本菜單賣不賣, use: [有效的特殊菜單], names }
+//   有「取代」的只用排最前面那一份；days 有寫的那天，基本菜單只在 base 的時段賣（公休日打開的、選「其他時段不賣」的都靠這個）
+function mvPlan_(mv, ymd, hm) {
+  if (!mv || !Array.isArray(mv.menus) || !ymd) return null;
+  const on = mv.menus.filter(m => mvActive_(m, ymd, hm));
+  const day = mv.days && mv.days[ymd];
+  const baseOn = !day || (day.base || []).some(r => !hm || (hm >= r.start && hm <= r.end));
+  if (!on.length) return baseOn ? null : { base: false, use: [], names: '' };
+  const rep = on.filter(m => m.replace)[0];
+  const use = rep ? [rep] : on;
+  return { base: !rep && baseOn, use: use, names: use.map(m => m.name).join('、') };
+}
+// 兩個時間賣的是不是同一份菜單（換取餐時間要不要重算）
+function mvSig_(plan) { return plan ? (plan.base ? 'B' : 'X') + JSON.stringify(plan.use.map(m => [m.id, m.cats])) : ''; }
+// 加價只加在品項本身的價格；沒有價格、0 元、負價的不動；% 四捨五入到元
+function mvPrice_(price, rule) {
+  const p = Number(price), v = Number(rule && rule.value) || 0;
+  if (price == null || price === '' || !(p > 0) || !rule || !v) return price;
+  if (rule.mode === 'amount') return p + v;
+  if (rule.mode === 'pct') return Math.round(p * (100 + v) / 100);
+  return price;
+}
+// rows＝[{ cat, name, … }]、fields＝價格欄位名稱 → 有在賣的列（價格已加）；同一道品項在好幾個分類，一律照特殊菜單那個分類的價錢
+function mvApplyRows_(rows, plan, fields) {
+  if (!plan) return rows;
+  const byName = new Map(), catOn = new Set();
+  plan.use.forEach(m => (m.cats || []).forEach(c => {
+    catOn.add(c.name);
+    rows.forEach(r => { if (r.cat === c.name && !byName.has(r.name)) byName.set(r.name, c); });
+  }));
+  return rows.filter(r => plan.base || catOn.has(r.cat)).map(r => {
+    const rule = byName.get(r.name);
+    if (!rule || !Number(rule.value)) return r;
+    const o = Object.assign({}, r);
+    fields.forEach(f => { if (o[f] != null) o[f] = mvPrice_(o[f], rule); });
+    return o;
+  });
+}
+/*==MENUVER-CORE-END==*/
+let CATALOG_ALL_ = {};
+let MV_ = null, mvSigCur_ = '', mvCurCat_ = '';
+const MV_FIELDS_ = ['price', 'price_m', 'price_l', 'price_set', 'price_alt'];
+function mvPlanNow_() {
+  if (!MV_) return null;
+  try {
+    const w = catHoursWhen_(), p = mvPlan_(MV_, w.ymd, w.hm);
+    // 公休日打開、又在特殊菜單的時段外（例：11:00 收、11:05 還有客人）：櫃台不能沒東西點，照那天的特殊菜單賣
+    return p && !p.base && !p.use.length ? mvPlan_(MV_, w.ymd, '') : p;
+  } catch (e) { return null; }
+}
+function mvCatalog_(all, plan) {
+  if (!plan) return all;
+  const rows = [], out = {};
+  Object.keys(all || {}).forEach(cat => (all[cat] || []).forEach(it => rows.push(Object.assign({}, it, { cat: cat }))));
+  mvApplyRows_(rows, plan, MV_FIELDS_).forEach(r => { const o = Object.assign({}, r); delete o.cat; (out[r.cat] = out[r.cat] || []).push(o); });
+  return out;
+}
+function mvRebuild_() { const plan = mvPlanNow_(); CATALOG = mvCatalog_(CATALOG_ALL_, plan); mvSigCur_ = mvSig_(plan); }
+function mvFind_(catalog, cat, name) {
+  const hit = (catalog[cat] || []).find(it => it.name === name);
+  if (hit) return hit;
+  for (const k of Object.keys(catalog)) { const it = (catalog[k] || []).find(x => x.name === name); if (it) return it; }
+  return null;
+}
+// 訂單裡的品項照新菜單換價（只換品項本身的價錢，加料照舊）；店員自己改過價、活動自動加的認不出原價＝不動
+function mvRepricePos_(before) {
+  const changed = [];
+  posCart.forEach(c => {
+    const o = mvFind_(before, c.cat, c.baseName), n = mvFind_(CATALOG, c.cat, c.baseName), ob = Number(c.basePrice);
+    if (!o || !n || !isFinite(ob)) return;
+    const size = String(c.size || '').toUpperCase();
+    const k = size === 'M' ? 'price_m' : size === 'L' ? 'price_l' : ['price', 'price_set', 'price_alt'].find(x => o[x] != null && Number(o[x]) === ob);
+    if (!k || Number(o[k]) !== ob || n[k] == null || Number(n[k]) === ob) return;
+    const from = c.price;
+    c.price = Number(c.price) + Number(n[k]) - ob; c.basePrice = Number(n[k]);
+    if (c.edit) c.edit.basePrice = c.basePrice;
+    changed.push('・' + c.name + ' $' + from + ' → $' + c.price);
+  });
+  return changed;
+}
+// 這道餐平常有賣、但現在這份菜單沒有
+function mvMissing_(name) { return !!(MV_ && name && !mvFind_(CATALOG, '', name) && mvFind_(CATALOG_ALL_, '', name)); }
+function mvNames_() { const p = mvPlanNow_(); return p ? p.names : ''; }
+// mode＝'pickup'（店員改了現場／預約、日期、時間）馬上換；其他（時間到了）要等這張單結束。回 true＝菜單換了
+function mvPosRefresh_(mode) {
+  if (!MV_) return false;
+  if (mvSig_(mvPlanNow_()) === mvSigCur_) return false;
+  if (mode !== 'pickup' && (posCart.length || currentPosModal || posConfirmShown_())) return false;
+  const before = CATALOG, keep = mvCurCat_, step = mvStep_();
+  mvRebuild_();
+  document.getElementById('pos-col-categories').innerHTML = '';
+  renderPosMenu();
+  const i = Object.keys(CATALOG).indexOf(keep);
+  if (i > 0) goToPosCategory(i);
+  if (step) setPosStep(step);
+  if (mode === 'pickup' && posCart.length) {
+    const changed = mvRepricePos_(before), off = [...new Set(posCart.map(c => c.baseName).filter(mvMissing_))];
+    if (changed.length) renderPosCart();
+    if (changed.length || off.length) setTimeout(() => alert((mvNames_() ? '這個取餐時間賣的是「' + mvNames_() + '」' + (mvPlanNow_().base ? '和平常的菜單' : '') + '。' : '這個取餐時間照平常的菜單。')
+      + (changed.length ? '\n\n價錢更新：\n' + changed.join('\n') + '\n（有用兌換券或折扣的請再看一下金額）' : '') + (off.length ? '\n\n這份菜單沒有：\n' + off.map(n => '・' + n).join('\n') : '')), 0);
+  }
+  return true;
+}
+function mvStep_() { const el = document.querySelector('.pos-layout'); return el ? el.dataset.step || '' : ''; }
+setInterval(() => { try { mvPosRefresh_(); } catch (e) {} }, 30000);
 
 // 菜單CMS化Phase 1（2026-09-06）：OPTION_GROUPS同樣改成向雲端讀取，不再寫死在這裡
 let OPTION_GROUPS = {};
@@ -4002,7 +4137,7 @@ function comboDrinkPrices_(gk, name) { const t = COMBO_DRINK_PRICES[gk || 'combo
 function rebuildDrinkComboDerivedData_() {
   DRINK_ITEM_CATEGORY = {};
   DRINK_FAMILY.forEach(cat => {
-    (CATALOG[cat] || []).forEach(item => { DRINK_ITEM_CATEGORY[item.name] = cat; });
+    (CATALOG_ALL_[cat] || []).forEach(item => { DRINK_ITEM_CATEGORY[item.name] = cat; });   // 12-22 (31e) 看完整菜單：特殊菜單沒賣單點飲料，套餐飲料照樣選得到冰量甜度
   });
   COMBO_DRINK_PRICES = {};
   Object.keys(OPTION_GROUPS || {}).filter(isComboDrink_).forEach(gk => {   // 12-08：每組套餐飲料各一份價格表
@@ -4035,7 +4170,9 @@ function setDrinkFamily_(list) {
 function applyMenuCmsData_(data) {
   setDrinkFamily_(data.drinkCategories);
   PRINT_LABELS_ = (data.printLabels && typeof data.printLabels === 'object') ? data.printLabels : {};
-  CATALOG = data.catalog;
+  CATALOG_ALL_ = data.catalog;
+  MV_ = data.menuVersions && Array.isArray(data.menuVersions.menus) ? data.menuVersions : null;   // 12-22 (31e) 沒開特殊菜單＝null
+  mvRebuild_();
   OPTION_GROUPS = data.optionGroups;
   ITEM_GROUPS_MAP = data.itemGroups;
   ITEM_COMBO_GROUPS_MAP = data.itemComboGroups || {};
@@ -4223,7 +4360,7 @@ function catHoursPaintCard_(card) {
 }
 function catHoursPaint_() { try { document.querySelectorAll('.pos-grid-card[data-ch-name]').forEach(catHoursPaintCard_); } catch (e) {} }
 setInterval(catHoursPaint_, 30000);   // 10:00 一過自己變灰
-['pos-pickup-date', 'pos-pickup-hour', 'pos-pickup-minute'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', catHoursPaint_); });
+['pos-pickup-date', 'pos-pickup-hour', 'pos-pickup-minute'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { mvPosRefresh_('pickup'); catHoursPaint_(); }); });   // 12-22 (31e) 先換菜單再標灰
 function catHoursResetPassed_() { try { catHoursPassed_ = {}; } catch (e) {} }
 function catHoursMsg_(names, b) {
   const w = b.when;
@@ -4341,6 +4478,13 @@ function renderPosMenu() {
     catCol.appendChild(topBox);
   }
   topBox.appendChild(manageBtn);
+  if (mvNames_()) {   // 12-22 (31e) 現在賣的是特殊菜單
+    const mvTag = document.createElement('div');
+    mvTag.id = 'pos-mv-tag';
+    mvTag.style.cssText = 'font-size:0.78rem;font-weight:700;color:#7a4b00;background:#fff6e5;border:1px solid #f0d9a8;border-radius:8px;padding:6px 8px;margin-bottom:6px;line-height:1.35;';
+    mvTag.textContent = '📋 ' + mvNames_();
+    topBox.appendChild(mvTag);
+  }
   // 「優惠券」涵蓋全部門市活動折抵/加價按鈕，2026-09-03改成分類瀏覽（不嵌在購物車欄位）；
   // 11-22 (19n)：原本排在約 27 個分類最下面要捲很久，移到最上面（上下架管理下面）
   const discountBtn = document.createElement('button');
@@ -4798,6 +4942,7 @@ function posGroupTabs_(g, activeIdx) {
 function goToPosCategory(i) {
   document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('active'));
   const cat = Object.keys(CATALOG)[i];
+  mvCurCat_ = cat;   // 12-22 (31e) 換菜單重畫後停在同一個分類
   const grp = posCatGroupOf_(cat);
   if (grp) { POS_GROUP_LAST_[grp] = i; document.getElementById('pos-cat-btn-grp-' + grp).classList.add('active'); }
   else document.getElementById('pos-cat-btn-' + i).classList.add('active');
@@ -4862,7 +5007,18 @@ function goToPosCategory(i) {
       };
       // 12-17 分類供應時段：不在時段變灰＋寫時段，點了要店長 PIN 才加這一份（先開新單，免得用上一張單的預約時間判斷）
       card.dataset.chName = item.name;
-      card.onclick = () => { posAutoNewOrder_(); catHoursGate_(item.name, addItem); };
+      card.onclick = () => {
+        posAutoNewOrder_();
+        if (mvPosRefresh_()) {   // 12-22 (31e) 上一張單點完、時間已經換到另一份菜單：用新的那張卡片點
+          const ci = Object.keys(CATALOG).findIndex(k => (CATALOG[k] || []).some(it => it.name === item.name));
+          if (ci < 0) { alert('菜單剛換成「' + (mvNames_() || '平常的菜單') + '」，沒有「' + item.name + '」'); return; }
+          goToPosCategory(ci);
+          const el = document.getElementById('pos-grid-card-c' + ci + '_i' + CATALOG[Object.keys(CATALOG)[ci]].findIndex(it => it.name === item.name));
+          if (el) el.click();
+          return;
+        }
+        catHoursGate_(item.name, addItem);
+      };
       catHoursPaintCard_(card);
     }
     grid.appendChild(card);
@@ -5825,6 +5981,7 @@ function setPosPickupDateQuick_(daysFromToday) {
   d.setDate(d.getDate() + daysFromToday);
   // 11-26 老闆：改用平板當地（台灣）日期；原本 toISOString 是國際標準時間，早上 8 點前「今天」會變成前一天
   document.getElementById('pos-pickup-date').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  mvPosRefresh_('pickup');   // 12-22 (31e) 特殊菜單
   catHoursPaint_();   // 12-17 分類供應時段
 }
 
@@ -5871,6 +6028,7 @@ function onPosScheduleToggle() {
     document.getElementById('pos-pickup-hour').value = String(hours).padStart(2, '0');
     document.getElementById('pos-pickup-minute').value = String(minutes).padStart(2, '0');
   }
+  mvPosRefresh_(posCart.length ? 'pickup' : '');   // 12-22 (31e) 特殊菜單
   catHoursPaint_();   // 12-17 分類供應時段：改成預約／現場就用對應的時間重新判斷灰不灰
 }
 
@@ -5910,6 +6068,12 @@ function submitPosOrder() {
   const einvErr = posEinvCheck_();   // 11-20 (3e) 發票：載具／統編／捐贈碼格式
   if (einvErr) { alert(einvErr); document.getElementById('pos-einv-value').focus(); return; }
   const goCheckout = () => withPosPerm_('checkout', '結帳', (staffName, staffPin) => submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, pickupTime, staffName, staffPin));
+  const mvOff = scheduled ? [...new Set(posCart.map(c => c.baseName).filter(mvMissing_))] : [];   // 12-22 (31e)
+  if (mvOff.length) {
+    catHoursAskPin_('取餐時間 ' + pickupDate.slice(5).replace('-', '/') + ' ' + pickupTime + ' 賣的是「' + (mvNames_() || '平常的菜單') + '」，沒有' + mvOff.map(n => '「' + n + '」').join('') + '。要放行請輸入店長／老闆 PIN',
+      () => { if (!catHoursCheckoutGate_(pickupDate, pickupTime, goCheckout)) goCheckout(); });
+    return;
+  }
   if (scheduled && catHoursCheckoutGate_(pickupDate, pickupTime, goCheckout)) return;   // 12-17 分類供應時段：預約取餐時間不供應的品項要店長 PIN
   goCheckout();
 }
@@ -7547,7 +7711,7 @@ function offlineTicketLines_(o) {
 // 杯貼(10-13)：跟雲端同一套 buildCupLabels_；哪些品名算飲料看菜單裡的飲料分類
 function offlineDrinkTest_() {
   const set = new Set();
-  DRINK_FAMILY.forEach(c => (CATALOG[c] || []).forEach(it => set.add(it.name)));   // 11-26 (12h-14)：只看後台勾「飲料」的分類（舊快取才退回舊名單，見 setDrinkFamily_）
+  DRINK_FAMILY.forEach(c => (CATALOG_ALL_[c] || []).forEach(it => set.add(it.name)));   // 11-26 (12h-14)：只看後台勾「飲料」的分類（舊快取才退回舊名單，見 setDrinkFamily_）
   return name => set.has(name);
 }
 function offlineLabels_(o) {
