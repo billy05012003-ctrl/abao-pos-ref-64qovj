@@ -11,6 +11,39 @@
      別人的網頁嵌不進來就叫不到；GitHub Pages 不能設標頭，用 meta。之後真的要嵌第三方網頁，要加進這裡的白名單 -->
 <meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
 <title>【測試版】POS功能（店家端）</title>
+<script>
+/* 12-23 (31e-4) 開機沒跑完就蓋紅畫面：12-22 主程式開到一半停住，畫面看起來正常、每個動作都說「網路異常」，其實單有送出去。
+   獨立一段、放在主程式前面：主程式最後一行會寫 window.__bootOk = true，整頁讀完還沒寫到＝沒跑完。
+   抓不到：開好以後才壞、出單頁自己壞、App 整個白畫面。註解和字串不要寫到網頁開頭那兩個標籤名（產生器會認錯）。這段自己不能停住，所以每一步都包起來 */
+(function () {
+  var KEY = 'abao_pos_boot_fail', first = '';
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function put(n) { try { if (n) sessionStorage.setItem(KEY, String(n)); else sessionStorage.removeItem(KEY); } catch (e) {} }
+  function count() { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return 0; } }
+  function read(f) { try { return f() || ''; } catch (e) { return ''; } }   // 主程式停住時，有些名字讀不到
+  window.addEventListener('error', function (e) { if (!first && e && e.message) first = String(e.message).slice(0, 160) + (e.lineno ? '（第 ' + e.lineno + ' 行）' : ''); });
+  function show(n) {
+    var again = n >= 2, box = document.createElement('div'), d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var shop = read(function () { return STORE_PROFILE_.displayName; }) || (location.pathname.split('/').slice(-2)[0] || ''), ver = read(function () { return 'v' + POS_VERSION_.v; });
+    box.id = 'boot-fail';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#b71c1c;color:#fff;overflow:auto;padding:28px 20px;font-family:"Microsoft JhengHei",sans-serif;';
+    var btn = 'display:block;width:100%;min-height:64px;margin:24px 0 0;border:none;border-radius:12px;background:#fff;color:#b71c1c;font-size:24px;font-weight:700;font-family:inherit;cursor:pointer;';
+    box.innerHTML = '<div style="max-width:640px;margin:0 auto;">'
+      + '<div style="font-size:30px;font-weight:700;line-height:1.4;">⚠️ ' + (again ? '還是沒有開好，請拍照打電話給老闆' : '收銀頁沒有開好，先不要用這台結帳') + '</div>'
+      + (again ? '<ol style="font-size:21px;line-height:1.7;margin:18px 0 0;padding-left:1.4em;"><li>先對出單機印出來的單，已經做過的不要重做</li><li>其他的用手寫單，<b>只收現金</b></li><li>請老闆到後台「上下架管理」按「暫停接單」</li></ol>'
+        : '<div style="font-size:21px;line-height:1.7;margin:18px 0 0;">剛剛按過的單可能已經成立，先看出單機有沒有印。</div>')
+      + '<button type="button" id="boot-fail-reload" style="' + btn + '">' + (again ? '再試一次' : '重新整理') + '</button>'
+      + '<div style="font-size:15px;line-height:1.6;margin:22px 0 0;opacity:.9;word-break:break-word;">' + esc([shop, ver, d.getMonth() + 1 + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), '第 ' + n + ' 次'].filter(Boolean).join('・')) + '<br>' + esc(first || '沒有錯誤訊息（可能是網頁沒有下載完整）') + '</div>'
+      + '<button type="button" id="boot-fail-close" style="margin:26px 0 0;min-height:44px;padding:0;border:none;background:none;color:#fff;font-size:15px;text-decoration:underline;font-family:inherit;cursor:pointer;">老闆說可以，先關掉這個畫面</button></div>';
+    document.body.appendChild(box);
+    document.getElementById('boot-fail-reload').onclick = function () { location.reload(); };
+    document.getElementById('boot-fail-close').onclick = function () { if (confirm('關掉以後，這台可能「畫面說失敗、單其實已經送出去」，會重複出單、重複收錢。\n\n老闆說可以才關。確定要關掉嗎？')) box.parentNode.removeChild(box); };
+  }
+  function check() { try { if (window.__bootOk) { put(0); return; } var n = count() + 1; put(n); show(n); } catch (e) {} }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+})();
+</script>
 <style>
   :root { --brand: #e8632c; --bg: #f5f5f5; --muted: #666; --border: #dcc6b3; --card: #fff; }   /* 11-22 (19x) 灰字 #888→#666、框線 #eee0d4→#dcc6b3 加深，店裡光線下看得清楚 */
   * { box-sizing: border-box; }
@@ -895,7 +928,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.46.0","b":101};
+const POS_VERSION_ = {"v":"1.48.0","b":103};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -7957,6 +7990,7 @@ offlineRender_();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('pos_offline_sw.js').catch(err => console.warn('離線快取登記失敗(不影響收銀，只是斷網重開會打不開)', err)); });
 }
+window.__bootOk = true;   // 12-23 (31e-4) 一定要是最後一行：最上面那段小程式看這個決定要不要蓋「收銀頁沒有開好」的紅畫面
 </script>
 </body>
 </html>
