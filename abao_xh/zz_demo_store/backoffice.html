@@ -522,7 +522,9 @@
   .hm { display:inline-flex; align-items:center; gap:3px; } .hm select { height:44px; padding:0 6px; border:1px solid #d9d5ce; border-radius:8px; background:#fff; font-family:inherit; font-size:0.95rem; }
   .bh-rg { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
   .bh-note { font-size:0.82rem; color:#666; margin-top:6px; } .bh-df { background:#fff8e1; border:1px solid #f0c36d; border-radius:8px; padding:8px 12px; margin:10px 0 0; font-size:0.86rem; line-height:1.7; } .bh-df .off { color:#a32d2d; font-weight:700; }   /* 12-23 還沒存的改動；改成公休的紅字 */
-  .bh-card .mvb-x ~ .bh-days { margin-right:52px; }
+  .bh-ttl { min-height:44px; display:flex; align-items:center; padding-right:52px; font-weight:700; font-size:0.98rem; }
+  .bh-opt { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 12px; margin:8px 0 0; border:1px solid #d9d5ce; border-radius:8px; font-size:0.92rem; cursor:pointer; max-width:430px; } .bh-opt.on { border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand); } .bh-opt input { width:18px; height:18px; margin:0; flex-shrink:0; accent-color:var(--brand); }
+  .bh-optb { padding:10px 0 0 12px; }
   .mvb-tb { display:grid; grid-template-columns:minmax(120px,1fr) minmax(0,2fr) 56px 56px 112px; gap:12px; align-items:start; padding:13px 0; border-top:1px solid #e9e6e1; font-size:0.9rem; }
   .mvb-tb.h { border-top:none; padding:0 0 9px; color:#777; font-size:0.8rem; } .mvb-tb .st { text-align:right; } .mvb-tb small { display:block; color:#666; font-size:0.79rem; line-height:1.55; }
   .mvb-tb .nm { font-weight:600; display:flex; align-items:baseline; } .mvb-tb .nm button { border:none; background:none; padding:0; font:inherit; color:#222; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:#cfc9c0; text-underline-offset:4px; }
@@ -532,7 +534,7 @@
     .wk .d { padding-right:8px; } .wk .d .w { display:none; } .wk .ax span.o { display:none; }
     .cal-card { padding:14px 12px; } .bh-row { grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; } .bh-row .tm { grid-column:1; } .bh-row .cal-btn { grid-column:2; grid-row:1 / span 2; }
     .mvb-tb { grid-template-columns:auto minmax(0,1fr) auto; gap:4px 10px; } .mvb-tb.h { display:none; } .mvb-tb.h + .mvb-tb { border-top:none; padding-top:0; } .mvb-tb .nm { grid-column:1 / 3; } .mvb-tb .st { grid-column:3; grid-row:1; } .mvb-tb .tm { grid-column:1 / -1; } .mvb-tb .ct { font-size:0.8rem; color:#666; } .mvb-tb .ct::after { content:attr(data-u); } .mvb-tb .c1 { grid-column:1; }
-    .bh-card .mvb-x ~ .bh-days { margin-right:0; } .bh-card .mvb-x { top:auto; bottom:8px; }   /* 手機：✕ 放下面，星期按鈕才夠寬（按錯一天＝公休） */
+    .bh-optb { padding-left:0; }
     .bh-rg { gap:5px; } .bh-ed { padding:12px; } .bh-rg .hm { gap:2px; } .bh-rg .hm select { padding:0 3px; }
     .mvb-tools select { flex:1 1 100%; } .mvb-tools b { flex:1; text-align:center; }
   }
@@ -894,7 +896,7 @@
   <div id="sched-subview-hours">
     <p class="bo-lead">顧客看到的營業時間、能選的取餐時間都照這裡。</p>
     <details class="bo-help"><summary>說明</summary><div>
-      ・只有某幾天時間不同（例如星期六早點關）：按「＋ 有幾天時間不一樣」，點那幾天再改時間。<br>
+      ・只有某幾天時間不同（例如星期六早點關）：把那天點掉，下面會多一組，再改時間或選公休。<br>
       ・一天分兩段（例如中午休息）：按「＋ 再加一段」。<br>
       ・某一天臨時公休、提早關，請用「特殊營業時段」。<br>
       ・特殊菜單在月曆點到的日子（例如過年），營業時間照那份菜單，不在這張圖裡。
@@ -905,9 +907,10 @@
     <p class="bo-lead">顧客幾點到幾點可以訂<b>今天取餐</b>的單。訂明天以後的不受這裡限制。</p>
     <details class="bo-help"><summary>說明</summary><div>
       ・跟營業時間分開設，不會互相改到；顧客能選的取餐時間還是照營業時間。<br>
-      ・勾「不限制」＝那幾天隨時都能訂當天的（取餐時間仍照營業時間）。<br>
+      ・只有某幾天不一樣：把那天點掉，下面會多一組，再選要怎麼收。<br>
+      ・「整天都收」＝那幾天隨時都能訂當天的（取餐時間仍照營業時間）。<br>
       ・例：星期六設 00:00～12:45，顧客星期六 13:00 就不能訂當天的，但還是可以訂星期日的。<br>
-      ・「不收當天的單」＝那天照常營業，只是要提早預訂。整天休息請到「營業時間設定」設公休。<br>
+      ・「當天不收」＝那天照常營業，只是要提早預訂。整天休息請到「營業時間設定」設公休。<br>
       ・門市點餐（顧客在店裡掃碼）不受這裡限制。
     </div></details>
     <div id="sched-order-list"><div class="empty-hint">載入中...</div></div>
@@ -1651,7 +1654,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.47.0","b":102,"at":"2026-12-23","tablet":{"v":"1.46.0","b":101},"history":[{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]}]};
+const POS_VERSION_ = {"v":"1.49.0","b":104,"at":"2026-12-23","tablet":{"v":"1.48.0","b":103},"history":[{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -5536,18 +5539,19 @@ function hmSel_(val, call, label, dis) {
 }
 
 // ---- 12-23 營業時間設定、顧客下單時間：跟菜單時段同一種操作（老闆：「菜單時間設定可以接受，但是營業時間設定體驗感不好」）----
-// 整週圖在上面、下面直接點星期改時間、一次存。選到的星期＝照這組時間；哪一組都沒選到＝公休（下單時間＝不收當天的單）。推翻 12-22「條列＋改」和 (33a) 三選一
+// 整週圖在上面、下面直接點星期改時間、一次存。推翻 12-22「條列＋改」
+// 12-23 下午小改（老闆第一次操作：把星期六點掉就變成「不收當天的單」，看不懂；「體驗不夠直覺」）：每一天一定在某一組裡，點掉一天＝自動多一組照原本的設定，要自己選「公休／當天不收」才算；確認視窗講顧客會怎樣。推翻早上「哪一組都沒選到＝公休／不收」
 // k＝'h' 營業時間（後端 saveBusinessHours，SQL 111 business_hours_set）；k＝'o' 顧客下單時間（後端 saveOrderHours）。
 // 兩邊的「改到一半」和畫面 id 分開，不會互相蓋掉。下單時間只決定「現在能不能訂今天取餐的」，跟營業時間分開設（09-15 老闆定）
-// cards＝[{ days, all（不限制，只有下單時間）, ranges:[{start,end}], note }]，一天只會在一組裡（點到就從別組搬過來），一天兩段用「再加一段」
+// cards＝[{ days, all（整天都收，只有下單時間）, off（公休／當天不收）, ranges:[{start,end}], note, fresh（剛從哪一組點掉、還沒改過；接著點掉的放同一組）}]，一天只會在一組裡（點到就從別組搬過來），一天兩段用「再加一段」
 // base＝開始改的那一刻線上的樣子：存檔時拿它比對，別人中途改過就不會被整週蓋掉；重讀資料（例如存了特殊日期）也不能換掉它
 const BH_ = {
   h: { list: 'sched-hours-list', id: 'bh', off: '公休', rules: () => schedBusinessHours, cards: null, base: null, err: '', busy: false },
-  o: { list: 'sched-order-list', id: 'oh', off: '不收當天的單', rules: () => schedOrderHours, cards: null, base: null, err: '', busy: false },
+  o: { list: 'sched-order-list', id: 'oh', off: '當天不收', rules: () => schedOrderHours, cards: null, base: null, err: '', busy: false },
 };
 function bhOf_(rules, wd) { return rules.filter(r => Number(r.weekday) === wd).map(r => ({ start: String(r.start).slice(0, 5), end: String(r.end).slice(0, 5) })).sort((a, b) => a.start < b.start ? -1 : 1); }
 function bhAll_(k, rs) { return k === 'o' && rs.length === 1 && rs[0].start === '00:00' && rs[0].end >= '23:59'; }
-function bhText_(k, rs) { return !rs.length ? BH_[k].off : bhAll_(k, rs) ? '不限制' : rs.map(r => r.start + '～' + r.end).join('、'); }
+function bhText_(k, rs) { return !rs.length ? BH_[k].off : bhAll_(k, rs) ? '整天都收' : rs.map(r => r.start + '～' + r.end).join('、'); }
 function bhGroups_(k, list) {   // list：菜單時段頁看別間店時自己帶（12-23 修：v1.44.0 改參數時那頁漏改，選門市就讀取失敗）
   const g = [], rules = list || BH_[k].rules();
   WK_ORDER_.forEach(wd => { const rs = bhOf_(rules, wd), t = bhText_(k, rs), hit = g.find(x => x.t === t); if (hit) hit.days.push(wd); else g.push({ t, days: [wd], rs }); });
@@ -5555,7 +5559,7 @@ function bhGroups_(k, list) {   // list：菜單時段頁看別間店時自己�
 }
 function bhNorm_(l) { return l.map(r => ({ weekday: Number(r.weekday), start: String(r.start).slice(0, 5), end: String(r.end).slice(0, 5) })); }
 function bhDraft_(k) {   // 現在畫面上的樣子（整週）
-  return BH_[k].cards.flatMap(c => c.days.flatMap(d => (c.all ? [{ start: '00:00', end: '23:59' }] : c.ranges).map(r => ({ weekday: d, start: r.start, end: r.end }))));
+  return BH_[k].cards.flatMap(c => c.off ? [] : c.days.flatMap(d => (c.all ? [{ start: '00:00', end: '23:59' }] : c.ranges).map(r => ({ weekday: d, start: r.start, end: r.end }))));
 }
 function bhChanged_(k, a, b) { return WK_ORDER_.filter(wd => bhText_(k, bhOf_(a, wd)) !== bhText_(k, bhOf_(b, wd))); }   // 比整週結果，不比有幾組
 function bhDirty_(k) { const x = BH_[k]; return !!x.cards && bhChanged_(k, x.base, bhDraft_(k)).length > 0; }
@@ -5568,76 +5572,94 @@ function bhUsual_(k) {   // 平常最多天用的時間；下單時間都不限�
 function bhLoad_(k) {   // 線上的資料 → 卡片
   const x = BH_[k];
   x.base = bhNorm_(x.rules());
-  x.cards = bhGroups_(k).filter(g => g.rs.length).map(g => { const all = bhAll_(k, g.rs); return { days: g.days.slice(), all, ranges: all ? [bhUsual_(k)] : g.rs.map(r => ({ ...r })) }; });
-  if (!x.cards.length) x.cards = [{ days: [], all: false, ranges: [bhUsual_(k)] }];
+  x.cards = bhGroups_(k).map(g => { const all = bhAll_(k, g.rs), off = !g.rs.length; return { days: g.days.slice(), all, off, ranges: all || off ? [bhUsual_(k)] : g.rs.map(r => ({ ...r })) }; }).sort((a, b) => b.days.length - a.days.length);   // 最多天的放最上面
 }
 function bhRender_(k) { if (!BH_[k].cards || !bhDirty_(k) && !BH_[k].busy) bhLoad_(k); bhDraw_(k); }   // 重讀資料時：改到一半的留著
 function bhWkHtml_(k) {
   const x = BH_[k], rules = bhDraft_(k), ch = bhChanged_(k, x.base, rules);
   return wkHtml_(WK_ORDER_.map(wd => {
     const rs = bhOf_(rules, wd).filter(r => r.start < r.end);
-    return { label: '<span class="w">星期</span>' + SCHED_WEEKDAY_LABELS[wd], sub: rs.length ? '' : k === 'o' ? '不收當天' : '公休', off: !rs.length, now: ch.includes(wd), bars: rs.map(r => ({ s: wkMin_(r.start), e: bhAll_(k, [r]) ? 1440 : wkMin_(r.end), c: WK_BASE_ })) };
+    return { label: '<span class="w">星期</span>' + SCHED_WEEKDAY_LABELS[wd], sub: rs.length ? '' : BH_[k].off, off: !rs.length, now: ch.includes(wd), bars: rs.map(r => ({ s: wkMin_(r.start), e: bhAll_(k, [r]) ? 1440 : wkMin_(r.end), c: WK_BASE_ })) };
   }));
 }
 function bhDiff_(k) {   // [{ days, from, to, off }]：同樣改法的日子放一起
   const x = BH_[k], next = bhDraft_(k), g = [];
   bhChanged_(k, x.base, next).forEach(wd => {
     const from = bhText_(k, bhOf_(x.base, wd)), rs = bhOf_(next, wd), to = bhText_(k, rs), hit = g.find(y => y.from === from && y.to === to);
-    if (hit) hit.days.push(wd); else g.push({ days: [wd], from, to, off: !rs.length });
+    if (hit) hit.days.push(wd); else g.push({ days: [wd], from, to, rs, off: !rs.length });
   });
   return g;
 }
 function bhCardErr_(c) {   // 沒選星期的那組不會存，不用擋
-  if (c.all || !c.days.length) return '';
+  if (c.all || c.off || !c.days.length) return '';
   if (c.ranges.some(r => r.start >= r.end)) return '開始時間要早於結束時間';
   const l = c.ranges.slice().sort((a, b) => a.start < b.start ? -1 : 1);
   return l.some((r, i) => i && r.start < l[i - 1].end) ? '兩段時間重疊了' : '';
 }
+function bhMain_(x) { return x.cards.slice().sort((a, b) => b.days.length - a.days.length)[0]; }   // 最多天的那組＝「其他天」
 function bhCardHtml_(k, c, i) {
-  const x = BH_[k], a = "'" + k + "'," + i, err = bhCardErr_(c);
-  const days = '<div class="bh-days">' + WK_ORDER_.map(d => '<button type="button" class="' + (c.days.includes(d) ? 'on' : '') + '" aria-pressed="' + c.days.includes(d) + '" aria-label="星期' + SCHED_WEEKDAY_LABELS[d] + '" onclick="bhDay_(' + a + ',' + d + ')">' + SCHED_WEEKDAY_LABELS[d] + '</button>').join('') + '</div>';
-  const rg = c.all ? '' : c.ranges.map((r, n) => '<div class="bh-rg">' + hmSel_(r.start, 'bhTime_.bind(null,' + a + ',' + n + ',&quot;start&quot;)', '開始') + '<span>～</span>' + hmSel_(r.end, 'bhTime_.bind(null,' + a + ',' + n + ',&quot;end&quot;)', '結束')
+  const x = BH_[k], a = "'" + k + "'," + i, err = bhCardErr_(c), m = c.off ? 'off' : c.all ? 'all' : 'time', L = SCHED_WEEKDAY_LABELS;
+  const days = '<div class="bh-days">' + WK_ORDER_.map(d => '<button type="button" class="' + (c.days.includes(d) ? 'on' : '') + '" aria-pressed="' + c.days.includes(d) + '" aria-label="星期' + L[d] + '" onclick="bhDay_(' + a + ',' + d + ')">' + L[d] + '</button>').join('') + '</div>';
+  const rg = '<div class="bh-optb">' + c.ranges.map((r, n) => '<div class="bh-rg">' + hmSel_(r.start, 'bhTime_.bind(null,' + a + ',' + n + ',&quot;start&quot;)', '開始') + '<span>～</span>' + hmSel_(r.end, 'bhTime_.bind(null,' + a + ',' + n + ',&quot;end&quot;)', '結束')
     + (c.ranges.length > 1 ? '<button type="button" class="cal-btn txt" style="width:36px;padding:0;" onclick="bhSegDel_(' + a + ',' + n + ')" aria-label="刪掉這段">✕</button>' : '') + '</div>').join('')
-    + '<button type="button" class="cal-btn txt" style="padding-left:0;" onclick="bhSegAdd_(' + a + ')">＋ 再加一段（一天分兩段）</button>';
-  return '<div class="mvb-slot bh-card' + (err ? ' bad' : '') + '">' + (x.cards.length > 1 ? '<button type="button" class="mvb-x" onclick="bhCardDel_(' + a + ')" aria-label="刪掉這組時間">✕</button>' : '') + days
-    + (k === 'o' ? '<label class="mvb-chk" style="min-height:44px;align-items:center;"><input type="checkbox" style="margin:0;" ' + (c.all ? 'checked' : '') + ' onchange="bhAllSet_(' + a + ',this.checked)"><span>不限制（取餐時間仍照營業時間）</span></label>' : '<div style="height:12px;"></div>') + rg
-    + (err ? '<div class="mvb-err">' + err + '</div>' : c.note ? '<div class="bh-note">' + escapeHtml(c.note) + '</div>' : !c.days.length ? '<div class="bh-note">這組還沒選星期，不會存</div>' : '') + '</div>';
+    + '<button type="button" class="cal-btn txt" style="padding-left:0;" onclick="bhSegAdd_(' + a + ')">＋ 再加一段（一天分兩段）</button></div>';
+  const opts = (k === 'o' ? [['all', '整天都收'], ['time', '只收這段時間'], ['off', '當天不收，只收提早預訂的']] : [['time', '營業'], ['off', '公休']])
+    .map(o => '<label class="bh-opt' + (o[0] === m ? ' on' : '') + '"><input type="radio" name="' + x.id + '-m' + i + '"' + (o[0] === m ? ' checked' : '') + ' onchange="bhMode_(' + a + ',\'' + o[0] + '\')"><span>' + o[1] + '</span></label>' + (o[0] === 'time' && m === 'time' ? rg : '')).join('');
+  const del = c !== bhMain_(x);   // 最多天的那組不能刪，按錯會把平日整批改掉
+  const note = c.note || (!c.days.length ? '點上面的星期，選哪幾天不一樣' : c.fresh ? '現在還跟原本一樣，' + (k === 'o' ? '選要怎麼收' : '改時間或選公休') : '');
+  return '<div class="mvb-slot bh-card' + (err ? ' bad' : '') + '">' + (del ? '<button type="button" class="mvb-x" onclick="bhCardDel_(' + a + ')" aria-label="刪掉這組，改成跟其他天一樣">✕</button>' : '')
+    + '<div class="bh-ttl">' + (c.days.length ? wkDaysText_(c.days) : '還沒選星期') + '</div>' + days
+    + (err ? '<div class="mvb-err">' + err + '</div>' : note ? '<div class="bh-note">' + escapeHtml(note) + '</div>' : '') + (c.days.length ? opts : '') + '</div>';
 }
 function bhDraw_(k) {
   const x = BH_[k], df = bhDiff_(k), bad = x.cards.some(bhCardErr_), a = "'" + k + "'", dis = x.busy ? ' disabled' : '';
   document.getElementById(x.list).innerHTML = (k === 'o' && schedConfig.allowSameDayOrder === false ? '<div class="cal-card" style="font-size:0.88rem;">⚠ 這間店沒有勾「開放當天訂購」（在「自取取餐設定」），顧客現在都不能訂今天取餐的，這裡設了也沒有作用。</div>' : '')
     + '<div class="cal-card"><div id="' + x.id + '-wk">' + bhWkHtml_(k) + '</div>'
     + (df.length ? '<div class="bh-df" id="' + x.id + '-df" role="status"><b>改好會變這樣（還沒儲存）</b>' + df.map(g => '<div' + (g.off ? ' class="off"' : '') + '>' + wkDaysText_(g.days) + '：' + escapeHtml(g.from + ' → ' + g.to) + '</div>').join('') + '</div>' : '')
-    + '<p class="bo-lead" style="margin:10px 0 12px;">選到的星期照這個時間' + (k === 'o' ? '收當天的單，沒選到的星期＝不收當天的單。' : '營業，沒選到的星期＝公休。') + '</p>'
+    + '<p class="bo-lead" style="margin:10px 0 12px;">有哪天不一樣，就把那天點掉，下面會多一組讓您另外設。</p>'
     + x.cards.map((c, i) => bhCardHtml_(k, c, i)).join('')
     + '<button type="button" class="mc-add-btn" style="min-height:42px;" onclick="bhCardAdd_(' + a + ')">＋ 有幾天時間不一樣</button></div>'
     + '<div class="pl-bar" style="flex-wrap:wrap;"><button type="button" class="cal-btn pri" onclick="bhSave_(' + a + ')"' + (!df.length || bad || x.busy ? ' disabled' : '') + '>儲存</button>'
-    + (df.length || bad || x.cards.some(c => !c.days.length) && x.cards.length > 1 ? '<button type="button" class="cal-btn" onclick="bhCancel_(' + a + ')"' + dis + '>取消</button>' : '')
+    + (df.length || bad || x.cards.length !== bhGroups_(k, x.base).length ? '<button type="button" class="cal-btn" onclick="bhCancel_(' + a + ')"' + dis + '>取消</button>' : '')
     + '<span class="mvb-err" id="' + x.id + '-err" role="alert" style="margin:0;">' + escapeHtml(x.err || (bad ? '時間有錯，看紅框那組' : '')) + '</span></div>';
 }
 // 每個動作都從這裡走：存到一半不能改；改了就把上一次的錯誤和「搬過來」的提示清掉
 function bhDo_(k, fn) { const x = BH_[k]; if (!x.busy) { x.err = ''; x.cards.forEach(c => { delete c.note; }); fn(x); } bhDraw_(k); }
 function bhDay_(k, i, d) {
   bhDo_(k, x => {
-    const c = x.cards[i];
-    if (c.days.includes(d)) { c.days = c.days.filter(y => y !== d); return; }
+    const c = x.cards[i], nm = '星期' + SCHED_WEEKDAY_LABELS[d];
+    if (c.days.includes(d)) {
+      if (c.days.length === 1) { c.note = '這組只有' + nm + (c === bhMain_(x) ? '。要換到別組，請在那一組點「' + nm.slice(2) + '」' : '。要改成跟其他天一樣，按右上角 ✕'); return; }
+      c.days = c.days.filter(y => y !== d);
+      const n = x.cards.find(y => y.fresh === c);
+      if (n) n.days = n.days.concat(d);
+      else x.cards.splice(i + 1, 0, { days: [d], all: c.all, off: c.off, ranges: c.ranges.map(r => ({ ...r })), fresh: c });
+      return;
+    }
     const from = x.cards.find(y => y.days.includes(d));
-    if (from) { from.days = from.days.filter(y => y !== d); c.note = '星期' + SCHED_WEEKDAY_LABELS[d] + ' 從另一組移過來了'; }
-    c.days = c.days.concat(d);
+    if (from) { from.days = from.days.filter(y => y !== d); if (!from.days.length) x.cards = x.cards.filter(y => y !== from); c.note = nm + ' 改成跟這組一樣'; }
+    c.days = c.days.concat(d); bhUsed_(x, c);
   });
 }
-function bhTime_(k, i, n, f, v) { bhDo_(k, x => { x.cards[i].ranges[n][f] = v; }); }
-function bhAllSet_(k, i, on) { bhDo_(k, x => { x.cards[i].all = on; }); }
+function bhUsed_(x, c) { c.fresh = null; x.cards.forEach(y => { if (y.fresh === c) y.fresh = null; }); }   // 這組改過了：之後再點掉的星期另外開一組
+function bhTime_(k, i, n, f, v) { bhDo_(k, x => { x.cards[i].ranges[n][f] = v; bhUsed_(x, x.cards[i]); }); }
+function bhMode_(k, i, m) { bhDo_(k, x => { const c = x.cards[i]; c.all = m === 'all'; c.off = m === 'off'; bhUsed_(x, c); }); }
 function bhSegAdd_(k, i) {
   bhDo_(k, x => {
-    const l = x.cards[i].ranges, end = Math.max(...l.map(r => wkMin_(r.end)));
+    bhUsed_(x, x.cards[i]); const l = x.cards[i].ranges, end = Math.max(...l.map(r => wkMin_(r.end)));
     if (end > 1380) { x.cards[i].note = '上一段已經到 ' + wkHm_(end) + '，後面沒有時間再加；先把上一段改短'; return; }
     const s = Math.min(Math.ceil(end / 5) * 5 + 120, 1380); l.push({ start: wkHm_(s), end: wkHm_(Math.min(s + 120, 1435)) });
   });
 }
-function bhSegDel_(k, i, n) { bhDo_(k, x => { x.cards[i].ranges.splice(n, 1); }); }
-function bhCardAdd_(k) { bhDo_(k, x => { x.cards.push({ days: [], all: false, ranges: [bhUsual_(k)] }); }); }
-function bhCardDel_(k, i) { bhDo_(k, x => { x.cards.splice(i, 1); }); }
+function bhSegDel_(k, i, n) { bhDo_(k, x => { x.cards[i].ranges.splice(n, 1); bhUsed_(x, x.cards[i]); }); }
+function bhCardAdd_(k) { bhDo_(k, x => { if (!x.cards.some(c => !c.days.length)) x.cards.push({ days: [], all: false, off: false, ranges: [bhUsual_(k)] }); }); }
+function bhCardDel_(k, i) {   // 刪掉一組：那幾天改成跟最多天的那組一樣（不會變公休）
+  bhDo_(k, x => {
+    const c = x.cards[i], to = bhMain_(x); if (c === to) return;
+    if (c.days.length) { to.days = to.days.concat(c.days); to.note = wkDaysText_(c.days) + ' 改成跟這組一樣'; bhUsed_(x, to); }
+    x.cards.splice(i, 1);
+  });
+}
 function bhCancel_(k) { if (BH_[k].busy || bhDirty_(k) && !confirm('剛剛改的還沒儲存，要放棄嗎？')) return; BH_[k].err = ''; bhLoad_(k); bhDraw_(k); }
 window.addEventListener('beforeunload', e => { if (bhDirty_('h') || bhDirty_('o')) { e.preventDefault(); e.returnValue = ''; } });   // 改到一半按到重新整理：先問
 // 營業時間改短、改公休：先查那幾天已經收的預約單，存之前就講清楚
@@ -5654,28 +5676,36 @@ function bhLostOrders_(next) {
     return lost.length ? schedDayMd_(x.ymd) + ' 已經有 ' + lost.length + ' 張（' + lost.slice(0, 4).map(o => String(o.pickupTime).slice(0, 5)).join('、') + (lost.length > 4 ? '…' : '') + '）' : '';
   }).catch(() => schedDayMd_(x.ymd) + ' 的預約單查不到，請自己確認'))).then(l => l.filter(Boolean));
 }
-// 下單時間改成「不收當天的單」：存之前講清楚會怎樣（只講這次改到的日子）
+// 確認視窗的白話：講顧客會怎樣（畫面上「原本 → 改成」和分組照樣用 bhText_）。點餐頁到了結束那一刻就不能訂，所以寫「13:00 起」
+function bhSay_(k, g) {
+  const d = wkDaysText_(g.days), t = bhText_(k, g.rs), r = g.rs[0];
+  const say = k === 'h' ? (g.off ? '公休，顧客線上不能選' + (g.days.length > 1 ? '這幾天' : '這天') + '取餐' : t + ' 營業')
+    : g.off ? '當天不收單，只收提早預訂的' : bhAll_(k, g.rs) ? '整天都可以訂當天取餐的單'
+      : g.rs.length === 1 && r.start === '00:00' ? r.end + ' 前可以訂當天取餐的單，' + r.end + ' 起不能訂' : '只有 ' + t + ' 可以訂當天取餐的單';
+  return (g.off ? '⚠ ' : '') + d + '：' + say + '\n　（原本：' + g.from + '）';
+}
+// 下單時間改短、改成當天不收：存之前講清楚會怎樣（只講這次改到的日子）
 function ohNotes_(next, changed) {
-  const off = changed.filter(wd => !bhOf_(next, wd).length); if (!off.length) return '';
-  const adv = c => { const n = Number(schedConfig.maxAdvanceDays); return Number.isFinite(n) ? n : c; }, max = adv(1), out = [wkDaysText_(off) + ' 顧客只能提早預訂，當天不能訂；已經收的單不受影響。'];
-  const stuck = off.filter(wd => bhOf_(schedBusinessHours, wd).length && !Array.from({ length: Math.min(max, 7) }, (_, i) => (wd + i + 1) % 7).some(d => bhOf_(schedBusinessHours, d).length));
-  if (stuck.length) out.push('⚠ ' + wkDaysText_(stuck) + '：接下來 ' + max + ' 天都公休，顧客那天完全沒有日期可以選。');
+  const off = changed.filter(wd => !bhOf_(next, wd).length), lim = changed.filter(wd => !bhAll_('o', bhOf_(next, wd))); if (!lim.length) return '';
+  const n = Number(schedConfig.maxAdvanceDays), max = Number.isFinite(n) ? n : 1, out = [];
+  const stuck = lim.filter(wd => bhOf_(schedBusinessHours, wd).length && !Array.from({ length: Math.min(max, 7) }, (_, i) => (wd + i + 1) % 7).some(d => bhOf_(schedBusinessHours, d).length));
+  if (stuck.length) out.push('⚠ ' + wkDaysText_(stuck) + '：' + (max < 1 ? '這間店沒有開放提早預訂' : '接下來 ' + max + ' 天都公休') + '，不收當天的單時，顧客完全沒有日期可以選。');
   const mv = schedSpecialDates.filter(x => !x.closed && x.note === '特殊菜單營業' && x.date >= schedTodayTp_() && off.includes(new Date(x.date + 'T00:00:00Z').getUTCDay()));
   if (mv.length) out.push('⚠ ' + mv.slice(0, 4).map(x => schedDayMd_(x.date)).join('、') + (mv.length > 4 ? '…' : '') + ' 是特殊菜單的日子，照樣會收當天的單。');
-  return '\n\n' + out.join('\n');
+  return out.length ? '\n\n' + out.join('\n') : '';
 }
 function bhSave_(k) {
   const x = BH_[k]; if (x.busy || !x.cards || x.cards.some(bhCardErr_)) return;
   const next = bhNorm_(bhDraft_(k)), base = x.base, df = bhDiff_(k), changed = bhChanged_(k, base, next);
   if (!df.length) return;
   x.busy = true; x.err = '';
-  const click = boLastClick_, rows = df.map(g => (g.off ? '⚠ ' : '') + wkDaysText_(g.days) + '：' + g.from + ' → ' + g.to).join('\n'), offs = changed.filter(wd => !bhOf_(next, wd).length);
+  const click = boLastClick_, rows = df.map(g => bhSay_(k, g)).join('\n') + (changed.length < 7 ? '\n其他天不變。' : '');
   const done = err => { x.busy = false; x.err = err || ''; bhDraw_(k); };
   const reset = err => { bhLoad_(k); done(err); };   // 換成線上最新的
   bhDraw_(k);
   (k === 'h' ? bhLostOrders_(next) : Promise.resolve([])).then(lost => {
-    if (!confirm(k === 'o' ? '顧客下單時間改成：\n\n' + rows + ohNotes_(next, changed) + '\n\n顧客重新打開點餐頁後生效，確定嗎？'
-      : '營業時間改成：\n\n' + rows + (offs.length ? '\n\n⚠ ' + wkDaysText_(offs) + ' 改成公休，顧客線上不能選那幾天取餐。' : '') + (lost.length ? '\n\n⚠ 不在新時間內的預約單：\n' + lost.join('\n') + '\n這些單不會自動取消，要另外處理。' : '') + '\n\n存了馬上生效，確定嗎？')) { done(); return null; }
+    if (!confirm(k === 'o' ? '顧客下單時間改成：\n\n' + rows + ohNotes_(next, changed) + '\n\n已經收的單不受影響。顧客重新打開點餐頁後生效，確定嗎？'
+      : '營業時間改成：\n\n' + rows + (lost.length ? '\n\n⚠ 不在新時間內的預約單：\n' + lost.join('\n') + '\n這些單不會自動取消，要另外處理。' : '') + '\n\n存了馬上生效，確定嗎？')) { done(); return null; }
     boLastClick_ = click ? { btn: click.btn, at: Date.now() } : null;   // 查預約單花了時間，讓「處理中…／已儲存」照樣出現
     return apiPost({ action: k === 'o' ? 'saveOrderHours' : 'saveBusinessHours', storeId: SCHED_STORE_ID, rules: next, expect: base }).catch(() => null).then(d => {
       const ok = !!d && d.status === 'ok', msg = (d && d.message) || (d ? '沒有儲存成功，請再試一次' : '網路異常，沒有儲存成功，請再試一次');
