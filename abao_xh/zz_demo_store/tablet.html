@@ -574,6 +574,8 @@
       </div>
       <div class="revenue-num"><span id="revenue-total">$0</span></div>
       <div class="meta" id="revenue-count">今日 0 筆已付款訂單</div>
+      <!-- 12-23 老闆「兩邊都加」：跟後台當日營收同一顆；放金額下面、不放「今天」旁邊（免得誤按）；要店長 PIN -->
+      <button type="button" class="btn btn-secondary" style="margin-top:8px;padding:8px 14px;font-size:0.9rem;" onclick="revenueOpenReport_()">📊 看報表</button>
     </section>
 
     <!-- 12-19 (30r) 老闆「照建議 拿掉」：「即將取餐提醒 準備中」佔位卡拿掉（確認接單紅條＋📅 預約單提示條已涵蓋，都是取餐前 15 分鐘；30 分鐘夠不夠 1/1 開幕後再看） -->
@@ -893,7 +895,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.45.0","b":100};
+const POS_VERSION_ = {"v":"1.46.0","b":101};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1141,7 +1143,7 @@ function loadRevenue() {
     apiGet({ action: 'todayRevenue', storeId: STORE_ID }).then(data => {
       if (data.status !== 'ok') return;
       document.getElementById('revenue-total').textContent = `$${data.total}`;
-      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單`;
+      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單（不含外送平台）`;
     });
     return;
   }
@@ -1160,6 +1162,20 @@ function loadRevenue() {
 }
 function revenueToday_() { const inp = document.getElementById('revenue-date'); if (inp) { inp.value = todayYmd_(); inp.dataset.auto = '1'; } loadRevenue(); }
 
+// 12-23 當日營收「📊 看報表」：PIN 過了才開 POS管理的報表，日期＝當日營收選的那天（沒填＝今天）；按 ← 或關掉直接回上下架管理
+let rptFromRev_ = false;
+function revenueOpenReport_() {
+  withPosPerm_('reportView', '查看報表', () => {
+    const inp = document.getElementById('revenue-date'), day = (inp && inp.value) || '';
+    openPosManageOverlay();
+    rptFromRev_ = true; rptOpened_ = true; rptTab_('sales');
+    // 報表會照上次按的快選重算日期 → 今天就選「今天」；別天先清掉快選再填那天，免得被蓋掉
+    const isToday = !day || day === todayYmd_();
+    document.querySelectorAll('#pmg-sub-report .rpt-presets button').forEach(b => b.classList.toggle('active', isToday && b.dataset.p === 'today'));
+    if (!isToday) { document.getElementById('rpt-from').value = day; document.getElementById('rpt-to').value = day; }
+    pmgOpen_('report');
+  });
+}
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
 // 12-19 (6c) 揪團的單：後端有帶 group（團主名字，可能空字串）才標；沒帶＝不是揪團單
@@ -1676,6 +1692,7 @@ function closePosManageOverlay() {
   // 看過報表再關掉 POS管理：數字清掉、店長 PIN 的 5 分鐘免輸入也收回（原本只有「2 分鐘沒人碰」自動關才收回，店長自己按關閉的話夥伴 5 分鐘內點報表不用 PIN）
   if (rptVisited_) { rptVisited_ = false; rptClear_(); const m = document.getElementById('rpt-msg'); if (m) m.textContent = ''; posPermSession_ = null; }
   document.getElementById('pos-manage-overlay').classList.remove('open');
+  if (rptFromRev_) { rptFromRev_ = false; rptOpened_ = false; }   // 12-23 從當日營收進來的：下次從 POS管理開報表回到今天
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
 const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務', pagers: '取餐器' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
@@ -2294,7 +2311,7 @@ async function prnTest_() {
   prnRenderStatus_();
   alert(ok ? '測試單已送出，請看出單機有沒有印出來' : '測試單送出失敗：請確認出單機電源、紙捲、' + (prnCfg_() && prnCfg_().mode === 'net' ? '網路線與 IP' : '藍牙'));
 }
-function posManageBack_() { if (pmgCurrent_) pmgOpen_(null); else closePosManageOverlay(); }
+function posManageBack_() { if (pmgCurrent_ && !(rptFromRev_ && pmgCurrent_ === 'report')) pmgOpen_(null); else closePosManageOverlay(); }   // 12-23 從當日營收進報表：← 直接回上下架管理
 function escapeHtml_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // 今天開帳狀態(按鈕格最上方)：看開關帳記錄今天最新一筆；記錄要權限才看得到時不顯示細節
 function renderPmgToday_(logs) {
