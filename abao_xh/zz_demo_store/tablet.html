@@ -893,7 +893,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.43.1","b":98};
+const POS_VERSION_ = {"v":"1.45.0","b":100};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2335,7 +2335,7 @@ function loadPmgCfgStatus_() {
       <div class="pmg-kv">
         <div>菜單</div><div>${d.menuPublishedAt ? pmgFmtTime_(d.menuPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
         <div>優惠／會員相關</div><div>${d.promoPublishedAt ? pmgFmtTime_(d.promoPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
-        <div>這台平板</div><div>${mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
+        <div>這台平板</div><div>${posAnyStale_() ? '<span style="color:#a32d2d;">⚠️ ' + posStaleNames_() + '沒讀到最新的，空檔時會自動再試</span>' : mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
         ${posVerText_() ? `<div>程式版本</div><div>${escapeHtml_(posVerText_())}</div>` : ''}
         ${posDeviceToken_() ? `<div>平板名字</div><div><span id="pmg-dev-label" style="color:var(--muted);">讀取中…</span> <button type="button" class="btn" style="padding:4px 12px;font-size:0.8rem;margin-left:6px;border:1px solid #bbb;background:#fff;" onclick="renamePosDevice_()">改名</button></div>` : ''}
       </div>
@@ -2817,28 +2817,63 @@ function applyPromoSettings_(data) {
   POINT_REDEMPTION_CATALOG = (data.pointGifts || []).filter(g => g.status !== '停用' && isPromoInPeriod_(promoByName_[g.voucherType])).map(g => ({ points: g.points, voucherType: g.voucherType }));
 }
 
-// 斷網/API異常時退回localStorage上次成功抓到的快取，比照loadMenuCmsData同一套寫法
-const PROMO_SETTINGS_CACHE_KEY = 'abao_pos_promo_settings_cache_v1';
-function loadPromoSettings() {
-  return apiGet({ action: 'promoSettings' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('promoSettings回傳格式異常');
-    applyPromoSettings_(resp);
-    try { localStorage.setItem(PROMO_SETTINGS_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('優惠券設定雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(PROMO_SETTINGS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        applyPromoSettings_(cached);
-        console.warn('已改用本地快取的優惠券設定(可能不是最新版本)');
-        return true;
-      }
-    } catch (e2) {}
-    console.error('優惠券設定完全無法取得(雲端+本地快取皆失敗)，優惠券/集點兌換功能將無法使用');
-    return false;
-  });
+// ---- 12-22 (31e-2) 菜單、優惠、飲品升級、會員分級：讀雲端，讀不到退回這台平板上次存的 ----
+//   每間店分開存（原本四間共用一份，換過店的平板會拿到別間店的菜單和價錢）；哪幾份不是最新記在 posStale_，
+//   畫面跳黃條、空檔時自動補讀（softRefreshPosConfig_）；不擋點餐和結帳（10-13 老闆定）
+const POS_CACHE_ = {
+  menu: { old: 'abao_pos_menu_cms_cache_v1', name: '菜單', q: { action: 'menuCmsData', pl: 1 }, apply: r => applyMenuCmsData_(r) },   // 11-23 pl=1：一起拿出單簡稱（斷網自己出單用）
+  promo: { old: 'abao_pos_promo_settings_cache_v1', name: '優惠', q: { action: 'promoSettings' }, apply: r => applyPromoSettings_(r) },
+  drink: { old: 'abao_pos_drink_upgrade_cache_v1', name: '飲品升級', q: { action: 'drinkUpgradeRules' }, apply: r => { DRINK_UPGRADE_RULES = r.rules.filter(x => x.status !== '停用'); } },
+  tiers: { old: 'abao_pos_member_tiers_cache_v1', name: '會員分級', q: { action: 'memberTierData' }, apply: r => { applyMemberTiers_(r); renderPosCart(); } },
+};
+const posStale_ = {}, posAt_ = {}, posSig_ = {};   // 不是最新的／現在用的這份是幾點讀的（0＝不知道）／內容（比對有沒有變）
+let posRetryAt_ = 0;   // 補讀失敗後，最快幾點再試
+function posAnyStale_() { return Object.keys(posStale_).length > 0; }
+function posSigOf_(r) { const { _t, _at, ...d } = r; return JSON.stringify(d); }
+// 舊的共用那份只有在「這台只開過這間店」時才拿來用（剛換新版就斷網也有菜單）；開過別間店＝不知道是誰的，不用
+function posOnlyThisStore_() {
+  const l = []; for (let i = 0; i < localStorage.length; i++) { const m = /^abao_(?:store_profile|pos_device)_(.+)$/.exec(localStorage.key(i) || ''); if (m) l.push(m[1]); }
+  return l.length > 0 && l.every(x => x === STORE_ID);
 }
+function posCacheRead_(k) {
+  try {
+    const c = JSON.parse(localStorage.getItem(POS_CACHE_[k].old + '_' + STORE_ID) || (posOnlyThisStore_() && localStorage.getItem(POS_CACHE_[k].old)) || 'null');
+    return c && c.status === 'ok' ? c : null;
+  } catch (e) { return null; }
+}
+function posFetch_(k) { return apiGet(POS_CACHE_[k].q).then(r => { if (!r || r.status !== 'ok') throw new Error(POS_CACHE_[k].name + '回傳格式異常'); return r; }); }
+function posUse_(k, r, at) {   // 套用一份；回傳內容有沒有變
+  const sig = posSigOf_(r), changed = posSig_[k] !== sig;
+  POS_CACHE_[k].apply(r);
+  posSig_[k] = sig; posAt_[k] = at;
+  return changed;
+}
+function posCommit_(k, r) {   // 雲端剛讀到的：套用、存起來、拿掉「不是最新」
+  const at = Date.now(), sig = posSigOf_(r), changed = posUse_(k, r, at);
+  try { localStorage.setItem(POS_CACHE_[k].old + '_' + STORE_ID, JSON.stringify({ ...JSON.parse(sig), _at: at })); } catch (e) {}
+  delete posStale_[k];
+  return changed;
+}
+function posLoad_(k) {
+  return posFetch_(k).then(r => { posCommit_(k, r); return true; }).catch(err => {
+    console.warn(POS_CACHE_[k].name + '雲端讀取失敗，改用平板存的', err);
+    posStale_[k] = true;
+    if (posSig_[k] !== undefined) return true;   // 開機後才失敗：照用現在這份
+    const c = posCacheRead_(k);
+    if (!c) { console.error(POS_CACHE_[k].name + '完全讀不到（雲端和平板都沒有）'); return false; }
+    try { posUse_(k, c, Number(c._at) || 0); return true; } catch (e) { return false; }
+  }).then(ok => { cfgBanner_(); return ok; });
+}
+function posAtText_(k) {   // 「12/22 14:05」；升級前存的沒有記時間＝空白
+  if (!posAt_[k]) return '';
+  const d = new Date(posAt_[k] + 8 * 3600000), p = n => String(n).padStart(2, '0');
+  return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+// 開機先問一次版本，資料讀完再問一次：中間剛好有人發布也補得到（不帶平板通行證，免得蓋掉這台的出單方式紀錄）
+const cfgBootVer_ = NEW_API_ ? netFetch_(ORDER_BACKEND_URL, { method: 'POST', cache: 'no-store', body: JSON.stringify({ action: 'cfgVersion', storeId: STORE_ID, appKey: APP_KEY, readVia: 'post' }) }, 20000)
+  .then(r => r.json()).then(d => d && d.status === 'ok' ? d.ver : null).catch(() => null) : Promise.resolve(null);
+
+function loadPromoSettings() { return posLoad_('promo'); }
 const promoSettingsReady = loadPromoSettings();
 const posPermissionsReady = loadPosPermissions();   // POS權限設定(2026-09-25)
 checkPosDevice_();   // 平板啟用(2026-09-29)
@@ -2846,51 +2881,16 @@ checkPosDevice_();   // 平板啟用(2026-09-29)
 // 飲品升級規則(2026-09-13新增)：來源分類→目標品項＋加價金額，取代原本店員自己輸入加價金額、
 // 品項不會真的換成目標飲品的舊做法(見applyDrinkUpgrade)
 let DRINK_UPGRADE_RULES = [];
-const DRINK_UPGRADE_CACHE_KEY = 'abao_pos_drink_upgrade_cache_v1';
-function loadDrinkUpgradeRules() {
-  return apiGet({ action: 'drinkUpgradeRules' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('drinkUpgradeRules回傳格式異常');
-    DRINK_UPGRADE_RULES = resp.rules.filter(r => r.status !== '停用');
-    try { localStorage.setItem(DRINK_UPGRADE_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('飲品升級規則雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(DRINK_UPGRADE_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        DRINK_UPGRADE_RULES = cached.rules.filter(r => r.status !== '停用');
-        return true;
-      }
-    } catch (e2) {}
-    DRINK_UPGRADE_RULES = [];
-    return false;
-  });
-}
+function loadDrinkUpgradeRules() { return posLoad_('drink'); }
 const drinkUpgradeRulesReady = loadDrinkUpgradeRules();
 
 // 會員等級(2026-09-25新增)：等級權益(滿額折/指定飲品買一送一)與點數倍率改讀後台「會員分級」，讀不到用本地快取
 let MEMBER_TIERS = [];
-const MEMBER_TIERS_CACHE_KEY = 'abao_pos_member_tiers_cache_v1';
 function applyMemberTiers_(resp) {
   MEMBER_TIERS = (resp.tiers || []).slice().sort((a, b) => a.order - b.order);
   MEMBER_TIERS.forEach(t => { MEMBER_TIER_MULTIPLIER[t.name] = t.multiplier || 1; });
 }
-function loadMemberTiers() {
-  return apiGet({ action: 'memberTierData' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('memberTierData回傳格式異常');
-    applyMemberTiers_(resp);
-    try { localStorage.setItem(MEMBER_TIERS_CACHE_KEY, JSON.stringify({ status: 'ok', tiers: resp.tiers })); } catch (e) {}
-    renderPosCart();
-    return true;
-  }).catch(err => {
-    console.warn('會員分級雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(MEMBER_TIERS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') { applyMemberTiers_(cached); return true; }
-    } catch (e2) {}
-    return false;
-  });
-}
+function loadMemberTiers() { return posLoad_('tiers'); }
 const memberTiersReady = loadMemberTiers();
 
 // 會員等級權益：跟後端computeTierPerks_同一套算法(改一邊要改另一邊)——
@@ -4116,8 +4116,7 @@ function comboOnlyGroupsFor(cat, itemName) {
 // COMBO_MAIN_SAUCE_MAP疊加邏輯——後端已經用這份疊加邏輯把每個品項的完整掛載清單算好存進ITEM_GROUPS_MAP，
 // 前端只要查表，不用再重算。combo_drink(套餐飲料)原本用buildComboDrinkOptions()即時算「飲料原價-25」，
 // 老闆定案改成雲端維護的固定清單，讀回來後在rebuildDrinkComboDerivedData_()裡重建COMBO_DRINK_PRICES。
-// 斷網/API異常時退回localStorage上次成功抓到的快取，避免整個POS功能打不開；兩者都失敗才是真的沒有菜單資料。
-const MENU_CMS_CACHE_KEY = 'abao_pos_menu_cms_cache_v1';
+// 斷網／讀不到時退回平板上次存的（見上面 POS_CACHE_）；兩者都沒有才是真的沒有菜單資料。
 let ITEM_GROUPS_MAP = {};
 let ITEM_MAX_SELECT_MAP = {};
 let POS_SINGLE_CATS_ = [], POS_DRINK_CATS_ = [];   // 12-09 SQL 86：平板「單品」「飲品」大標籤底下的分類
@@ -4186,26 +4185,7 @@ function applyMenuCmsData_(data) {
   rebuildDrinkComboDerivedData_();
 }
 
-function loadMenuCmsData() {
-  return apiGet({ action: 'menuCmsData', pl: 1 }).then(resp => {   // 11-23 pl=1：一起拿出單簡稱（斷網自己出單用）
-    if (!resp || resp.status !== 'ok') throw new Error('menuCmsData回傳格式異常');
-    applyMenuCmsData_(resp);
-    try { localStorage.setItem(MENU_CMS_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('菜單資料雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(MENU_CMS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        applyMenuCmsData_(cached);
-        console.warn('已改用本地快取的菜單資料(可能不是最新版本)');
-        return true;
-      }
-    } catch (e2) {}
-    console.error('菜單資料完全無法取得(雲端+本地快取皆失敗)，POS功能菜單將無法顯示');
-    return false;
-  });
-}
+function loadMenuCmsData() { return posLoad_('menu'); }
 
 // 頁面一載入就先發起抓取，不等進畫面才要（等網路會太慢）
 const menuCmsDataReady = loadMenuCmsData();
@@ -4498,6 +4478,16 @@ function renderPosMenu() {
   discountBtn.onclick = () => goToPosDiscountCategory();
   topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
+  const noMenu = !!posStale_.menu && !Object.keys(CATALOG_ALL_ || {}).length;   // 12-22 (31e-2)
+  if (noMenu) {
+    const again = document.createElement('button');
+    again.id = 'pos-cat-btn-retry';
+    again.className = 'pos-cat-btn';
+    again.style.cssText = 'background:#fff3cd;color:#7a5300;font-weight:700;';
+    again.textContent = '⚠ 菜單讀不到，按這裡重試';
+    again.onclick = applyCfgUpdateNow_;
+    catCol.appendChild(again);
+  }
   if (grouped) {
     ['single', 'drink'].forEach(g => {
       const first = cats.findIndex(c => posCatGroupOf_(c) === g);
@@ -4542,6 +4532,7 @@ function renderPosMenu() {
   posManageBtn.onclick = openPosManageOverlay;
   catCol.appendChild(posManageBtn);
   if (cats.length) goToPosCategory(0);
+  else if (noMenu) document.getElementById('pos-col-items').innerHTML = '<div class="empty-hint" style="font-size:1rem;line-height:1.8;color:#7a5300;">⚠ 菜單讀不到<br>請按左邊的「重試」。<br>還是不行，請先手寫單並聯絡店長。</div>';
   setPosStep('categories'); // 手機直向初始畫面固定停在分類清單，不要一開始就跳到品項
 }
 
@@ -6179,47 +6170,80 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
 // 不重開整頁(出單模組 iframe 不動：重開會中斷印單、提示音要再點畫面才會響)。不是閒置就出黃色提示，等閒置再自動做
 // ---------------------------------------------------------------
 const CFG_POLL_MS = 60000, CFG_IDLE_MS = 30000;
-let cfgBaseVer = null, cfgPendingVer = null, cfgRefreshing = false, cfgLastTouch = Date.now();
+let cfgBaseVer = null, cfgPendingVer = null, cfgSeenVer_ = null, cfgRefreshing = false, cfgLastTouch = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { cfgLastTouch = Date.now(); }, true));
 // 閒置＝目前訂單是空的、沒開任何視窗(客製化/結帳/PIN/上下架管理…)、30 秒沒人碰畫面
 function posIsIdle_() {
   if (posCart.length || currentPosModal || document.querySelector('.pos-overlay.open')) return false;
   const shown = id => { const el = document.getElementById(id); return !!el && el.style.display !== 'none' && el.offsetParent !== null; };
   if (shown('pos-checkout-panel') || shown('pos-confirm-panel')) return false;
+  // 12-22 (31e-2) 快速出單的金額打到一半（10 分鐘內）不算閒置：重畫會把它清掉
+  if (Date.now() - cfgLastTouch < 600000 && [...document.querySelectorAll('#pos-col-items input[type=number], #pos-col-items input[type=text], #pos-col-items input[type=tel]')].some(i => i.value && i.offsetParent !== null)) return false;
   return Date.now() - cfgLastTouch >= CFG_IDLE_MS;
 }
-function softRefreshPosConfig_() {
+function posStaleNames_() { return Object.keys(POS_CACHE_).filter(k => posStale_[k]).map(k => POS_CACHE_[k].name).join('、'); }
+// 黃條：有新版等空檔換／有哪一份不是最新的。斷網時紅條已經在講，不疊
+function cfgBanner_() {
+  const b = document.getElementById('cfg-update-banner'), stale = posAnyStale_();
+  if (posOffline_()) { b.style.display = 'none'; offlineRender_(); return; }
+  if (!stale) { b.textContent = '📢 菜單／優惠有更新：這筆結完會自動更新（或按這裡立即更新）'; if (!cfgPendingVer) b.style.display = 'none'; return; }
+  const k = Object.keys(POS_CACHE_).find(x => posStale_[x]), at = posAtText_(k);
+  b.textContent = cfgRefreshing ? '⏳ 正在重新讀取…'
+    : posSig_[k] === undefined ? '⚠ ' + posStaleNames_() + '讀不到：空檔時會自動再試，或按這裡馬上再試'
+    : '⚠ ' + posStaleNames_() + '沒讀到最新的，現在用' + (at ? ' ' + at + ' ' : '這台平板之前') + '存的，' + (posStale_.menu ? '價錢' : '折扣') + '可能不對。空檔時會自動再試，或按這裡馬上再試';
+  b.style.display = 'block';
+}
+// 換上新的：發布了新版＝菜單、優惠、飲品升級全讀；沒有新版＝只補讀不是最新的那幾份。
+// force＝有人按黃條；不然讀回來時已經有人在點單就先不換，下次空檔再讀（正在點的那張不打斷）
+function softRefreshPosConfig_(force) {
   cfgRefreshing = true;
-  const ver = cfgPendingVer;
-  return Promise.all([loadMenuCmsData(), loadPromoSettings(), loadDrinkUpgradeRules()]).then(() => loadPosItemStatus()).then(() => {
-    document.getElementById('pos-col-categories').innerHTML = '';
-    renderPosMenu();
-    cfgBaseVer = ver;
-    if (cfgPendingVer === ver) { cfgPendingVer = null; document.getElementById('cfg-update-banner').style.display = 'none'; }   // 更新途中又發布了新版：留著待更新，下一輪再做
+  cfgBanner_();
+  const pub = cfgPendingVer !== null, ver = pub ? cfgPendingVer : cfgSeenVer_;
+  const keys = Object.keys(POS_CACHE_).filter(k => posStale_[k] || (pub && k !== 'tiers'));
+  return Promise.all([loadPosItemStatus()].concat(keys.map(k => posFetch_(k).then(r => ({ k, r }), () => ({ k }))))).then(([, ...list]) => {
+    if (!force && !posIsIdle_()) return;
+    let changed = false, bad = false;
+    list.forEach(x => {
+      try { if (!x.r) throw 0; if (posCommit_(x.k, x.r)) changed = true; } catch (e) { posStale_[x.k] = true; bad = true; }
+    });
+    if (bad) posRetryAt_ = Date.now() + 60000 + Math.random() * 10000;
+    if (changed || (pub && !bad)) {
+      document.getElementById('pos-col-categories').innerHTML = '';
+      renderPosMenu();
+    }
+    if (bad) { if (force) alert('還是讀不到' + posStaleNames_() + '。\n\n先照現在的畫面點餐，空檔時會自動再試。'); return; }
+    if (ver !== null) cfgBaseVer = ver;
+    else checkCfgVersion_();   // 斷網開機後才連上：還沒問過版本，換完馬上問
+    if (cfgPendingVer === ver) cfgPendingVer = null;   // 更新途中又發布了新版：留著待更新，下一輪再做
     const toast = document.getElementById('cfg-update-toast');
     toast.style.display = 'block';
     setTimeout(() => { toast.style.display = 'none'; }, 5000);
-  }).catch(err => console.warn('背景更新菜單/優惠失敗，下次再試', err)).finally(() => { cfgRefreshing = false; });
+  }).catch(err => { posRetryAt_ = Date.now() + 60000; console.warn('背景更新菜單/優惠失敗，下次再試', err); }).finally(() => { cfgRefreshing = false; cfgBanner_(); });
 }
 function applyCfgUpdateNow_() {
-  if (!cfgPendingVer || cfgRefreshing) return;
-  if ((posCart.length || currentPosModal) && !confirm('現在更新菜單／優惠？\n\n・目前訂單裡的品項會保留\n・正在設定的品項(還沒加入訂單)要重選')) return;
-  softRefreshPosConfig_();
+  if ((!cfgPendingVer && !posAnyStale_()) || cfgRefreshing) return;
+  if ((posCart.length || currentPosModal) && !confirm('現在更新菜單／優惠？\n\n・目前訂單裡的品項會保留，價錢不會變\n・正在設定的品項(還沒加入訂單)要重選' + (posStale_.tiers ? '\n・會員折扣會照最新的重算' : ''))) return;
+  softRefreshPosConfig_(true);
 }
+// 回報後台「這台用哪一版」：有哪一份不是最新的就回報 stale（送空白會被後端記成最新）
+function cfgMyVer_() { return posAnyStale_() ? 'stale' : cfgBaseVer === null ? '' : cfgBaseVer; }
 function checkCfgVersion_() {
-  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
+  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
     if (!d || d.status !== 'ok') return;
-    if (cfgBaseVer === null) { cfgBaseVer = d.ver; return; }   // 開機後第一次查：當作目前版本
+    cfgSeenVer_ = d.ver;
+    if (cfgBaseVer === null) { if (!posAnyStale_()) cfgBaseVer = d.ver; return; }   // 開機時沒問到版本：當作目前版本
     if (d.ver !== cfgBaseVer) cfgPendingVer = d.ver;
   }).catch(() => {}).finally(tryApplyCfgUpdate_);
 }
 function tryApplyCfgUpdate_() {
-  if (!cfgPendingVer || cfgRefreshing) return;
-  if (posIsIdle_()) softRefreshPosConfig_();
+  if (cfgRefreshing) return;
+  cfgBanner_();
+  if ((!cfgPendingVer && !posAnyStale_()) || posOffline_()) return;
+  if (posIsIdle_()) { if (Date.now() >= posRetryAt_) softRefreshPosConfig_(); }
   else document.getElementById('cfg-update-banner').style.display = 'block';
 }
 // 開機時跟菜單一起抓的版本號當基準；之後每 60 秒查新版，有待更新時每 10 秒看一次是不是閒置了
-Promise.all([menuCmsDataReady, promoSettingsReady, drinkUpgradeRulesReady]).then(checkCfgVersion_);
+Promise.all([cfgBootVer_, menuCmsDataReady, promoSettingsReady, drinkUpgradeRulesReady, memberTiersReady]).then(([v]) => { if (cfgBaseVer === null && !posAnyStale_()) cfgBaseVer = v; checkCfgVersion_(); });
 setInterval(checkCfgVersion_, CFG_POLL_MS);
 setInterval(tryApplyCfgUpdate_, 10000);
 // 11-27 模擬日老闆發現：後台（或別台平板）改上下架、本日售完，這台不會自己知道——原本只在開機、打開「上下架管理」、
@@ -7641,7 +7665,7 @@ function netEval_() {
   if (!off) setTimeout(offlineSync_, 0);
 }
 // 成功/失敗由 apiGet 記；帶跟 checkCfgVersion_ 一樣的版本／出單方式，後台「資料版本」才不會被這個探測蓋成錯的
-function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).catch(() => {}); }
+function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).catch(() => {}); }
 window.addEventListener('offline', netEval_);
 window.addEventListener('online', netProbe_);
 setInterval(() => { if (netOffline_ || netFails_) netProbe_(); else netEval_(); }, NET_PROBE_MS_);
@@ -7880,7 +7904,7 @@ function offlineRender_() {
   const pend = offlinePending_().length, fail = offlineFailed_();
   if (netOffline_) {
     b.style.background = '#b71c1c';
-    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
+    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + (typeof posStale_ === 'object' && posStale_.menu && posAtText_('menu') ? '｜菜單是 ' + posAtText_('menu') + ' 存的' : '') + '｜平板請保持連店裡 Wi-Fi';
   } else if (pend) {
     b.style.background = '#e65100';
     b.textContent = `⏳ 網路已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
