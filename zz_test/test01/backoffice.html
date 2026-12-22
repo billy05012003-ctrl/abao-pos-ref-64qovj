@@ -848,7 +848,7 @@
     <button type="button" class="sched-tab-btn active" id="pm-tab-btn-online" onclick="switchPmSubview('online')">線上收款</button>
     <button type="button" class="sched-tab-btn" id="pm-tab-btn-thirdparty" onclick="switchPmSubview('thirdparty')">第三方收款</button>
     <button type="button" class="sched-tab-btn" id="pm-tab-btn-offline" onclick="switchPmSubview('offline')">線下收款</button>
-    <button type="button" class="sched-tab-btn" id="pm-tab-btn-tablescan" onclick="switchPmSubview('tablescan')">桌邊掃碼點餐</button>
+    <button type="button" class="sched-tab-btn" id="pm-tab-btn-tablescan" onclick="switchPmSubview('tablescan')">門市點餐／取餐器</button>
   </div>
   <div id="pm-subview-online">
     <p class="bo-lead">線上點餐結帳頁開放哪些付款方式。</p>
@@ -883,8 +883,9 @@
     </div>
   </div>
   <div id="pm-subview-tablescan" style="display:none;">
-    <p style="font-size:0.8rem;color:var(--muted);">顧客在桌邊自己掃碼點餐+付款。目前系統還沒有這種桌邊點餐模式。</p>
-    <div class="empty-hint">尚無項目，之後有這個需求再開發</div>
+    <!-- 12-22 (31a)(31d) 門市點餐＋取餐器（後端 GET storeOrderSettings／POST updateStoreOrderSettings，SQL 108）；只限老闆改，店長看得到 -->
+    <p class="bo-lead">兩個開關都關＝跟現在一模一樣。</p>
+    <div id="so-set-body"><div class="empty-hint">載入中...</div></div>
   </div>
 </div>
 <!-- 11-08 前端切換準備：金流告警(只有打新後端時選單才出現；讀 paymentAlerts、按 resolvePaymentAlert) -->
@@ -1046,8 +1047,8 @@
   <!-- 11-16 (9b) 會員清單（對照大麥「品牌會員列表」）：只看不改；電話老闆看完整、店長看遮罩；後端 GET memberList -->
   <div id="mb-subview-members" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchMemberSubview('home')">← 會員</a> ／ 會員清單</div>
-    <p class="bo-lead">會員全部門市共用，這頁<b>只能看</b>。</p>
-    <details class="bo-help"><summary>說明</summary><div>會員全部門市共用。這一頁<b>只能看</b>：要改會員資料、點數，請在門市平板或側欄「💬 會員 LINE 綁定」處理。等級、半年累積是會員最後一次查詢或消費時算的，很久沒來的會員可能還是舊等級。</div></details>
+    <p class="bo-lead">會員全部門市共用，這頁只能看；<b>老闆</b>可以幫會員加扣點數（「±點」）。</p>
+    <details class="bo-help"><summary>說明</summary><div>會員全部門市共用。這一頁只能看（12-22 起老闆可以按「±點」加扣點數：原因必選、不能扣成負數、不影響等級，顧客只看到「後台調整 ±N」；每一筆都記在下面「手動補點紀錄」）：要改會員資料，請在門市平板或側欄「💬 會員 LINE 綁定」處理。等級、半年累積是會員最後一次查詢或消費時算的，很久沒來的會員可能還是舊等級。</div></details>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
       <input id="ml-q" type="search" placeholder="搜尋姓名，或電話（至少 3 碼）" maxlength="30" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;" onkeydown="if(event.key==='Enter')loadMemberList_(true)">
       <select id="ml-tier" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;" onchange="loadMemberList_(true)"><option value="">全部等級</option></select>
@@ -1056,6 +1057,15 @@
     <div id="ml-info" style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;"></div>
     <div id="ml-list"><div class="empty-hint">載入中...</div></div>
     <button type="button" id="ml-more" class="mc-add-btn" style="display:none;margin-top:8px;" onclick="loadMemberList_(false)">載入更多</button>
+    <!-- 12-22 (6b) 手動補點紀錄：平板補登／補償、後台調整（只限老闆；後端 GET manualPointsLog，SQL 109） -->
+    <details id="mlp-det" style="margin-top:16px;" ontoggle="if(this.open)loadManualPointsLog_()">
+      <summary style="cursor:pointer;font-weight:600;">📋 手動補點紀錄（只限老闆）</summary>
+      <div style="display:flex;gap:8px;align-items:center;margin:8px 0;">
+        <select id="mlp-days" onchange="loadManualPointsLog_()" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;">
+          <option value="7">最近 7 天</option><option value="31" selected>最近 31 天</option><option value="92">最近 3 個月</option><option value="366">最近 1 年</option></select>
+        <span style="font-size:0.78rem;color:var(--muted);">全部門市；最多 300 筆</span></div>
+      <div id="mlp-list"><div class="empty-hint">載入中...</div></div>
+    </details>
   </div>
   <!-- 12-19 (30i) 會員分析＋兌換券統計（大麥借鏡「後台數據」，關卡一 12-18 老闆「照建議 交給主幹」）：只限老闆、只看彙總數字；後端 GET memberAnalytics（SQL 103） -->
   <div id="mb-subview-analytics" style="display:none;">
@@ -1271,6 +1281,11 @@
       <button type="button" class="pmg-tile" onclick="switchPosManageSubview('partner')"><span class="ic">👥</span>夥伴帳號管理</button>
       <button type="button" class="pmg-tile" onclick="switchPosManageSubview('perm')"><span class="ic">🔑</span>角色權限設定</button>
     </div>
+    <!-- 12-22 老闆：新功能先上線、每店開關預設關（SQL 110）；放「這間店」，不放品牌共用的會員區 -->
+    <div class="pmg-grp">平板功能</div>
+    <div class="pmg-grid">
+      <button type="button" class="pmg-tile" onclick="switchPosManageSubview('qpfeature')"><span class="ic">⚡</span>快速發點</button>
+    </div>
     <div class="pmg-grp">系統</div>
     <div class="pmg-grid">
       <button type="button" class="pmg-tile" onclick="switchPosManageSubview('ver')"><span class="ic">🔄</span>資料版本／備份</button>
@@ -1288,7 +1303,7 @@
       <input type="date" id="bo-audit-from"> ～ <input type="date" id="bo-audit-to">
       <select id="bo-audit-kind">
         <option value="">全部類別</option><option value="staff">夥伴</option><option value="perm">權限</option>
-        <option value="pay">收款</option><option value="store">店家資訊</option><option value="menu">菜單價格</option><option value="shell">平板</option><option value="report">報表查詢</option>
+        <option value="pay">收款</option><option value="store">店家資訊</option><option value="menu">菜單價格</option><option value="shell">平板</option><option value="report">報表查詢</option><option value="gift">會員禮</option><option value="points">點數</option><!-- 12-22 (6b) 手動補點 -->
       </select>
       <button type="button" class="ops-btn" onclick="loadBoAudit_()">查詢</button>
     </div>
@@ -1395,7 +1410,7 @@
       </div>
     </div>
     <div id="rpt-pay" style="display:none;">
-      <div class="rpt-bar">取餐方式 <select id="rpt-pay-src" onchange="renderRptPay_()"><option value="">所有取餐方式</option><option value="門市">門市（內用＋外帶）</option><option>門市內用</option><option>門市外帶</option><option>線上自取</option><option>外送平台</option></select></div>
+      <div class="rpt-bar">取餐方式 <select id="rpt-pay-src" onchange="renderRptPay_()"><option value="">所有取餐方式</option><option value="門市">門市（內用＋外帶）</option><option>門市內用</option><option>門市外帶</option><option>線上自取</option><option>外送平台</option><option value="門市點餐">門市掃碼點餐（內用＋外帶）</option></select></div>
       <div id="rpt-pay-methods" class="rpt-cols"></div>
       <div class="ops-meta">整段都沒有金額的收款方式不會出現；取餐付款的單照到店實際收的方式算；佔比＝佔該列銷售淨額。</div>
       <div class="rpt-box">
@@ -1404,6 +1419,18 @@
         <div class="rpt-table-wrap" id="rpt-pay-table"></div>
       </div>
     </div>
+  </div>
+  <!-- 12-22 每店功能開關：快速發點（後端 GET storeFeatures／POST updateStoreFeature，SQL 110；只限老闆改，店長看得到） -->
+  <div id="pmg-subview-qpfeature" style="display:none;">
+    <div class="pmg-crumb"><a onclick="switchPosManageSubview('home')">← POS管理</a> ／ 快速發點</div>
+    <p class="bo-lead">平板會員面板的「＋ 快速發點」，每間店自己開。</p>
+    <div id="qpf-body"><div class="empty-hint">載入中...</div></div>
+    <details class="bo-help"><summary>說明</summary><div>
+      快速發點＝夥伴在平板幫會員補登漏掉的單（7 天內）、或補償點數（1～10 點，同一位會員全品牌每天 1 次）。<br>
+      關著＝平板看不到「＋ 快速發點」按鈕，後端也不收。打開後平板最多 5 分鐘跟上。<br>
+      誰能用照「角色權限設定」（預設店長，要輸入 PIN）。只有老闆可以改這個開關。<br>
+      老闆在會員清單的「±點」和「📋 手動補點紀錄」不受這個開關影響。
+    </div></details>
   </div>
   <div id="pmg-subview-perm" style="display:none;">
     <div class="pmg-crumb"><a onclick="switchPosManageSubview('home')">← POS管理</a> ／ 角色權限設定</div>
@@ -1500,7 +1527,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.40.0","b":92,"at":"2026-12-21","tablet":{"v":"1.39.0","b":91},"history":[{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]},{"v":"1.25.4","b":63,"at":"2026-12-11","notes":["商店資訊頁：介紹、付款方式、管轄法院不再寫死 A-Bao——付款方式照每間店實際開的自動寫（申請金流中先寫藍新或 LINE Pay）、營業時間沒設定顯示「請來電洽詢」、登記名稱和統編沒填就不顯示（多店化 12h-24）","點餐頁：頁尾沒填登記名稱、統編、客服電話時不再留空括號","廠商後台：門市多「🧾 登記資料」，可以填營業登記名稱、統一編號"]}]};
+const POS_VERSION_ = {"v":"1.41.0","b":93,"at":"2026-12-22","tablet":{"v":"1.41.0","b":93},"history":[{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]},{"v":"1.29.0","b":74,"at":"2026-12-16","notes":["後台：訂單通知設定每種 LINE 通知的「說明」裡多一格「顧客收到的 LINE 全文」，可以改文字（品牌共用：改一次每間店都換，店名、電話照樣帶各店自己的）；代號按鈕點一下插入、即時預覽、恢復預設；只有老闆能改，改之前改之後都記在改設定紀錄","簡訊照 MAAC 範本，後台不顯示、不能改","示範門市：後台更新到最新版"]},{"v":"1.28.1","b":73,"at":"2026-12-16","notes":["平板：已經取餐的線上單退款（例如重複付款），提示改成「這次是退款不是取消」，打電話時照這樣跟顧客說","後台：訂單通知設定「LINE 作廢退款通知」說明補一句——已取餐的單只說款項已退回、不寫已取消；已取餐又是現場退現金的不發","示範門市：平板、後台更新到最新版"]},{"v":"1.28.0","b":72,"at":"2026-12-16","notes":["平板、後台待付款清單：LINE Pay 的單改成「再查一次」和「作廢」（作廢前系統先向 LINE Pay 查，確定顧客沒付才作廢）；LINE Pay 單不能再直接標記已付款（系統會先查，查不到就擋）","出單、平板接單卡：已線上付款的單，顧客備註寫「現場付款」「付現」這類字時，多印黑底白字「★已線上付款 不用再收錢」","出單、平板：顧客備註的「(未收費)」改成「(加料還沒算錢)」，不會再被看成這張單沒付錢","示範門市：平板、後台更新到最新版"]},{"v":"1.27.3","b":71,"at":"2026-12-16","notes":["廠商後台：正式開放前自動檢查，缺出單密碼、LINE 登入、品牌 LINE 頻道或菜單會擋下並列出怎麼補；藍新、LINE Pay 金鑰都沒設時，開放成功後會提醒"]},{"v":"1.27.2","b":70,"at":"2026-12-15","notes":["後台：加一層瀏覽器防護（CSP）——照片只能從自家圖庫載入、資料只能送到自家後端，就算有人在名稱塞程式也很難把資料送到別的網站","點餐頁：照片網域從「所有 Supabase」改成只准自家圖庫","示範門市：平板、後台、出單頁更新到最新版"]},{"v":"1.27.1","b":69,"at":"2026-12-15","notes":["後台：名稱裡有引號（' 或 \"）的優惠券、集點禮、生日禮、註冊禮、飲品升級、加購、夥伴、線下付款，點了會沒反應的問題修好；也擋掉把程式藏在名稱裡、別人一點就執行的漏洞"]},{"v":"1.27.0","b":68,"at":"2026-12-15","notes":["點餐頁：會員卡多一行「⭐ 再消費 $X 多 N 點」——點數零頭留到下次（SQL 92 貼上後才會出現；零頭是 0、負數或品牌沒開時不顯示）","平板：結帳的「本次預估可得 N 點」把會員零頭算進去"]},{"v":"1.26.3","b":67,"at":"2026-12-12","notes":["廠商後台：籌備中的店多「🧪 測試連結」——產生 2／24 小時的點餐網址，拿到的人可以對籌備中的店下單、真的付款（測金流），一般網址照舊不能下單","點餐頁：用測試連結打開時頁首顯示「🧪 測試模式」，送出訂單、藍新、LINE Pay 時帶測試記號（揪團不帶）"]},{"v":"1.26.2","b":66,"at":"2026-12-12","notes":["後台：授權快到期提示——POS／線上點餐／會員優惠多店的授權到期前 14 天、寬限中，頁面最上面出現黃色提醒；授權真的停用時改紅色（20-A6）"]},{"v":"1.26.1","b":65,"at":"2026-12-12","notes":["後台：付款設定 LINE Pay 說明不再顯示培英的實體商店帳號；桌邊點餐說明、客服信箱提示字不再寫 A-Bao（多店化 12h-7）","後台：門市清單「網址」欄、開通門市後的說明照這個客戶的網址顯示（原本一律寫 /abao_xh/，別的客戶路徑是錯的）"]},{"v":"1.26.0","b":64,"at":"2026-12-11","notes":["後台：發布前檢查「價格待填」——套用範本／匯入時先填 0 元的加價選項、或必選卻沒有選項的群組，沒處理就不能發布（門市發布、品牌範本同步且發布、開新店都一樣），會列出是哪些選項（多店化 A3）","後台：客製化選項庫標出「⚠ 價格待填」的群組和選項，填好價格按儲存就消失","後台側欄字加深、側欄底色拉滿（主幹 bdff81c）"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -1564,7 +1591,7 @@ function applyBoStoreProfile_(p) {
 }
 // ---- 11-14 品牌／門市區隔(老闆「強烈一點可以看出區隔」，待辦 15i)：每一頁屬於三種範圍之一 ----
 //  brand＝整個品牌共用、存了全部門市馬上生效(會員分級、生日禮、註冊禮：後端存在租戶層 tenant_id，沒有門市)
-//  切換頁＝品牌範本→門市(菜單管理、集點禮、優惠券、加價購、區塊配置)：看「正在改：」選哪個(MC_STORE_ID)，頁內已有切換列，上面不再多一條
+//  切換頁＝品牌範本→門市(菜單管理、優惠券、加價購、區塊配置；集點禮 12-21 起不在這裡)：看「正在改：」選哪個(MC_STORE_ID)，頁內已有切換列，上面不再多一條
 //  store＝只影響這間店(其他所有頁：上下架、商家管理、飲品升級、POS管理、團購…)
 //  品牌名、店名都從門市資料讀(brandName／displayName)，不寫死
 let boCurrentTab_ = 'availability';
@@ -1661,7 +1688,7 @@ function boFeedbackEnd_(fb, d) {
   const a = fb.action;
   const done = /^resolve/.test(a) ? '已處理' : /^delete/.test(a) ? '已刪除' : /^publish/.test(a) ? '已發布' : /^sync/.test(a) ? '已同步' : /^restore/.test(a) ? '已回復'
     : /^upload/.test(a) ? '已上傳' : /^reorder/.test(a) ? '已更新排序' : '已儲存';
-  // 11-23 UX ④：菜單、優惠券、集點禮、加價購、區塊配置改的是草稿，原本只跳「已儲存」，店長以為已經上線
+  // 11-23 UX ④：菜單、優惠券、加價購、區塊配置改的是草稿，原本只跳「已儲存」，店長以為已經上線（集點禮 12-21 起不是草稿，12-22 拿掉）
   if (d && d.status === 'ok' && BO_DRAFT_ACTIONS_.includes(a)) {
     const brand = typeof MC_STORE_ID !== 'undefined' && MC_STORE_ID === '__brand__';
     boToast_('✅ ' + (done === '已儲存' ? '已存到草稿' : done + '（草稿）') + (brand ? '，要「同步到分店」各店才會更新' : '，記得按「發布到正式版」才會上線'), true, 5000);
@@ -1692,7 +1719,8 @@ setInterval(() => {
 // 11-23 UX ④：改的是草稿（要發布才上線）的動作
 const BO_DRAFT_ACTIONS_ = ['upsertMenuItem', 'deleteMenuItem', 'upsertOptionGroup', 'copyOptionGroup', 'reorderOptionGroups', 'deleteOptionGroup', 'upsertOptionValue', 'deleteOptionValue',
   'setItemGroupLinks', 'copyItemGroupLinks', 'bulkAttachGroupToCategory', 'setItemComboGroupLinks', 'copyItemComboGroupLinks', 'reorderMenuCategories', 'reorderMenuItems', 'setCategoryDrink', 'setCategorySingle', 'setSingleCategories', 'applyIndustryTemplate', 'importMenuCommit',
-  'upsertPromo', 'deletePromo', 'reorderPromos', 'upsertPointGift', 'deletePointGift', 'upsertAddon', 'deleteAddon', 'reorderAddons',
+  'upsertPromo', 'deletePromo', 'reorderPromos', 'upsertAddon',   // 12-22 集點禮存檔提示字（大麥支線、關卡一過）：拿掉 upsertPointGift／deletePointGift——集點禮 12-21 起存了就生效，改跳「✅ 已儲存／已刪除」
+  'deleteAddon', 'reorderAddons',
   'upsertHomeCard', 'deleteHomeCard', 'reorderHomeCards', 'upsertHomeAct', 'deleteHomeAct', 'reorderHomeActs', 'seedHomeActs'];
 function boToast_(text, ok, ms) {
   let el = document.getElementById('bo-toast');
@@ -2522,7 +2550,7 @@ const RPT_COLS_ = [['net', '銷售淨額'], ['disc', '折扣淨額'], ['voidAmt'
 const RPT_MONEY_ = new Set(['net', 'disc', 'voidAmt', 'refAmt', 'gross', 'avg']);
 const RPT_ONLINE_ = ['線上信用卡', '線上Apple Pay', '線上Google Pay', '線上LINEPay'];
 const RPT_OFFLINE_FIRST_ = ['現金', '線下LINEPay', 'LINEPay mini', '其他'];
-const RPT_CH_NAME_ = { 'POS': '門市 POS', '門市': '門市 POS', '線上': '線上點餐', '揪團': '揪團' };   // 實際通路值：POS／線上／熊貓／581／日系…；11-16 (9f) 揪團單通路也記線上，報表 SQL 41 靠 group_id 分成「揪團」
+const RPT_CH_NAME_ = { 'POS': '門市 POS', '門市': '門市 POS', '線上': '線上點餐', '揪團': '揪團', '門市點餐': '門市掃碼點餐' };   // 12-22 (31a) SQL 108：門市點餐單來源記「門市點餐」   // 實際通路值：POS／線上／熊貓／581／日系…；11-16 (9f) 揪團單通路也記線上，報表 SQL 41 靠 group_id 分成「揪團」
 const RPT_WD_ = ['日', '一', '二', '三', '四', '五', '六'];
 const rptMoney_ = v => '$' + Math.round(v).toLocaleString('en-US');
 const rptPad_ = n => String(n).padStart(2, '0');
@@ -2689,7 +2717,7 @@ function renderRptHbars_() {
   };
   // 11-21 老闆：門市底下分內用、外帶（SQL 53）；之前的單沒記＝「門市現場」
   draw('rpt-bar-src', r => r.src, ['門市內用', '門市外帶', '門市現場', '線上自取', '外送平台'], k => (k === '門市現場' ? '門市（沒分內用外帶）' : k));
-  draw('rpt-bar-ch', r => r.ch, ['POS', '門市', '線上', '揪團', ...quick], k => RPT_CH_NAME_[k] || k);
+  draw('rpt-bar-ch', r => r.ch, ['POS', '門市', '門市點餐', '線上', '揪團', ...quick], k => RPT_CH_NAME_[k] || k);
 }
 function rptSalesTableData_() {
   const { rows, from, to } = rptData_, v = rptState_.view.sales;
@@ -2724,7 +2752,7 @@ function rptMethodsOf_(rows, quick) {
 function rptPayTableData_() {
   const { from, to } = rptData_, quick = rptData_.quickSources || [], v = rptState_.view.pay;
   const src = document.getElementById('rpt-pay-src').value;
-  const sale = rptData_.rows.filter(r => r.k === 'sale' && (!src || r.src === src || (src === '門市' && r.src.indexOf('門市') === 0)));   // 11-21「門市」＝內用＋外帶＋沒分的
+  const sale = rptData_.rows.filter(r => r.k === 'sale' && (!src || (src === '門市點餐' ? r.ch === '門市點餐' : r.src === src || (src === '門市' && r.src.indexOf('門市') === 0))));   // 12-22 (31a)「門市掃碼點餐」看來源（ch）   // 11-21「門市」＝內用＋外帶＋沒分的
   const all = rptMethodsOf_(sale, quick), ms = all.filter(m => !rptState_.payOff.has(m));
   const line = (label, rs) => {
     const by = {}; let net = 0, n = 0;
@@ -4403,6 +4431,8 @@ function switchBackofficeTab(name) {
   document.getElementById('pmg-tile-audit').style.display = NEW_API_ && !BO_VENDOR_ && isBoOwner_() ? '' : 'none';   // 只限老闆（後端也只給老闆）
   document.getElementById('pmg-subview-aftercare').style.display = (name === 'posmanage' && currentPosManageSubview === 'aftercare') ? 'block' : 'none';   // 11-29 (9m)
   if (name === 'posmanage' && currentPosManageSubview === 'aftercare') loadBoAftercare_();
+  document.getElementById('pmg-subview-qpfeature').style.display = (name === 'posmanage' && currentPosManageSubview === 'qpfeature') ? 'block' : 'none';   // 12-22 每店功能開關
+  if (name === 'posmanage' && currentPosManageSubview === 'qpfeature') loadQpFeature_();
   document.getElementById('pmg-subview-linebind').style.display = (name === 'posmanage' && currentPosManageSubview === 'linebind') ? 'block' : 'none';
   if (name === 'posmanage' && currentPosManageSubview === 'linebind') loadBoLineBind_();
   if (name === 'posmanage' && currentPosManageSubview === 'home') loadBoPmgToday_();
@@ -4639,6 +4669,56 @@ function osRelease_(id) {
   }).catch(() => alert('網路異常，請稍後再試'));
 }
 
+// ---- 12-22 (6b) 快速發點：老闆幫會員加扣點（不能扣成負、原因必選、不影響等級）；手動補點紀錄 ----
+function qpBoOpen_(i) {
+  const m = mlRows_[i];
+  if (!m || !isBoOwner_()) return;
+  const ov = document.createElement('div');
+  ov.id = 'qp-bo-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px;max-width:400px;width:100%;">
+    <div style="font-weight:700;font-size:1.05rem;margin-bottom:4px;">加扣點數：${escapeHtml(m.name)}</div>
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">${escapeHtml(m.phone)}・目前 ${Number(m.points) || 0} 點</div>
+    <label class="mc-field">加幾點（扣點填負數，例如 -20）<input id="qp-bo-n" type="number" step="1" style="width:140px;"></label>
+    <label class="mc-field">原因<select id="qp-bo-reason"><option value="修正">修正（扣錯、測試帳號）</option><option value="補償">補償</option><option value="活動">活動</option><option value="其他">其他</option></select></label>
+    <label class="mc-field">內部備註（顧客看不到；選「其他」要寫）<input id="qp-bo-memo" maxlength="100"></label>
+    <div id="qp-bo-msg" style="font-size:0.85rem;color:#c0392b;min-height:1.2em;"></div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button type="button" class="mc-save-btn" id="qp-bo-go" onclick="qpBoSave_(${i})">儲存</button>
+      <button type="button" class="mc-delete-btn" style="background:#eee;color:#333;" onclick="document.getElementById('qp-bo-overlay').remove()">取消</button></div></div>`;
+  document.body.appendChild(ov);
+}
+function qpBoSave_(i) {
+  const m = mlRows_[i], n = Number(document.getElementById('qp-bo-n').value), reason = document.getElementById('qp-bo-reason').value,
+    memo = document.getElementById('qp-bo-memo').value.trim(), msg = document.getElementById('qp-bo-msg'), go = document.getElementById('qp-bo-go');
+  if (!Number.isInteger(n) || n === 0) { msg.textContent = '點數要填不是 0 的整數（扣點填負數）'; return; }
+  if (reason === '其他' && !memo) { msg.textContent = '原因選「其他」要寫內部備註'; return; }
+  if ((Number(m.points) || 0) + n < 0) { msg.textContent = '不能扣成負數：這位會員現在只有 ' + (Number(m.points) || 0) + ' 點'; return; }
+  if (!confirm((n > 0 ? '加 ' + n : '扣 ' + (-n)) + ' 點給「' + m.name + '」？')) return;
+  go.disabled = true; msg.textContent = '';
+  apiPost({ action: 'pointsAdjustBo', storeId: BO_HOME_STORE_, memberPhone: m.phone, points: n, reason, memo }).then(d => {
+    if (!d || d.status !== 'ok') { msg.textContent = (d && d.message) || '儲存失敗'; go.disabled = false; return; }
+    m.points = d.points;
+    document.getElementById('qp-bo-overlay').remove();
+    loadMemberList_(true);
+    const det = document.getElementById('mlp-det'); if (det && det.open) loadManualPointsLog_();
+  }).catch(err => { msg.textContent = '網路異常，結果不確定，請重新整理看點數：' + err.message; go.disabled = false; });
+}
+function loadManualPointsLog_() {
+  const box = document.getElementById('mlp-list');
+  if (!box) return;
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'manualPointsLog', storeId: BO_HOME_STORE_, days: document.getElementById('mlp-days').value }).then(d => {
+    if (!d || d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗') + '</div>'; return; }
+    if (!d.logs.length) { box.innerHTML = '<div class="empty-hint">這段期間沒有手動補點</div>'; return; }
+    box.innerHTML = '<div style="overflow-x:auto;"><table class="ml-table"><tr><th>時間</th><th>門市</th><th>誰</th><th>會員</th><th>類型</th><th style="text-align:right;">點數</th><th style="text-align:right;">之後</th><th>原因</th><th>單號</th><th>內部備註</th></tr>'
+      + d.logs.map(l => `<tr><td style="white-space:nowrap;">${escapeHtml(l.at)}</td><td>${escapeHtml(l.store)}</td><td>${escapeHtml(l.by)}</td>
+        <td style="white-space:nowrap;">${escapeHtml(l.name)}（末 ${escapeHtml(l.phoneTail)}）</td><td>${escapeHtml(l.kind)}</td>
+        <td style="text-align:right;color:${l.points < 0 ? '#c0392b' : '#1f7a3d'};">${l.points > 0 ? '+' : ''}${l.points}</td><td style="text-align:right;">${l.balance}</td>
+        <td>${escapeHtml(l.reason)}</td><td>${escapeHtml(l.orderId) || '—'}</td><td>${escapeHtml(l.memo) || '—'}</td></tr>`).join('')
+      + '</table></div>';
+  }).catch(err => { box.innerHTML = '<div class="empty-hint">讀取失敗：' + escapeHtml(err.message) + '</div>'; });
+}
 // ---- 11-16 (9b) 會員清單（只看不改）：後端 GET memberList（要後台登入；電話老闆完整、店長遮罩；一頁 50 筆）----
 let mlOffset_ = 0, mlSeq_ = 0, mlRows_ = [];
 function loadMemberList_(reset) {
@@ -4666,14 +4746,15 @@ function loadMemberList_(reset) {
     box.innerHTML = '<div style="overflow-x:auto;"><table class="ml-table">'
       + '<tr><th>姓名</th><th>電話</th><th>等級</th><th style="text-align:right;">點數</th><th style="text-align:right;">半年累積</th>'
       + (st ? '<th style="text-align:right;" title="有算進營收的單（未取餐、已取餐），全品牌各店都算">結帳次數</th>' : '')
-      + '<th>最近消費</th>' + (st ? '<th>第一次消費的店</th>' : '') + '<th>加入日</th><th>生日</th><th>LINE</th></tr>'
+      + '<th>最近消費</th>' + (st ? '<th>第一次消費的店</th>' : '') + '<th>加入日</th><th>生日</th><th>LINE</th>' + (d.owner ? '<th></th>' : '') + '</tr>'
       + mlRows_.map(m => `<tr${m.status && m.status !== '啟用' ? ' style="color:var(--muted);"' : ''}><td>${escapeHtml(m.name)}${m.status && m.status !== '啟用' ? '（' + escapeHtml(m.status) + '）' : ''}</td>`
         + `<td style="white-space:nowrap;">${escapeHtml(m.phone)}</td><td>${escapeHtml(m.tier)}</td><td style="text-align:right;">${m.points}</td>`
         + `<td style="text-align:right;">$${Number(m.periodSpend).toLocaleString('en-US')}</td>`
         + (st ? `<td style="text-align:right;">${Number(m.checkouts) || 0}</td>` : '')
         + `<td style="white-space:nowrap;">${escapeHtml(m.lastOrderAt) || '—'}</td>`
         + (st ? `<td style="white-space:nowrap;">${escapeHtml(m.firstStoreName || '') || '—'}</td>` : '')
-        + `<td style="white-space:nowrap;">${escapeHtml(m.joinedAt)}</td><td>${escapeHtml(m.birthday) || '—'}</td><td>${m.line ? '✅' : '—'}</td></tr>`).join('')
+        + `<td style="white-space:nowrap;">${escapeHtml(m.joinedAt)}</td><td>${escapeHtml(m.birthday) || '—'}</td><td>${m.line ? '✅' : '—'}</td>`
+        + (d.owner ? `<td><button type="button" class="ops-btn" style="padding:3px 8px;" onclick="qpBoOpen_(${mlRows_.indexOf(m)})">±點</button></td>` : '') + '</tr>').join('')
       + '</table></div>';
   }).catch(() => { if (seq === mlSeq_) { more.disabled = false; box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; } });
 }
@@ -5204,7 +5285,117 @@ function switchPmSubview(name) {
   }
   if (name === 'offline') loadLinePayScanSettings();
   if (name === 'thirdparty') loadPmList_('thirdparty');
+  if (name === 'tablescan') loadStoreOrderSettings_();
 }
+// ---- 12-22 (31a)(31d) 門市點餐／取餐器設定（每間店自己設，只限老闆改）----
+let soState_ = null;
+function soOrderUrl_() { try { return new URL('./?mode=store', location.href).href; } catch (e) { return ''; } }   // 點餐頁跟後台同一層（index.html）
+function loadStoreOrderSettings_() {
+  const box = document.getElementById('so-set-body');
+  if (!box) return;
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'storeOrderSettings', storeId: SCHED_STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗') + '</div>'; return; }
+    soState_ = d.settings || {}; renderStoreOrderSettings_();
+  }).catch(err => { box.innerHTML = '<div class="empty-hint">讀取失敗：' + escapeHtml(err.message) + '</div>'; });
+}
+function renderStoreOrderSettings_(msg) {
+  // 12-22 老闆：照後台習慣，畫面只留一句話＋開關，長的說明收進「說明」（小介面 v2）
+  const box = document.getElementById('so-set-body'), s = soState_;
+  if (!box || !s) return;
+  const owner = isBoOwner_(), dis = owner ? '' : ' disabled', url = soOrderUrl_(), cur = owner ? 'pointer' : 'default';
+  const tpl = (k, title) => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:${cur};">
+      <input type="radio" name="so-tpl" value="${k}"${s.pagerTpl === k ? ' checked' : ''}${dis}> <span><b>${k}</b> ${title}</span></label>`;
+  box.innerHTML = `
+    <div class="sched-special-row" style="display:block;margin-bottom:12px;padding:12px 14px;">
+      <div style="font-weight:700;margin-bottom:6px;">🏪 門市點餐</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:${cur};"><input type="checkbox" id="so-enabled"${s.enabled ? ' checked' : ''}${dis} onchange="soOnTip_()"> 開放門市點餐</label>
+      <div id="so-on-tip" style="display:none;background:#fff8e1;border:1px solid #f0c36d;border-radius:6px;padding:6px 10px;font-size:0.82rem;color:#7a5200;margin:0 0 6px 26px;">⚠️ 打開後，平板最多 5 分鐘才會開始顯示，請在開門前打開。</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:0.85rem;">
+        櫃台掃碼點餐網址 <code id="so-url" style="font-size:0.78rem;word-break:break-all;">${escapeHtml(url)}</code>
+        <button type="button" class="mc-add-btn" style="margin:0;width:auto;padding:3px 10px;" onclick="soCopyUrl_()">複製</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:6px 0;cursor:${cur};"><input type="checkbox" id="so-counterPay"${s.counterPay !== false ? ' checked' : ''}${dis}> 顧客可以選「到櫃台付款」</label>
+      <details class="bo-help" style="margin-top:6px;"><summary>說明</summary><div>顧客在店裡用手機掃碼點餐。取餐時間＝現在、不佔預約時段；不發 LINE 通知、簡訊（顧客看「我的訂單」）；報表算「門市內用／門市外帶」，不算線上自取。顧客要 LINE 登入＋會員。<br>
+        「到櫃台付款」關掉＝只能線上付款（信用卡／LINE Pay，照「線上收款」分頁開的）。到櫃台付款的單先不出單，平板藍色「門市點餐・等付款」收款才出單；30 分鐘沒付自動取消、券退回。線上付款付完一樣要平板「確認接單」才出單。<br>
+        打開後平板最多 5 分鐘才跟上；關掉時平板上還有等付款的單，會照常顯示到處理完。<br>
+        網址可以做成櫃台立牌的 QR Code，或放進 LINE 圖文選單。桌邊 X 號掃碼點餐：準備中。</div></details>
+    </div>
+    <div class="sched-special-row" style="display:block;margin-bottom:12px;padding:12px 14px;">
+      <div style="font-weight:700;margin-bottom:6px;">🔔 取餐器</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:${cur};"><input type="checkbox" id="so-pagerOn"${s.pagerOn ? ' checked' : ''}${dis}> 這間店有取餐器</label>
+      <div style="display:flex;align-items:center;gap:6px;margin:6px 0;font-size:0.9rem;">總共幾顆：1 號到 <input type="number" id="so-pagerCount" value="${Number(s.pagerCount) || 20}" min="1" max="99" step="1"${dis} style="width:70px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"> 號</div>
+      <div style="margin-top:8px;font-size:0.9rem;">顧客<b>線上付款</b>的門市點餐單，取餐器怎麼給？</div>
+      ${tpl('A', '顧客手機選號')}
+      ${tpl('B', '顧客自己拿，輸入號碼')}
+      ${tpl('C', '夥伴給（確認接單時派號）')}
+      <details class="bo-help" style="margin-top:6px;"><summary>說明</summary><div>A：結帳時點一個空號，再到櫃台領（灰色的號碼＝別人在用）。<br>
+        B：從架上拿一顆，在點餐頁輸入號碼；輸入的號碼如果還被別張單占著，系統自動空出那張並記紀錄。<br>
+        C：按「確認接單」時系統派號，夥伴交給顧客；點餐頁不出現取餐器那塊。<br>
+        顧客到櫃台付款的單、夥伴在平板點的內用單：都是夥伴收錢／結帳時選號，不用設定。A、B 顧客都可以「略過」，到櫃台由夥伴給。外帶不給取餐器。壞掉、沒電的那顆在平板「上下架管理 → 🔔 取餐器」關掉。桌號：準備中。</div></details>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      ${owner ? '<button type="button" class="mc-add-btn" style="margin:0;width:auto;padding:6px 16px;" onclick="saveStoreOrderSettings_()">儲存</button>'
+        : '<span style="font-size:0.85rem;color:var(--muted);">只有老闆可以改，請用老闆帳號登入。</span>'}
+      <span id="so-msg" style="font-size:0.85rem;color:${msg && msg.err ? '#c0392b' : '#1f7a3d'};">${msg ? escapeHtml(msg.text) : ''}</span>
+    </div>`;
+}
+// 12-22 從關打勾成開時提醒（平板最多 5 分鐘跟上）
+function soOnTip_() {
+  const cb = document.getElementById('so-enabled'), tip = document.getElementById('so-on-tip');
+  if (cb && tip) tip.style.display = cb.checked && !(soState_ && soState_.enabled) ? 'block' : 'none';
+}
+// ---- 12-22 每店功能開關：快速發點（SQL 110；只限老闆改）----
+let qpfState_ = null;
+function loadQpFeature_() {
+  const box = document.getElementById('qpf-body');
+  if (!box) return;
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'storeFeatures', storeId: SCHED_STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml((d && d.message) || '讀取失敗') + '</div>'; return; }
+    qpfState_ = d; renderQpFeature_();
+  }).catch(err => { box.innerHTML = '<div class="empty-hint">讀取失敗：' + escapeHtml(err.message) + '</div>'; });
+}
+function renderQpFeature_(msg) {
+  const box = document.getElementById('qpf-body'), d = qpfState_;
+  if (!box || !d) return;
+  const owner = isBoOwner_(), on = !!(d.features && d.features.quickPoints);
+  if (d.sqlReady === false) { box.innerHTML = '<div class="empty-hint">資料庫還沒更新（SQL 110 還沒貼），快速發點先保持關著。</div>'; return; }
+  box.innerHTML = `
+    <div class="sched-special-row" style="display:block;margin-bottom:12px;padding:12px 14px;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:${owner ? 'pointer' : 'default'};"><input type="checkbox" id="qpf-on"${on ? ' checked' : ''}${owner ? '' : ' disabled'} onchange="saveQpFeature_(this)"> 開放平板快速發點</label>
+      <div style="margin-top:6px;font-size:0.85rem;">${owner ? '' : '<span style="color:var(--muted);">只有老闆可以改，請用老闆帳號登入。</span>'}<span id="qpf-msg" style="color:${msg && msg.err ? '#c0392b' : '#1f7a3d'};">${msg ? escapeHtml(msg.text) : ''}</span></div>
+    </div>`;
+}
+function saveQpFeature_(cb) {
+  if (!isBoOwner_()) { cb.checked = !cb.checked; return; }
+  const on = cb.checked;
+  if (!confirm(on ? '打開這間店的快速發點？\n平板最多 5 分鐘後才會出現「＋ 快速發點」按鈕。' : '關掉這間店的快速發點？\n平板的「＋ 快速發點」按鈕會收起來（老闆後台「±點」照用）。')) { cb.checked = !on; return; }
+  cb.disabled = true;
+  apiPost({ action: 'updateStoreFeature', storeId: SCHED_STORE_ID, feature: 'quickPoints', on }).then(d => {
+    if (!d || d.status !== 'ok') throw new Error((d && d.message) || '儲存失敗');
+    qpfState_ = d; renderQpFeature_({ text: on ? '✓ 已打開（平板最多 5 分鐘跟上）' : '✓ 已關掉' });
+  }).catch(err => { cb.checked = !on; cb.disabled = false; const m = document.getElementById('qpf-msg'); if (m) { m.textContent = '儲存失敗：' + err.message; m.style.color = '#c0392b'; } });
+}
+function soCopyUrl_() {
+  const url = soOrderUrl_(), done = ok => soMsg_(ok ? '✓ 網址已複製' : '複製失敗，請長按網址自己複製', !ok);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
+}
+function saveStoreOrderSettings_() {
+  if (!isBoOwner_() || !soState_) return;
+  const n = Number(document.getElementById('so-pagerCount').value), t = document.querySelector('input[name="so-tpl"]:checked');
+  if (!Number.isInteger(n) || n < 1 || n > 99) { soMsg_('取餐器總共幾顆要填 1～99 的整數', true); return; }
+  const body = { action: 'updateStoreOrderSettings', storeId: SCHED_STORE_ID, enabled: document.getElementById('so-enabled').checked,
+    counterPay: document.getElementById('so-counterPay').checked, pagerOn: document.getElementById('so-pagerOn').checked, pagerCount: n, pagerTpl: t ? t.value : 'C' };
+  if (soState_.enabled && !body.enabled && !confirm('關掉門市點餐：顧客掃櫃台 QR Code 會看到「請到櫃台找夥伴點餐」；已經送出的單照常。確定？')) return;
+  soMsg_('儲存中...');
+  apiPost(body).then(d => {
+    if (!d || d.status !== 'ok') throw new Error((d && d.message) || '儲存失敗');
+    soState_ = d.settings || soState_;
+    renderStoreOrderSettings_({ text: '✓ 已儲存（顧客重新打開點餐頁就換新）' });
+  }).catch(err => soMsg_('儲存失敗：' + err.message, true));
+}
+function soMsg_(text, err) { const el = document.getElementById('so-msg'); if (!el) return; el.textContent = text; el.style.color = err ? '#c0392b' : '#1f7a3d'; }
 // 10-23 老闆：線上收款、線下LINEPay 也改成跟線下／第三方收款一樣——每列一個開關，點一下就存(原本是勾選＋最下面「儲存」，勾了容易忘記存)。
 // 這些都在「付款方式設定」同一列，後端整列覆蓋 → 每次點開關都先重讀最新設定、只改那一項再存(線上、線下互不蓋掉)
 function pmSettingRow_(key, name, on, lock, desc, warn) {
@@ -6002,7 +6193,7 @@ function submitMcAddCategory() {
 }
 
 // 切換編輯對象(自己的門市 / 品牌範本)，重新載入這份資料
-// 2026-09-16：集點禮/優惠券共用同一個MC_STORE_ID，切門市時這兩塊的快取(mbLoaded)也要失效，
+// 2026-09-16：集點禮/優惠券共用同一個MC_STORE_ID，切門市時這兩塊的快取(mbLoaded)也要失效，（12-21 (31b) 起集點禮搬到品牌共用 → 👥會員，全品牌一份、存了就生效，不再走這套）
 // 如果使用者當下就停在集點禮/優惠券子分頁要立刻重新載入，不然會看到上一個門市的舊資料
 // 11-14：優惠券／集點禮／區塊配置頁上也能切（跟菜單管理同一個切換）
 function mcSwitchStoreEverywhere_(storeId) {
@@ -7695,7 +7886,7 @@ let bgGifts = [];
 let rgGifts = [];
 let pmActs_ = [];   // 同一份 promoSettings 讀回來的會員好康活動(只用來列「這張券用在哪」)
 
-// 2026-09-16多店架構：集點禮/優惠券沿用菜單管理同一個MC_STORE_ID/MC_STATUS(目前編輯門市/草稿層)，
+// 2026-09-16多店架構：集點禮/優惠券沿用菜單管理同一個MC_STORE_ID/MC_STATUS(目前編輯門市/草稿層)，（12-21 (31b) 起集點禮搬到品牌共用 → 👥會員，全品牌一份、存了就生效，不再走這套）
 // 不另外做第二套門市切換——要切門市請到「菜單管理」分頁切，這裡三個功能編輯的都是同一個「門市」概念
 function fetchPromoSettings_() {
   return apiGet({ action: 'promoSettings', storeId: MC_STORE_ID, version: MC_STATUS }).then(data => {
@@ -7710,7 +7901,7 @@ function fetchPromoSettings_() {
 
 // ---- 集點禮/優惠券共用的「門市/版本」管理區塊(發布/同步/版本回溯)：這兩份資料在後端是同一個
 // 同步單位(copyPromoRows_一次處理兩張表)，所以只做一套控制項，透過prefix('pm'或'pg')同時插入
-// 到優惠券/集點禮兩個子分頁，行為完全一致 ----
+// 到優惠券/集點禮兩個子分頁，行為完全一致 ----（12-21 (31b) 起集點禮搬到品牌共用 → 👥會員，全品牌一份、存了就生效，不再走這套）
 function renderPromoDomainControls() {
   const storeLabel = (MC_STORE_OPTIONS.find(o => o.id === MC_STORE_ID) || {}).label || MC_STORE_ID;
   const isBrand = MC_STORE_ID === '__brand__';
@@ -7747,7 +7938,7 @@ function renderPromoDomainControls() {
 }
 
 // ---- 草稿還沒發布提醒(2026-09-26)：比對草稿與正式版，列出新增/修改/刪除 ----
-// 優惠券、集點禮、菜單管理共用。只比對內容欄位，不比門市/版本欄
+// 優惠券、集點禮、菜單管理共用。只比對內容欄位，不比門市/版本欄（12-21 (31b) 起集點禮搬到品牌共用 → 👥會員，全品牌一份、存了就生效，不再走這套）
 function diffByKey_(draftMap, liveMap, labelOf) {
   const out = [];
   Object.keys(draftMap).forEach(k => {
@@ -7890,7 +8081,7 @@ function promoNameOptions_(selected) {
 
 // ---- 區塊配置(2026-09-30 第一波，設計見 會員好康與區塊配置設計_2026-09-30.md) ----
 // 新品推薦卡片(三種連結：品項／分類／只展示)＋會員好康活動(每週／農曆／指定日期＋排除日期)。
-// 跟優惠券/集點禮/加價購同一個發布單位(同一顆「發布到正式版」、同一份版本回溯)。
+// 跟優惠券/加價購同一個發布單位(同一顆「發布到正式版」、同一份版本回溯；集點禮 12-21 起不在這個單位)。
 // 編輯中的內容放在 hbDraft(每個欄位 oninput 直接寫回)，重畫編輯區不會把打到一半的字清掉
 let hbCards = [], hbActs = [];
 let hbTab = 'cards';
@@ -9643,7 +9834,7 @@ function pwSave_() {
 
 // ---- 加價購(2026-09-27老闆定案，設計見 線上點餐加購設計_2026-09-27.md) ----
 // 優惠券清單多一個收合組「加價購」：×1＝套餐流程裡的加購價商品(照片/醬料/適用套餐/期間)，×2＝結帳時的其他需求
-// (金額可負/有點飲料才顯示/互斥)。兩種都是獨立設計的商品，跟優惠券、集點禮一起走草稿→發布到正式版。
+// (金額可負/有點飲料才顯示/互斥)。兩種都是獨立設計的商品，跟優惠券一起走草稿→發布到正式版（集點禮 12-21 起存了就生效）。
 // 右邊編輯區共用pm-editor，用pmEditorMode切換顯示優惠券或加價購
 let pmAddons = [];
 let pmEditorMode = 'promo';

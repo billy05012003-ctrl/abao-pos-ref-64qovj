@@ -123,6 +123,14 @@
   .status-preorder { background:#fff6e0; color:#7a4b00; }   /* 11-22 (6i) 預約單條 */
   .status-preorder .wp-btn { border-color:#b8860b; color:#7a4b00; }
   .status-preorder .wp-btn.late { border-color:#c62828; color:#c62828; background:#fdecea; }
+  /* 12-22 (31a)(31d) 門市點餐・等付款、取餐器號碼排 */
+  .so-pg { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin:8px 0; }
+  .so-pg button { padding:12px 0; border:2px solid #cfd8dc; border-radius:10px; background:#fff; font-size:1.1rem; font-weight:700; cursor:pointer; color:#222; }
+  .so-pg button.sug { border-color:#1565c0; background:#e3f2fd; color:#0d47a1; }
+  .so-pg button:disabled { background:#eceff1; color:#90a4ae; cursor:not-allowed; font-weight:400; font-size:0.85rem; }
+  .so-unit { border:2px solid #cfd8dc; border-radius:10px; padding:8px 4px; text-align:center; background:#fff; user-select:none; -webkit-user-select:none; }
+  .so-unit.use { border-color:#1565c0; background:#e3f2fd; }
+  .so-unit.off { background:#eceff1; color:#90a4ae; }
   section { background:#fff; margin:12px; border-radius:10px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
   section h2 { font-size:1rem; margin:0 0 10px; }
   .btn { border:none; border-radius:8px; padding:10px 14px; font-size:0.9rem; font-weight:600; cursor:pointer; }
@@ -272,6 +280,18 @@
 <div id="cfg-update-toast" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;background:#2e7d32;color:#fff;padding:8px 14px;border-radius:8px;font-size:0.9rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,0.2)">✅ 菜單／優惠已更新</div>
 <!-- 線上單確認接單(10-12)：線上點餐的單要在這裡按確認才會出單 -->
 <div id="oc-banner" class="status-banner" style="display:none;cursor:pointer;background:#c62828;color:#fff;font-size:1rem" onclick="openOnlineConfirm_()"></div>
+<!-- 12-22 (31a) 門市點餐・等付款：顧客在店裡掃碼點、選「到櫃台付款」的單，夥伴收款才出單（老闆 12-22：主畫面只多一條，按了才跳出卡片） -->
+<div id="so-banner" class="status-banner" style="display:none;cursor:pointer;background:#1565c0;color:#fff;font-size:1rem" onclick="soOpen_()"></div>
+<div class="pos-overlay" id="so-overlay" onclick="if(event.target===this)soClose_()">
+  <div class="pos-sheet" style="max-width:560px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <h2 style="margin:0;font-size:1.1rem">🧾 門市點餐・等付款</h2>
+      <button type="button" class="btn btn-secondary" onclick="soClose_()">關閉</button>
+    </div>
+    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">顧客在店裡掃碼點餐、選到櫃台付款。收完錢按「收款並出單」，出單機才印；30 分鐘沒付會自動取消。</div>
+    <div id="so-list"></div>
+  </div>
+</div>
 <!-- 11-22 (19o)：瀏覽器規定有人摸過畫面才能出聲；還沒解鎖時提示，不然新線上單不會叮咚 -->
 <div id="oc-sound-tip" class="status-banner" style="display:none;cursor:pointer;background:#455a64;color:#fff;font-size:0.95rem" onclick="ocSoundUnlock_()">🔇 提示音還沒開啟：點一下這裡（開了新線上單才會叮咚響）</div>
 <div class="pos-overlay" id="oc-overlay" onclick="if(event.target===this)closeOnlineConfirm_()">
@@ -556,17 +576,20 @@
       <div class="meta" id="revenue-count">今日 0 筆已付款訂單</div>
     </section>
 
-    <section style="margin:0 0 12px;" class="soon-card">
-      <h2>即將取餐提醒 <span class="pmg-soon">準備中</span></h2>
-      <div style="font-size:0.76rem;color:var(--muted);">取餐時間前 30 分鐘提醒該開始做的預約單（點餐頁開放後再決定要不要做）</div>
-    </section>
-
+    <!-- 12-19 (30r) 老闆「照建議 拿掉」：「即將取餐提醒 準備中」佔位卡拿掉（確認接單紅條＋📅 預約單提示條已涵蓋，都是取餐前 15 分鐘；30 分鐘夠不夠 1/1 開幕後再看） -->
     <section style="margin:0 0 12px;">
       <h2>待取餐訂單 <span class="refresh-link" onclick="loadOrders()">重新整理</span></h2>
       <div id="orders-list"><div class="empty-hint">載入中...</div></div>
       <!-- 11-30 老闆（模擬日易用性測試：明天的預約單找不到）：明天以後取餐的單唯讀列在這裡，取餐當天才會進上面的待取餐訂單（收款、已取餐在那裡按） -->
       <h3 id="upcoming-head" style="margin:14px 0 6px;font-size:0.95rem;">📅 明天以後的預約單 <span style="font-size:0.75rem;font-weight:normal;color:var(--muted);">只看不能按，取餐當天會出現在上面</span></h3>
       <div id="upcoming-list"><div class="empty-hint">載入中...</div></div>
+    </section>
+
+    <!-- 12-22 (31d) 取餐器：號碼排；壞掉／沒電的那顆關掉；長按在用的號碼＝強制空出（只清號碼，單照舊；老闆 12-22 定） -->
+    <section id="so-board-sec" style="margin:0 0 12px;display:none;">
+      <h2>🔔 取餐器 <span class="refresh-link" onclick="soBoardLoad_()">重新整理</span></h2>
+      <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">藍色＝在用（顯示單號後 4 碼）。壞掉、沒電的那顆按「關掉」，派號就會跳過；<b>長按</b>在用的號碼＝強制空出（只清號碼，單照舊）。</div>
+      <div id="so-board"><div class="empty-hint">載入中...</div></div>
     </section>
 
     <section style="margin:0 0 12px;">
@@ -868,7 +891,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.31.0","b":77};
+const POS_VERSION_ = {"v":"1.41.0","b":93};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -964,7 +987,7 @@ function apiPost(payload) {
 const POS_ROLE_RANK_ = { '夥伴': 1, '店長': 2, '老闆': 3 };
 const POS_PERM_DEFAULTS_ = { pause: '店長', busy: '店長', itemStatus: '店長', grantVoucher: '店長', confirmPayment: '店長', refund: '店長', voidOrder: '店長', closeRegister: '店長', printSettings: '店長', reportView: '店長', einvReissue: '店長' };
 // 碰錢的動作每次都要輸入PIN；其他日常動作輸入一次後5分鐘內不用再輸(櫃台操作才不會一直被打斷)
-const POS_PERM_ALWAYS_ASK_ = ['refund', 'voidOrder', 'confirmPayment', 'grantVoucher', 'closeRegister', 'einvReissue'];   // 11-21 重開發票每次輸 PIN
+const POS_PERM_ALWAYS_ASK_ = ['refund', 'voidOrder', 'confirmPayment', 'grantVoucher', 'closeRegister', 'einvReissue', 'quickPoints'];   // 12-22 (6b) 快速發點每次輸 PIN   // 11-21 重開發票每次輸 PIN
 const POS_PERM_SESSION_MS_ = 5 * 60000;
 let POS_PERMS = Object.assign({}, POS_PERM_DEFAULTS_);
 let posPermSession_ = null;   // {name, pin, role, until}
@@ -1137,6 +1160,12 @@ function revenueToday_() { const inp = document.getElementById('revenue-date'); 
 
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
+// 12-19 (6c) 揪團的單：後端有帶 group（團主名字，可能空字串）才標；沒帶＝不是揪團單
+function groupTag_(o) {
+  if (!o || o.group === undefined || o.group === null || o.group === false) return '';
+  const host = typeof o.group === 'string' ? o.group.trim() : '';
+  return ' <span style="font-size:0.78rem;font-weight:700;padding:1px 8px;border-radius:999px;background:#e8f0fe;color:#1a4f8a;white-space:nowrap;">👥 揪團' + (host ? '・團主 ' + escapeHtml_(host) : '') + '</span>';
+}
 function loadOrders() {
   loadUpcomingOrders_();
   apiGet({ action: 'todayOrders', storeId: STORE_ID }).then(data => {
@@ -1152,11 +1181,11 @@ function loadOrders() {
     container.innerHTML = data.orders.map(o => `
       <div class="order-card">
         <div>
-          <div><strong>${o.orderId}</strong>${o.tail ? ' <span style="font-weight:700;color:var(--brand);">末三碼 ' + escapeHtml_(o.tail) + '</span>' : ''}${posOrderName_(o.note) ? ' <span style="color:#444;">' + escapeHtml_(posOrderName_(o.note)) + '</span>' : ''}${o.unpaid ? ' <span style="color:#c0392b;font-weight:bold;">［取餐現場付款・待收款］</span>' : ''}</div>
+          <div><strong>${o.orderId}</strong>${groupTag_(o)}${o.storeOrder ? ' <span style="color:#1565c0;font-weight:700;">門市點餐' + (o.dineMode ? '・' + escapeHtml_(o.dineMode) : '') + '</span>' : ''}${o.pagerNo ? ' <span style="color:#1565c0;font-weight:700;">🔔' + Number(o.pagerNo) + '</span>' : ''}${o.tail ? ' <span style="font-weight:700;color:var(--brand);">末三碼 ' + escapeHtml_(o.tail) + '</span>' : ''}${posOrderName_(o.note) ? ' <span style="color:#444;">' + escapeHtml_(posOrderName_(o.note)) + '</span>' : ''}${o.unpaid ? ' <span style="color:#c0392b;font-weight:bold;">［取餐現場付款・待收款］</span>' : ''}</div>
           <div class="meta">取餐時間 ${o.pickupTime}　$${o.totalAmount}${data.readyNotify && o.readyAt ? '　<span style="color:#1a4f8a;">🔔 已通知 ' + readyHm_(o.readyAt) + '</span>' : ''}</div>${o.items && o.items.length ? '<div class="meta" style="color:#333;margin-top:2px;">' + o.items.map(escapeHtml_).join('、') + '</div>' : ''}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${readyBtn_(data.readyNotify, o)}${o.unpaid
-          ? `<button class="btn btn-primary" onclick="markCollected('${o.orderId}', ${Number(o.totalAmount) || 0})">💵 收款 $${o.totalAmount}</button><button class="btn btn-secondary" onclick="openVoidOrder('${o.orderId}')">作廢</button>`
+          ? `<button class="btn btn-primary" onclick="${o.storeOrder ? 'soCollect_' : 'markCollected'}('${o.orderId}', ${Number(o.totalAmount) || 0})">💵 收款 $${o.totalAmount}</button><button class="btn btn-secondary" onclick="openVoidOrder('${o.orderId}')">作廢</button>`
           : `<button class="btn btn-primary" onclick="markReady('${o.orderId}')">已取餐</button>`}<button class="btn btn-secondary" onclick="reprintKitchen_('${o.orderId}')">🖨 補印廚房單</button><button class="btn btn-secondary" onclick="openContactSet_('${o.orderId}')">📞 補電話／會員</button></div>
       </div>
     `).join('');
@@ -1561,7 +1590,8 @@ function renderWaitPickBar_() {
   if (!a.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
   bar.innerHTML = '<span>🍳 已收款、等顧客取餐：</span>' + a.map(id => {
     const info = (typeof readyInfo_ !== 'undefined' && readyInfo_.on && readyInfo_.map[id]) || null;   // 11-21 取餐通知開著才多一顆
-    return `<span style="display:inline-flex;gap:4px;"><button type="button" class="wp-btn" onclick="markReady('${escapeHtml_(id)}')">${escapeHtml_(id.slice(-4))} 已取餐</button>${info ? readyBtn_(true, { orderId: id, canNotify: info.canNotify, readyAt: info.readyAt }, true) : ''}</span>`;
+    const pg = soPagerOf_(id);   // 12-22 (31d)
+    return `<span style="display:inline-flex;gap:4px;"><button type="button" class="wp-btn" onclick="markReady('${escapeHtml_(id)}')">${escapeHtml_(id.slice(-4))}${pg ? ' 🔔' + pg : ''} 已取餐</button>${info ? readyBtn_(true, { orderId: id, canNotify: info.canNotify, readyAt: info.readyAt }, true) : ''}</span>`;
   }).join('');
   bar.style.display = '';
 }
@@ -1570,7 +1600,7 @@ function renderWaitPickBar_() {
 //   過了取餐時間還沒按已取餐的繼續列、紅字；按單號打開「⚙ 上下架管理」裡的待取餐訂單（收款、已取餐都在那裡）
 const PRE_BAR_MIN_ = 15;
 let preOrders_ = [];
-function preBarSet_(orders) { preOrders_ = Array.isArray(orders) ? orders : []; renderPreorderBar_(); }
+function preBarSet_(orders) { preOrders_ = Array.isArray(orders) ? orders : []; soPagerSync_(preOrders_); renderPreorderBar_(); }
 function preBarLoad_() {
   if (!posDeviceToken_()) return;
   apiGet({ action: 'todayOrders', storeId: STORE_ID }).then(d => { if (d && d.status === 'ok') preBarSet_(d.orders); }).catch(() => {});
@@ -1586,7 +1616,7 @@ function renderPreorderBar_() {
   const list = preOrders_.map(o => {
     const m = /^(\d{1,2}):(\d{2})/.exec(o.pickupTime || '');
     return m ? { o, at: base.getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60000 } : null;
-  }).filter(x => x && !pending.has(x.o.orderId) && !waiting.has(x.o.orderId) && x.at - now <= PRE_BAR_MIN_ * 60000)
+  }).filter(x => x && !x.o.storeOrder && !pending.has(x.o.orderId) && !waiting.has(x.o.orderId) && x.at - now <= PRE_BAR_MIN_ * 60000)
     .sort((a, b) => a.at - b.at);
   if (!list.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
   bar.innerHTML = '<span>📅 預約單：</span>' + list.map(x => {
@@ -1784,7 +1814,7 @@ const RPT_COLS_ = [['net', '銷售淨額'], ['disc', '折扣淨額'], ['voidAmt'
 const RPT_MONEY_ = new Set(['net', 'disc', 'voidAmt', 'refAmt', 'gross', 'avg']);
 const RPT_ONLINE_ = ['線上信用卡', '線上Apple Pay', '線上Google Pay', '線上LINEPay'];
 const RPT_OFFLINE_FIRST_ = ['現金', '線下LINEPay', 'LINEPay mini', '其他'];
-const RPT_CH_NAME_ = { 'POS': '門市 POS', '門市': '門市 POS', '線上': '線上點餐', '揪團': '揪團' };
+const RPT_CH_NAME_ = { 'POS': '門市 POS', '門市': '門市 POS', '線上': '線上點餐', '揪團': '揪團', '門市點餐': '門市掃碼點餐' };   // 12-22 (31a)
 const RPT_WD_ = ['日', '一', '二', '三', '四', '五', '六'];
 const rptMoney_ = v => '$' + Math.round(v).toLocaleString('en-US');
 const rptPad_ = n => String(n).padStart(2, '0');
@@ -2667,7 +2697,7 @@ function renderMergedItemStatusList() {
     if (!grouped.has(it.category)) grouped.set(it.category, []);
     grouped.get(it.category).push(it);
   });
-  // 加價購(2026-09-27)：後台「優惠券 → 加價購」設定的×1/×2項目，只在線上點餐出現，所以只有「線上點餐」開關；
+  // 加價購(2026-09-27)：後台「優惠設定 → 加價購」設定的×1/×2項目，只在線上點餐出現，所以只有「線上點餐」開關；
   // 狀態存在同一份品項狀態表，名稱加前綴ADDON_STATUS_PREFIX避免跟菜單品項撞名
   if (POS_ADDONS.length) grouped.set(ADDON_STATUS_GROUP, POS_ADDONS.map(a => ({ category: ADDON_STATUS_GROUP, name: a.name, statusKey: ADDON_STATUS_PREFIX + a.name, addonType: a.type })));
   grouped.forEach((items, cat) => {
@@ -3100,6 +3130,18 @@ function loadMemberVouchers() {
   });
 }
 
+// 12-18 大麥借鏡 ④a（流程化，老闆「照修正版做」）：兌換券顯示到期日／剩幾天（後端 voucher_list 本來就回 expiryDate，之前沒用）；
+//   剩 7 天內紅字；一年以上（夥伴贈送、集點兌換的長效券）不顯示；日期看不懂也不顯示
+function voucherExpInfo_(v) {
+  const ymd = String((v && v.expiryDate) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台北今天
+  const days = Math.round((Date.parse(ymd) - Date.parse(today)) / 86400000);
+  if (!(days >= 0) || days > 365) return null;
+  const md = Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10));
+  return { md, days, soon: days <= 7, text: days === 0 ? '今天到期' : md + ' 到期（剩 ' + days + ' 天）' };
+}
+
 function renderMemberVoucherPanel() {
   const panel = document.getElementById('member-voucher-panel');
   if (!panel || !selectedMember) return;
@@ -3116,7 +3158,7 @@ function renderMemberVoucherPanel() {
         </div>`
       : `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:0.8rem;">
-          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span></span>
+          <span>${v.type}<span style="color:var(--muted);font-size:0.72rem;">（${v.source}）</span>${(e => e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '')(voucherExpInfo_(v))}</span>
           <button class="btn" style="padding:3px 8px;font-size:0.76rem;" onclick="selectVoucherToApply('${v.voucherId}','${v.type}')">使用</button>
         </div>`).join('')
     : '<div style="color:var(--muted);font-size:0.78rem;">目前無可用兌換券</div>';
@@ -3152,12 +3194,110 @@ function renderMemberVoucherPanel() {
     <div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#fff4e5;">
       <div style="font-size:0.8rem;font-weight:600;color:#a35b00;margin-bottom:4px;">夥伴贈送（店家成本，不扣會員點數）</div>
       ${grantHtml}
-      <div class="soon-card" style="margin-top:8px;padding:6px 8px;border-radius:8px;font-size:0.8rem;"><b>＋ 快速發點</b> <span class="pmg-soon">準備中</span><div style="color:var(--muted);font-size:0.74rem;">顧客說剛才沒集到點時，店長以上手動補點數</div></div>
+      <span class="qp-entry" style="display:${qpOn_ ? 'inline' : 'none'}"><button class="btn" style="padding:4px 8px;font-size:0.76rem;margin:6px 4px 2px 0;" onclick="qpOpen_()">＋ 快速發點</button><span style="color:var(--muted);font-size:0.72rem;">沒集到點補登、補償點數（店長 PIN）</span></span>
     </div>
     </details>
   `;
 }
 let memberPanelOpen_ = false;   // 會員兌換券/集點/贈送區是否展開(換查另一位會員時重設為收起)
+
+// ---------- 12-22 (6b) 快速發點（SQL 109；規格 _tmp_p3/快速發點_流程化關卡一通過_2026-12-22.md）----------
+// ① 沒集到點補登：輸入出單日期＋單號 → 找單 → 補登給目前查到的會員（照等級倍率＋單金額，跟結帳給點同一套）；7 天內、一張單一次
+// ② 補償：只能加 1～10 點、同一位會員每天 1 次、原因必選。兩種都要店長 PIN（每次輸）、只能這間店的平板、斷網不能用
+let qpFound_ = null;
+function qpOpen_() {
+  if (!selectedMember) { alert('請先查詢/選擇會員'); return; }
+  if (posOffline_()) { alert('網路中斷時不能快速發點，網路恢復後再補'); return; }
+  qpFound_ = null;
+  const days = Array.from({ length: 8 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i);
+    const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return `<option value="${v}">${d.getMonth() + 1}/${d.getDate()}（${i === 0 ? '今天' : i === 1 ? '昨天' : '星期' + '日一二三四五六'[d.getDay()]}）</option>`; }).join('');
+  const ov = document.createElement('div');
+  ov.id = 'qp-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;padding:16px;max-width:440px;width:100%;max-height:90vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:1.05rem;">＋ 快速發點：${escapeHtml_(selectedMember.name || '')}（目前 ${Number(selectedMember.points) || 0} 點）</b>
+      <button type="button" class="btn btn-secondary" onclick="qpClose_()">關閉</button></div>
+    <div style="display:flex;gap:6px;margin:6px 0 10px;">
+      <button type="button" class="btn qp-tab" data-t="bf" onclick="qpTab_('bf')">沒集到點補登</button>
+      <button type="button" class="btn qp-tab" data-t="cp" onclick="qpTab_('cp')">補償點數</button></div>
+    <div id="qp-bf">
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">顧客拿出單（收據）來：選出單日期、輸入單號後 4 碼，補給這位會員（照會員等級倍率算，跟結帳給點一樣）。只能補 7 天內、這間店、一張單一次。</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <select id="qp-date" style="padding:8px;border:1px solid var(--border);border-radius:8px;">${days}</select>
+        <input id="qp-no" inputmode="numeric" placeholder="單號，例如 0012、L03" style="width:140px;padding:8px;border:1px solid var(--border);border-radius:8px;">
+        <button type="button" class="btn btn-secondary" onclick="qpFind_()">找單</button></div>
+      <div id="qp-found" style="margin-top:10px;"></div>
+    </div>
+    <div id="qp-cp" style="display:none;">
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">只能加 1～10 點，同一位會員每天 1 次。原因只有店家看得到，顧客只看到「門市補點 +N」。</div>
+      <div class="qp-pts" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="btn" data-n="${i + 1}" onclick="qpPts_(${i + 1})">+${i + 1}</button>`).join('')}</div>
+      <div style="margin:10px 0 4px;font-size:0.88rem;">原因</div>
+      <label style="margin-right:12px;"><input type="radio" name="qp-reason" value="補償" checked> 補償（客訴、出錯）</label>
+      <label><input type="radio" name="qp-reason" value="其他"> 其他</label>
+      <input id="qp-memo" maxlength="100" placeholder="說明（選「其他」要寫；顧客看不到）" style="width:100%;margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;">
+      <button type="button" class="btn btn-primary" id="qp-cp-go" style="width:100%;margin-top:10px;padding:10px;" onclick="qpCompensate_(this)" disabled>選點數</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  qpTab_('bf');
+}
+function qpClose_() { const ov = document.getElementById('qp-overlay'); if (ov) ov.remove(); }
+function qpTab_(t) {
+  document.querySelectorAll('#qp-overlay .qp-tab').forEach(b => { b.classList.toggle('btn-primary', b.dataset.t === t); });
+  document.getElementById('qp-bf').style.display = t === 'bf' ? '' : 'none';
+  document.getElementById('qp-cp').style.display = t === 'cp' ? '' : 'none';
+}
+function qpFind_() {
+  const date = document.getElementById('qp-date').value, no = document.getElementById('qp-no').value.trim(), box = document.getElementById('qp-found');
+  if (!/^\d{1,4}$/.test(no) && !/^[Ll]\d{1,3}$/.test(no) && !/^\d{8}-(\d{4}|L\d{2,})(-\d+)?$/.test(no)) { box.innerHTML = '<div style="color:#c0392b;">請輸入出單上的單號（例如 0012；斷網離線單例如 L03）</div>'; return; }
+  box.innerHTML = '<div style="color:var(--muted);">找單中…</div>';
+  apiGet({ action: 'pointsBackfillFind', date, orderNo: no, storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { qpFound_ = null; box.innerHTML = '<div style="color:#c0392b;">' + escapeHtml_((d && d.message) || '找不到這張單') + '</div>'; return; }
+    qpFound_ = { date, no, order: d.order };
+    const o = d.order;
+    box.innerHTML = `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+      <div><b>${escapeHtml_(o.orderId)}</b>　$${o.total}　<span style="color:var(--muted);">${escapeHtml_(o.status)}</span></div>
+      <div style="font-size:0.85rem;color:#444;margin-top:2px;">${(o.items || []).map(escapeHtml_).join('、')}</div></div>
+      ${d.ok ? `<button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;padding:10px;" onclick="qpBackfill_(this)">補登給 ${escapeHtml_(selectedMember.name || '這位會員')}</button>`
+        : '<div style="color:#c0392b;margin-top:8px;">' + escapeHtml_(d.message || '這張單不能補') + '</div>'}`;
+  }).catch(() => { box.innerHTML = '<div style="color:#c0392b;">網路異常，請再按一次</div>'; });
+}
+function qpBackfill_(btn) {
+  if (!qpFound_ || !selectedMember) return;
+  const f = qpFound_, m = selectedMember;
+  withPosPerm_('quickPoints', '快速發點', (staffName, staffPin) => {
+    btn.disabled = true;
+    apiPost({ action: 'pointsBackfill', date: f.date, orderNo: f.no, memberPhone: m.phone, staffName, staffPin, storeId: STORE_ID }).then(d => {
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '補登失敗'); btn.disabled = false; return; }
+      if (selectedMember && selectedMember.phone === m.phone) selectedMember.points = d.points;
+      qpClose_();
+      alert('已補登「' + d.orderId + '」$' + d.total + '：+' + d.pointsEarned + ' 點，' + (m.name || '會員') + ' 現在 ' + d.points + ' 點');
+      loadMemberVouchers();
+    }).catch(() => { alert('網路異常，結果不確定：請重新查一次會員看點數'); btn.disabled = false; });
+  });
+}
+let qpN_ = 0;
+function qpPts_(n) {
+  qpN_ = n;
+  document.querySelectorAll('#qp-overlay .qp-pts button').forEach(b => b.classList.toggle('btn-primary', Number(b.dataset.n) === n));
+  const go = document.getElementById('qp-cp-go'); go.disabled = false; go.textContent = '補償 +' + n + ' 點';
+}
+function qpCompensate_(btn) {
+  if (!selectedMember || !qpN_) return;
+  const reason = (document.querySelector('input[name="qp-reason"]:checked') || {}).value || '補償', memo = document.getElementById('qp-memo').value.trim();
+  if (reason === '其他' && !memo) { alert('原因選「其他」要寫說明'); return; }
+  const m = selectedMember, n = qpN_;
+  withPosPerm_('quickPoints', '快速發點', (staffName, staffPin) => {
+    btn.disabled = true;
+    apiPost({ action: 'pointsCompensate', memberPhone: m.phone, points: n, reason, memo, staffName, staffPin, storeId: STORE_ID }).then(d => {
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '補償失敗'); btn.disabled = false; return; }
+      if (selectedMember && selectedMember.phone === m.phone) selectedMember.points = d.points;
+      qpClose_();
+      alert('已補償 +' + n + ' 點，' + (m.name || '會員') + ' 現在 ' + d.points + ' 點');
+      loadMemberVouchers();
+    }).catch(() => { alert('網路異常，結果不確定：請重新查一次會員看點數'); btn.disabled = false; });
+  });
+}
 
 function grantVoucherToMember(btn, type) {
   if (!selectedMember) { alert('請先查詢/選擇會員'); return; }
@@ -3184,7 +3324,8 @@ function redeemPointsForVoucher(btn, voucherType) {
 }
 function redeemPointsSubmit_(btn, voucherType, staffName, staffPin) {
   btn.disabled = true;
-  apiPost({ action: 'redeemPoints', phone: selectedMember.phone, voucherType: voucherType, staffName, staffPin }).then(data => {
+  const shownPoints = ((POINT_REDEMPTION_CATALOG || []).find(g => g.voucherType === voucherType) || {}).points;   // 12-21 (31b) 帶畫面看到的點數，老闆剛改過會擋、請重新整理
+  apiPost({ action: 'redeemPoints', phone: selectedMember.phone, voucherType: voucherType, points: shownPoints, staffName, staffPin }).then(data => {
     if (data.status !== 'ok') { alert(data.message || '兌換失敗'); return; }
     selectedMember.points = data.remainingPoints;
     alert(`已兌換「${voucherType}」，剩餘點數 ${data.remainingPoints}`);
@@ -3545,6 +3686,19 @@ function posCouponState_(type) {
     if (!posCart.some(c => t.includes(c.baseName))) return { tag: '先點' + t.join('或'), cls: 'need', lines: [] };
     if (!posSpendCap_(b)) return { tag: `先點滿 $${b.spendStep}`, cls: 'need', lines: [] };
     return { tag: '', lines: null };
+  }
+  // 12-21 流程化（老闆選 D）：美式狂想乙套兌換券只列美式狂想套餐的品項——照品名比對，跟點餐頁 findCartLineForVoucher、
+  //   後端 discount.js 同一條規則（11-20 R4）；原本 12-04 (4l) 當「沒指定品項的券」列整張單，夥伴點哪項就免哪項。
+  //   菜單找不到這個分類（例如分類改名）就照舊列整張單，不會整個擋死；不加店長 PIN 例外（老闆 12-21 定）
+  if (type === '美式狂想乙套兌換券') {
+    const setNames = (CATALOG[SET_MEAL_CATEGORY] || []).map(it => it.name);
+    if (setNames.length) {
+      const inCart = posCart.filter(c => setNames.includes(c.baseName));
+      const left = inCart.filter(c => posLineLeft_(c) > 0);
+      if (!left.length) return { tag: (inCart.length ? '再點一份' : '先點') + '美式狂想套餐', cls: 'need', lines: [] };
+      if (left.length > 1) return { tag: '選一份折', cls: 'pick', lines: left };
+      return { tag: '', lines: left, auto: true };
+    }
   }
   const targets = [b.targetItem, b.targetItem2].filter(Boolean);
   const free = !targets.length && !b.targetCat;
@@ -4119,6 +4273,7 @@ function openPosLocalItemStatusManager() {
   loadRevenue();
   loadOrders();
   loadStuckPaymentOrders();
+  soBoardLoad_();   // 12-22 (31d)
 }
 function closePosLocalItemStatusManager() {
   document.getElementById('pos-item-status-overlay').classList.remove('open');
@@ -4192,7 +4347,7 @@ function renderPosMenu() {
   discountBtn.id = 'pos-cat-btn-discount';
   discountBtn.className = 'pos-cat-btn';
   discountBtn.style.cssText = 'color:var(--brand);font-weight:700;';
-  discountBtn.textContent = '🎟 優惠券';
+  discountBtn.textContent = '🎟 優惠';
   discountBtn.onclick = () => goToPosDiscountCategory();
   topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
@@ -5797,14 +5952,14 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   const restoreBtn = () => { btn.disabled = false; btn.textContent = btnOriginalText; };
   // 10-22 LINE Pay 掃碼(反掃)：開掃碼視窗，掃到付款碼才送(斷網不能用)
   if (paymentMethod === LP_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 LINE Pay 掃碼，請改收現金或用 LINEPay mini'); restoreBtn(); return; }
+    if (posOffline_()) { alert('網路中斷時不能用 LINE Pay 掃碼，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     lpOpenScan_({ payload });
     return;
   }
   // 11-18 (3d) 線下TWQR：開 QR 視窗(斷網不能用)
   if (paymentMethod === TQ_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 TWQR，請改收現金或用 LINEPay mini'); restoreBtn(); return; }
+    if (posOffline_()) { alert('網路中斷時不能用 TWQR，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     tqOpen_({ payload });
     return;
@@ -5812,12 +5967,14 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   // 10-13 離線收銀：已判定離線就直接存平板＋直接印(兌換券要雲端核銷，離線不能用)
   if (posOffline_()) {
     if (appliedVouchers.length) { alert('網路中斷時不能用兌換券，請先拿掉兌換券再結帳'); restoreBtn(); return; }
+    if (!offlinePayGuard_(paymentMethod)) { restoreBtn(); return; }   // 12-19 斷網收款
     offlineCheckout_(payload, payload.clientKey).finally(restoreBtn);
     return;
   }
   apiPost(payload).then(data => {
     if (data.status !== 'ok') { alert(data.message || '結帳失敗'); return; }
     document.getElementById('pos-confirm-order-no').textContent = data.orderId;
+    if (paymentMethod !== '取餐付款') soAfterPosCheckout_(data.orderId, pickupDate);   // 12-22 (31d) 內用給取餐器號碼
     const notes = [];
     if (data.pointsEarned) notes.push(`本次消費獲得 ${data.pointsEarned} 點`);
     if (paymentMethod === '取餐付款') notes.push('⚠️顧客尚未付款，取餐前請先在「待取餐訂單」標記已收款');
@@ -5831,6 +5988,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   }).catch(() => {
     // 10-13：卡頓只請店員再按一次(同一把結帳鍵，第一次其實有送到也不會重複)；已經判定離線才改走離線結帳
     if (posOffline_() && !appliedVouchers.length && confirm('網路中斷了，要改用「離線結帳」嗎？\n（照常出單，網路恢復後自動上傳）')) {
+      if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
       offlineCheckout_(payload, payload.clientKey);
       return;
     }
@@ -5838,6 +5996,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     posFail_ = posFail_.key === payload.clientKey ? { key: payload.clientKey, n: posFail_.n + 1 } : { key: payload.clientKey, n: 1 };
     if (posFail_.n >= 2 && !appliedVouchers.length && confirm('又送不出去（網路不穩）。\n\n要改用「離線結帳」嗎？照常出單，網路恢復後自動上傳。\n（按「取消」可以再試一次）')) {
       posFail_ = { key: '', n: 0 };
+      if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
       offlineCheckout_(payload, payload.clientKey);
       return;
     }
@@ -6042,7 +6201,10 @@ function ocRenderList_() {
         <b style="font-size:1.05rem">${escapeHtml_(ocWhenText_(o))} 取餐</b>
         <span style="font-size:0.75rem;padding:2px 8px;border-radius:999px;background:${o.preorder ? '#fff3cd' : '#fde8e8'};color:${o.preorder ? '#7a5300' : '#a32d2d'}">${o.preorder ? '預訂' : '即時'}</span>
       </div>
-      <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・下單 ${placed}</div>
+      <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・下單 ${placed}${groupTag_(o)}</div>
+      ${o.storeOrder ? `<div style="margin:0 0 6px"><span style="font-size:0.85rem;padding:2px 8px;border-radius:999px;background:#e3f2fd;color:#0d47a1;font-weight:700">🏪 門市點餐・櫃台${o.dineMode ? '・' + escapeHtml_(o.dineMode) : ''}</span>
+        ${o.payText === '已付款' ? '<span style="margin-left:6px;font-size:0.95rem;padding:2px 8px;background:#1a1a1a;color:#fff;font-weight:700;border-radius:4px">✅ 已付款・不用收錢</span>' : ''}
+        ${o.pagerNo ? '<span style="margin-left:6px;font-weight:700;color:#0d47a1">🔔 顧客已拿 ' + Number(o.pagerNo) + ' 號</span>' : ''}</div>` : ''}
       <div style="font-size:0.92rem;line-height:1.5">${lines}</div>
       ${needs.length ? `<div style="font-size:0.85rem;margin-top:4px">其他需求：${needs.map(it => escapeHtml_(it.name)).join('、')}</div>` : ''}
       ${o.note && o.payText === '已付款' && PAID_NOTE_RE_.test(o.note) ? `<div style="font-size:0.9rem;margin-top:4px;padding:3px 8px;background:#1a1a1a;color:#fff;font-weight:700;border-radius:4px;display:inline-block">★ 已線上付款，不用再收錢</div>` : ''}
@@ -6060,6 +6222,8 @@ function ocConfirm_(orderId, btn) {
   btn.disabled = true; btn.textContent = '確認中…';
   apiPost({ action: 'confirmOnlineOrder', orderId, storeId: STORE_ID }).then(d => {
     if (!d || d.status !== 'ok') { alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
+    const so = ocOrders_.find(o => o.orderId === orderId);   // 12-22 (31a)(31d) 門市點餐：派到的號碼、放進 🍳 等顧客取餐
+    if (so && so.storeOrder) { const pg = d.pagerNo || so.pagerNo; if (pg) soPagerRemember_(orderId, pg); waitPickAdd_(orderId); if (d.pagerNo && !so.pagerNo) posToast_('🔔 派到 ' + d.pagerNo + ' 號取餐器，請交給顧客', 8000); }
     ocOrders_ = ocOrders_.filter(o => o.orderId !== orderId);
     ocRender_();
     if (!ocOrders_.length) closeOnlineConfirm_();
@@ -6067,6 +6231,192 @@ function ocConfirm_(orderId, btn) {
 }
 ocLoad_();
 setInterval(ocLoad_, OC_POLL_MS_);
+// ---------------------------------------------------------------
+// 12-22 (31a) 門市點餐・等付款（藍色）＋(31d) 取餐器（規格 _tmp_p3/門市點餐＋取餐器_流程化關卡一通過_2026-12-22.md）
+// 每 15 秒讀一次等付款清單（存一份在平板：斷網時照樣看得到，改用離線結帳重做後記下來，網路回來作廢原單）
+// 取餐器：號碼記在訂單上；單按「已取餐」結案就自動空出；長按強制空出只清號碼
+// ---------------------------------------------------------------
+const SO_CACHE_KEY_ = 'abao_pos_so_wait_' + STORE_ID, SO_REDO_KEY_ = 'abao_pos_so_redo_' + STORE_ID, SO_PAGER_KEY_ = 'abao_pos_so_pager_' + STORE_ID;
+let soOrders_ = [], soSeen_ = null, soLoading_ = false, soPagerOff_ = 0;
+// 12-22 老闆定「新功能開關預設關」：後端清單順便帶這間店門市點餐、快速發點開了沒（null＝還不知道，照舊每 15 秒問）
+//   門市點餐關著、平板上也沒有等付款的單、沒有斷網重結要作廢的單 → 5 分鐘才問一次（後台打開最多 5 分鐘跟上）
+const SO_IDLE_MS_ = 5 * 60000;
+let soOn_ = null, soLastAsk_ = 0, qpOn_ = false;
+function qpOnSet_(on) {
+  if (qpOn_ === on) return;
+  qpOn_ = on;
+  document.querySelectorAll('.qp-entry').forEach(el => { el.style.display = on ? 'inline' : 'none'; });
+  if (!on) qpClose_();   // 老闆關掉時開著的快速發點視窗也收起來
+}
+function soLs_(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; }
+function soLoad_() {
+  if (soLoading_ || !posDeviceToken_()) return;
+  if (soOn_ === false && !soOrders_.length && !(soLs_(SO_REDO_KEY_) || []).length && Date.now() - soLastAsk_ < SO_IDLE_MS_) return;   // 12-22 門市點餐關著：5 分鐘才問一次
+  if (posOffline_()) { const c = soLs_(SO_CACHE_KEY_); if (c && Array.isArray(c.orders)) { const redo = new Set(soLs_(SO_REDO_KEY_) || []); soOrders_ = c.orders.filter(o => !redo.has(o.orderId)); } soRender_(); return; }
+  soLoading_ = true;
+  soRedoSync_();
+  soLastAsk_ = Date.now();
+  apiGet({ action: 'storeCounterList', storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { if (d && d.code === 'sql_missing') { soOrders_ = []; soRender_(); } return; }
+    if (d.on) { soOn_ = !!d.on.storeOrder; qpOnSet_(!!d.on.quickPoints); }   // 12-22 後台開關（舊後端沒帶＝照舊）
+    const redo = new Set(soLs_(SO_REDO_KEY_) || []);
+    soOrders_ = (d.orders || []).filter(o => !redo.has(o.orderId));
+    soLs_(SO_CACHE_KEY_, { at: Date.now(), orders: soOrders_ });
+    if (soSeen_ && soOrders_.some(o => !soSeen_.has(o.orderId))) ocBeep_();   // 新的一張響一聲
+    soSeen_ = new Set(soOrders_.map(o => o.orderId));
+    soRender_();
+  }).catch(() => {}).finally(() => { soLoading_ = false; });
+}
+function soRender_() {
+  const b = document.getElementById('so-banner'), n = soOrders_.length;
+  if (document.getElementById('so-overlay').classList.contains('open')) soRenderList_();
+  if (!n) { b.style.display = 'none'; return; }
+  b.textContent = '🧾 門市點餐・等付款 ' + n + ' 張：' + soOrders_.slice(0, 3).map(o => o.orderId.slice(-4) + ' $' + o.total).join('｜') + (n > 3 ? '…' : '') + (posOffline_() ? '　（斷網：請改用離線結帳）' : '　按這裡收款');
+  b.style.display = 'block';
+}
+function soOpen_() { soRenderList_(); document.getElementById('so-overlay').classList.add('open'); soLoad_(); }
+function soClose_() { document.getElementById('so-overlay').classList.remove('open'); }
+function soRenderList_() {
+  const el = document.getElementById('so-list'), off = posOffline_();
+  if (!soOrders_.length) { el.innerHTML = '<div class="empty-hint">目前沒有等付款的門市點餐 ✅</div>'; return; }
+  el.innerHTML = soOrders_.map(o => {
+    const mins = o.created ? Math.max(0, Math.round((Date.now() - o.created) / 60000)) : 0;
+    const lines = (o.items || []).filter(it => !it.x2).map(it => `<div>${it.qty} × ${escapeHtml_(it.name)}${it.size ? ' ' + escapeHtml_(it.size) : ''}${it.note ? '<span style="color:#a3620a">（' + escapeHtml_(it.note) + '）</span>' : ''}</div>`).join('');
+    const needs = (o.items || []).filter(it => it.x2);
+    return `<div style="border:2px solid #90caf9;border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <b style="font-size:1.15rem">${escapeHtml_(o.orderId.slice(-4))}<span style="font-size:0.85rem;font-weight:400;color:var(--muted)">　${escapeHtml_(o.orderId)}</span></b>
+        <span style="font-size:0.8rem;padding:2px 8px;border-radius:999px;background:#e3f2fd;color:#0d47a1;font-weight:700">櫃台${o.dineMode ? '・' + escapeHtml_(o.dineMode) : ''}</span>
+      </div>
+      <div style="font-size:0.85rem;color:var(--muted);margin:2px 0 6px">${escapeHtml_(o.name || '（未填姓名）')}${o.phoneTail ? '・末三碼 ' + escapeHtml_(o.phoneTail) : ''}・${mins} 分鐘前</div>
+      ${o.sameCustomer > 1 ? '<div style="color:#c62828;font-weight:700;margin-bottom:4px">⚠ 同一位顧客 ' + o.sameCustomer + ' 張，請問顧客要哪一張</div>' : ''}
+      <div style="font-size:0.95rem;line-height:1.5">${lines}</div>
+      ${needs.length ? '<div style="font-size:0.85rem;margin-top:4px">其他需求：' + needs.map(it => escapeHtml_(it.name)).join('、') + '</div>' : ''}
+      ${o.note ? '<div style="font-size:0.85rem;margin-top:4px;color:#a3620a">顧客備註（加料還沒算錢）：' + escapeHtml_(o.note) + '</div>' : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
+        <span style="font-weight:800;font-size:1.2rem">應收 $${o.total}</span>
+        ${off ? `<button type="button" class="btn btn-secondary" onclick="soRedoMark_('${escapeHtml_(o.orderId)}')">已改用離線結帳重做</button>`
+          : `<button type="button" class="btn btn-primary" style="background:#1565c0;border-color:#1565c0" onclick="soCollect_('${escapeHtml_(o.orderId)}')">💵 收款並出單</button>`}
+      </div>
+    </div>`;
+  }).join('') + (off ? '<div style="font-size:0.8rem;color:#c62828">網路中斷：請照這張卡用「離線結帳」重新點一次、收錢出單，再按「已改用離線結帳重做」；網路回來會自動把原單作廢（不算作廢金額）。</div>' : '');
+}
+// 收款並出單：收款方式（發票）→ 權限同「標記已收款」→ 內用選取餐器號碼 → 後端同一個交易收款＋排廚房單＋配號
+function soCollect_(orderId, amount) {
+  const o = soOrders_.find(x => x.orderId === orderId) || { orderId, total: amount || 0, dineMode: ((preOrders_ || []).find(x => x.orderId === orderId) || {}).dineMode || '' };
+  pickCollectMethod_('「' + orderId + '」門市點餐，應收 $' + o.total, (collectMethod, inv) => withPosPerm_('collected', '收款並出單', (staffName, staffPin) => {
+    const go = pagerNo => apiPost({ action: 'storeCounterCollect', orderId, collectMethod, pagerNo, staffName, staffPin, storeId: STORE_ID, ...(inv || {}) }).then(d => {
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '收款失敗，請再按一次'); soLoad_(); return; }
+      soOrders_ = soOrders_.filter(x => x.orderId !== orderId); soRender_();
+      if (!soOrders_.length) soClose_();
+      if (d.pagerNo) soPagerRemember_(orderId, d.pagerNo);
+      waitPickAdd_(orderId);
+      posToast_('✅ ' + orderId.slice(-4) + ' 已收款，出單中' + (d.pagerNo ? '・取餐器 ' + d.pagerNo + ' 號交給顧客' : ''), 8000);
+      loadRevenue();
+      if (document.getElementById('pos-item-status-overlay').classList.contains('open')) { loadOrders(); soBoardLoad_(); }
+    }).catch(() => alert('網路異常，收款結果不確定：請重新打開「門市點餐・等付款」看這張還在不在'));
+    if (o.dineMode === '內用') soPickPager_('「' + orderId.slice(-4) + '」內用：給哪一顆取餐器？', go); else go(null);
+  }), { einv: true });
+}
+// 選取餐器號碼（藍色收款、平板內用結帳後共用）：這間店沒開取餐器＝直接略過；按「取消」＝什麼都不做
+function soPickPager_(title, cb) {
+  if (posOffline_() || Date.now() < soPagerOff_) { cb(null); return; }
+  apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok' || !d.on) { soPagerOff_ = Date.now() + 5 * 60000; cb(null); return; }
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const btns = (d.units || []).map(u => u.off ? `<button type="button" disabled>${u.no}<br>關閉</button>`
+      : u.orderNo ? `<button type="button" disabled>${u.no}<br>#${escapeHtml_(String(u.orderNo).slice(-4))}</button>`
+      : `<button type="button" class="${u.no === d.suggest ? 'sug' : ''}" data-no="${u.no}">${u.no}</button>`).join('');
+    ov.innerHTML = `<div style="background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto;">
+      <div style="font-weight:700;margin-bottom:4px;">🔔 ${escapeHtml_(title)}</div>
+      <div style="font-size:0.8rem;color:var(--muted);">${d.suggest ? '建議 ' + d.suggest + ' 號（藍框）；灰色＝在用或關閉' : '取餐器都在用：請略過，口頭或手寫號碼'}</div>
+      <div class="so-pg">${btns}</div>
+      <button type="button" class="btn btn-secondary so-skip" style="width:100%;padding:10px;">略過（不給取餐器）</button>
+      <button type="button" class="btn btn-secondary so-cancel" style="width:100%;margin-top:8px;padding:10px;">取消</button></div>`;
+    ov.querySelectorAll('.so-pg button[data-no]').forEach(b => { b.onclick = () => { ov.remove(); cb(Number(b.dataset.no)); }; });
+    ov.querySelector('.so-skip').onclick = () => { ov.remove(); cb(null); };
+    ov.querySelector('.so-cancel').onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }).catch(() => cb(null));
+}
+// 平板內用結帳成功（預約單、斷網不問）→ 給號碼；收完款就結案的單後端會改回「未取餐」，交餐按已取餐才空出號碼
+function soAfterPosCheckout_(orderId, pickupDate) {
+  if (!orderId || pickupDate || posDineMode_ !== '內用' || posOffline_()) return;
+  soPickPager_('「' + String(orderId).slice(-4) + '」內用：給哪一顆取餐器？', no => {
+    if (!no) return;
+    const by = (posPermSession_ && Date.now() < posPermSession_.until && posPermSession_.name) || '';
+    apiPost({ action: 'pagerTake', orderId, pagerNo: no, staffName: by, storeId: STORE_ID }).then(d => {
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '取餐器號碼沒記到，請到「上下架管理 → 🔔 取餐器」看'); return; }
+      soPagerRemember_(orderId, d.pagerNo || no); waitPickAdd_(orderId);
+      posToast_('🔔 取餐器 ' + (d.pagerNo || no) + ' 號交給顧客', 6000);
+    }).catch(() => alert('網路異常，取餐器號碼沒記到'));
+  });
+}
+// 號碼記在這台平板（🍳 那條顯示用）；雲端 todayOrders 回來的為準
+function soPagerOf_(id) { const m = soLs_(SO_PAGER_KEY_) || {}; return m[id] || ''; }
+function soPagerRemember_(id, no) { const m = soLs_(SO_PAGER_KEY_) || {}; m[id] = Number(no); soLs_(SO_PAGER_KEY_, m); renderWaitPickBar_(); }
+function soPagerSync_(orders) {
+  if (!Array.isArray(orders)) return;
+  const m = {}; orders.forEach(o => { if (o.pagerNo) m[o.orderId] = Number(o.pagerNo); });
+  const old = soLs_(SO_PAGER_KEY_) || {};
+  if (JSON.stringify(old) !== JSON.stringify(m)) { soLs_(SO_PAGER_KEY_, m); renderWaitPickBar_(); }
+}
+// 上下架管理「🔔 取餐器」
+function soBoardLoad_() {
+  const sec = document.getElementById('so-board-sec'), box = document.getElementById('so-board');
+  if (!sec || !box) return;
+  apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok' || !d.on) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;">${(d.units || []).map(u => `
+      <div class="so-unit${u.off ? ' off' : u.orderNo ? ' use' : ''}" data-no="${u.no}" data-use="${u.orderNo ? 1 : 0}">
+        <div style="font-size:1.3rem;font-weight:800;">${u.no}</div>
+        <div style="font-size:0.8rem;min-height:1.2em;">${u.off ? '關閉' : u.orderNo ? '#' + escapeHtml_(String(u.orderNo).slice(-4)) : '空'}</div>
+        ${u.orderNo ? '' : `<button type="button" class="btn btn-secondary" style="padding:3px 8px;font-size:0.78rem;margin-top:4px;" onclick="soUnitSet_(${u.no}, ${u.off ? 'false' : 'true'})">${u.off ? '打開' : '關掉'}</button>`}
+      </div>`).join('')}</div>`;
+    box.querySelectorAll('.so-unit[data-use="1"]').forEach(el => {
+      let tm = 0;
+      const stop = () => clearTimeout(tm);
+      el.addEventListener('pointerdown', () => { tm = setTimeout(() => soRelease_(Number(el.dataset.no)), 700); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
+    });
+  }).catch(() => {});
+}
+function soUnitSet_(no, off) {
+  apiPost({ action: 'pagerUnitSet', pagerNo: no, off, staffName: (posPermSession_ && posPermSession_.name) || '', storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { alert((d && d.message) || '改不了，請再按一次'); return; }
+    soBoardLoad_();
+  }).catch(() => alert('網路異常，請再按一次'));
+}
+function soRelease_(no) {
+  if (!confirm('強制空出 ' + no + ' 號取餐器？\n只清號碼，那張單照舊（還沒取餐的單要另外按已取餐）。')) return;
+  apiPost({ action: 'pagerRelease', pagerNo: no, staffName: (posPermSession_ && posPermSession_.name) || '', storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { alert((d && d.message) || '空不出來，請再按一次'); return; }
+    soBoardLoad_(); loadOrders();
+  }).catch(() => alert('網路異常，請再按一次'));
+}
+// 斷網：這張已經用離線結帳重做 → 記下來，網路回來把原單作廢（原因「原單未付款」，不算作廢金額、券退回、不發 LINE）
+function soRedoMark_(orderId) {
+  if (!confirm('「' + orderId.slice(-4) + '」已經用離線結帳重新點過、收錢出單了嗎？\n網路回來會自動把這張原單作廢。')) return;
+  const q = soLs_(SO_REDO_KEY_) || []; if (q.indexOf(orderId) < 0) q.push(orderId); soLs_(SO_REDO_KEY_, q);
+  soOrders_ = soOrders_.filter(o => o.orderId !== orderId); soRender_();
+}
+let soRedoBusy_ = false;
+function soRedoSync_() {
+  const q = soLs_(SO_REDO_KEY_) || [];
+  if (!q.length || soRedoBusy_ || posOffline_()) return;
+  soRedoBusy_ = true;
+  const id = q[0];
+  apiPost({ action: 'storeOrderOfflineVoid', orderId: id, staffName: '平板離線重結', storeId: STORE_ID }).then(d => {
+    if (d && (d.status === 'ok' || /找不到|不是門市點餐|已經收過款/.test(String(d.message || '')))) {
+      soLs_(SO_REDO_KEY_, (soLs_(SO_REDO_KEY_) || []).filter(x => x !== id));
+      if (d.status !== 'ok') posToast_('「' + id.slice(-4) + '」原單沒作廢：' + d.message + '（請到上下架管理確認，別重複收錢）', 10000);
+    }
+  }).catch(() => {}).finally(() => { soRedoBusy_ = false; if ((soLs_(SO_REDO_KEY_) || []).length) setTimeout(soRedoSync_, 2000); });
+}
+soLoad_();
+setInterval(soLoad_, OC_POLL_MS_);
 // ---------------------------------------------------------------
 // 10-22 LINE Pay 門市反掃(規格 LINEPay門市反掃設計_2026-10-22.md)：掃碼視窗、收款未完成紅條／清單。
 // 後端每一步都會先跟 LINE Pay 確認有沒有扣款，這裡只要照回應顯示；「狀態不明」時不讓店員重掃
@@ -6458,6 +6808,7 @@ function lpSuccess_(d) {
   loadRevenue();
   if (!fromCart) { alert('✅ LINE Pay 收款成功，已出單（' + d.orderId + '）'); return; }
   document.getElementById('pos-confirm-order-no').textContent = d.orderId;
+  soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d) 內用給取餐器號碼（已結案的單後端會改回未取餐）
   const notes = ['LINE Pay 收款成功'];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
   if (d.invoice) notes.push(posEinvNote_(d.invoice));   // 11-20 (3e)
@@ -6667,6 +7018,7 @@ function tqSuccess_(d) {
     : d.asCash ? `已改收現金，請跟顧客收 $${total}` : 'TWQR 收款成功' + (d.bankName ? '（' + d.bankName + '）' : '');
   if (!fromCart) { alert('✅ ' + how + '，已出單（' + d.orderId + '）'); return; }
   document.getElementById('pos-confirm-order-no').textContent = d.orderId;
+  soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d)
   const notes = [how];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
   if (d.invoice) notes.push(posEinvNote_(d.invoice));   // 11-20 (3e)
@@ -7213,6 +7565,19 @@ async function offlinePrint_(o) {
   } catch (e) { return false; }
 }
 
+// 12-19 斷網收款（門市斷網停電SOP 12-19 版）：原則只收現金；LINEPay mini 收款手機連店裡 Wi-Fi 收不到通知 → 擋；
+// LINEPay QR 等其他非現金 → 要夥伴確認收到錢才離線結帳；取餐付款（還沒收錢）不擋
+function offlinePayGuard_(m) {
+  if (!m || m === '現金' || m === '取餐付款') return true;
+  if (m === 'LINEPay mini') { alert('網路中斷時 LINEPay mini 收不到收款通知，請改收現金。\n（斷網、停電原則只收現金）'); return false; }
+  const lp = /LINE ?Pay/i.test(m);
+  return confirm('網路中斷：原則只收現金。\n\n你選的是「' + m + '」' + (lp
+    ? '：要用行動網路的手機看到 LINE Pay 商家 App「收款成功」才算收到錢（顧客手機畫面不算）。'
+    : '：要確定錢已經收到。') + '\n\n確定已經收到錢了嗎？（按「取消」回去改收現金）');
+}
+function offlineCashHint_() {
+  return '請改收現金。' + (posPayEnabled_('LINEPay QR') ? '\n店裡 LINE Pay 立牌（LINEPay QR）要用行動網路的手機收到 LINE Pay 商家 App「收款成功」才可以收，顧客手機畫面不算。' : '');
+}
 async function offlineCheckout_(p, clientKey) {
   const q = offlineLoad_();
   const same = q.find(o => o.clientKey === clientKey);   // 同一張已經離線結過(例如按兩下)
@@ -7346,7 +7711,7 @@ function offlineRender_() {
   const pend = offlinePending_().length, fail = offlineFailed_();
   if (netOffline_) {
     b.style.background = '#b71c1c';
-    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
+    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
   } else if (pend) {
     b.style.background = '#e65100';
     b.textContent = `⏳ 網路已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
