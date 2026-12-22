@@ -585,13 +585,6 @@
       <div id="upcoming-list"><div class="empty-hint">載入中...</div></div>
     </section>
 
-    <!-- 12-22 (31d) 取餐器：號碼排；壞掉／沒電的那顆關掉；長按在用的號碼＝強制空出（只清號碼，單照舊；老闆 12-22 定） -->
-    <section id="so-board-sec" style="margin:0 0 12px;display:none;">
-      <h2>🔔 取餐器 <span class="refresh-link" onclick="soBoardLoad_()">重新整理</span></h2>
-      <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">藍色＝在用（顯示單號後 4 碼）。壞掉、沒電的那顆按「關掉」，派號就會跳過；<b>長按</b>在用的號碼＝強制空出（只清號碼，單照舊）。</div>
-      <div id="so-board"><div class="empty-hint">載入中...</div></div>
-    </section>
-
     <section style="margin:0 0 12px;">
       <h2>🖨 補印（廚房單／杯貼） <span class="refresh-link" onclick="loadLabelOrders_()">載入／重新整理</span></h2>
       <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">今天的單（新的在上面）。點一張單：按「🖨 補印廚房單」；有飲料的單再勾要補的杯，按「印出勾選的杯貼」。</div>
@@ -657,6 +650,8 @@
         <button type="button" class="pmg-tile" onclick="pmgOpen_('ver')"><span class="ic">🔄</span>資料版本</button>
         <!-- 10-13 出單機設定：這台平板用藍牙或網路出單機(填 IP)，改設定要店長以上 PIN(權限 printSettings) -->
         <button type="button" class="pmg-tile" onclick="pmgOpen_('printer')"><span class="ic">🖨️</span>出單機設定</button>
+        <!-- 12-22 老闆：取餐器從「上下架管理」搬來，跟後台「POS管理 → 取餐器」同位置；這間店沒開取餐器＝灰色「未開啟」 -->
+        <button type="button" class="pmg-tile" id="pmg-pager-tile" onclick="pmgOpen_('pagers')"><span class="ic">🔔</span>取餐器<span class="pmg-soon" id="pmg-pager-soon" style="display:none;">未開啟</span></button>
       </div>
       <!-- 11-30 (13g) 版本號小字（本機預覽沒有版本＝不顯示） -->
       <div id="pmg-ver-foot" style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:14px;"></div>
@@ -690,6 +685,13 @@
     <section class="pmg-sub" id="pmg-sub-einv">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:0.78rem;color:var(--muted)">最近 1 天的發票（設定在後台）</span><span class="refresh-link" onclick="loadPmgEinv_()">重新整理</span></div>
       <div id="pmg-einv-body"><div class="empty-hint">載入中...</div></div>
+    </section>
+
+    <!-- 12-22 (31d) 取餐器：號碼排；壞掉／沒電的那顆關掉；長按在用的號碼＝強制空出（只清號碼，單照舊；老闆 12-22 定） -->
+    <section class="pmg-sub" id="pmg-sub-pagers">
+      <div style="text-align:right;margin-bottom:6px;"><span class="refresh-link" onclick="soBoardLoad_()">重新整理</span></div>
+      <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">藍色＝在用（顯示單號後 4 碼）。壞掉、沒電的那顆按「關掉」，派號就會跳過；<b>長按</b>在用的號碼＝強制空出（只清號碼，單照舊）。</div>
+      <div id="so-board"><div class="empty-hint">載入中...</div></div>
     </section>
 
     <section class="pmg-sub" id="pmg-sub-ver">
@@ -891,7 +893,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.42.1","b":95};
+const POS_VERSION_ = {"v":"1.43.1","b":98};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1666,6 +1668,7 @@ function openPosManageOverlay() {
   document.getElementById('pos-manage-overlay').classList.add('open');
   loadRegisterLog();
   loadPosStaffForOpenSelect_();
+  if (!posOffline_()) soBoardLoad_();   // 12-22 知道這間店有沒有開取餐器（沒開＝那格灰色）
 }
 let rptVisited_ = false;   // 12-09 第二次健檢（盲審第 3 項）：這次打開 POS管理有看過報表
 function closePosManageOverlay() {
@@ -1675,7 +1678,7 @@ function closePosManageOverlay() {
   document.getElementById('pos-manage-overlay').classList.remove('open');
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
-const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
+const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務', pagers: '取餐器' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
 let pmgCurrent_ = null;
 function pmgOpen_(name) {
   pmgCurrent_ = name;
@@ -1690,6 +1693,7 @@ function pmgOpen_(name) {
   if (name === 'report') { loadTabReport_(); rptIdleArm_(); } else rptIdleStop_();   // 12-09 健檢 B：報表 2 分鐘沒人碰自動關
   if (name === 'einv') loadPmgEinv_();
   if (name === 'aftercare') loadAftercare_();
+  if (name === 'pagers') { document.getElementById('so-board').innerHTML = '<div class="empty-hint">載入中...</div>'; soBoardLoad_(); }   // 12-22 先清掉舊號碼再讀，免得照舊號碼空錯人
 }
 // ---------- 11-29 (9m) 售後服務（規格 售後服務設計_2026-11-28.md）----------
 // 今天的門市售後名單：顧客、完整電話、怎麼點的、點了什麼；夥伴打完按結果（不用 PIN，記是誰按的）；
@@ -4410,7 +4414,6 @@ function openPosLocalItemStatusManager() {
   loadRevenue();
   loadOrders();
   loadStuckPaymentOrders();
-  soBoardLoad_();   // 12-22 (31d)
 }
 function closePosLocalItemStatusManager() {
   document.getElementById('pos-item-status-overlay').classList.remove('open');
@@ -6477,7 +6480,7 @@ function soCollect_(orderId, amount) {
       waitPickAdd_(orderId);
       posToast_('✅ ' + orderId.slice(-4) + ' 已收款，出單中' + (d.pagerNo ? '・取餐器 ' + d.pagerNo + ' 號交給顧客' : ''), 8000);
       loadRevenue();
-      if (document.getElementById('pos-item-status-overlay').classList.contains('open')) { loadOrders(); soBoardLoad_(); }
+      if (document.getElementById('pos-item-status-overlay').classList.contains('open')) loadOrders();
     }).catch(() => alert('網路異常，收款結果不確定：請重新打開「門市點餐・等付款」看這張還在不在'));
     if (o.dineMode === '內用') soPickPager_('「' + orderId.slice(-4) + '」內用：給哪一顆取餐器？', go); else go(null);
   }), { einv: true });
@@ -6511,7 +6514,7 @@ function soAfterPosCheckout_(orderId, pickupDate) {
     if (!no) return;
     const by = (posPermSession_ && Date.now() < posPermSession_.until && posPermSession_.name) || '';
     apiPost({ action: 'pagerTake', orderId, pagerNo: no, staffName: by, storeId: STORE_ID }).then(d => {
-      if (!d || d.status !== 'ok') { alert((d && d.message) || '取餐器號碼沒記到，請到「上下架管理 → 🔔 取餐器」看'); return; }
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '取餐器號碼沒記到，請到「POS管理 → 🔔 取餐器」看'); return; }
       soPagerRemember_(orderId, d.pagerNo || no); waitPickAdd_(orderId);
       posToast_('🔔 取餐器 ' + (d.pagerNo || no) + ' 號交給顧客', 6000);
     }).catch(() => alert('網路異常，取餐器號碼沒記到'));
@@ -6526,13 +6529,15 @@ function soPagerSync_(orders) {
   const old = soLs_(SO_PAGER_KEY_) || {};
   if (JSON.stringify(old) !== JSON.stringify(m)) { soLs_(SO_PAGER_KEY_, m); renderWaitPickBar_(); }
 }
-// 上下架管理「🔔 取餐器」
+// POS管理「🔔 取餐器」（12-22 老闆：從上下架管理搬過來，跟後台同位置）
 function soBoardLoad_() {
-  const sec = document.getElementById('so-board-sec'), box = document.getElementById('so-board');
-  if (!sec || !box) return;
+  const tile = document.getElementById('pmg-pager-tile'), box = document.getElementById('so-board');
+  if (!tile || !box) return;
+  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">斷網中，看不到取餐器。結帳時會自動略過選號，請口頭或手寫號碼。</div>'; return; }
   apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok' || !d.on) { sec.style.display = 'none'; return; }
-    sec.style.display = '';
+    if (!d || d.status !== 'ok') throw new Error((d && d.message) || '');
+    tile.disabled = !d.on; document.getElementById('pmg-pager-soon').style.display = d.on ? 'none' : '';
+    if (!d.on) { box.innerHTML = '<div class="empty-hint">這間店還沒開取餐器，要用請老闆到後台打開</div>'; return; }
     box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;">${(d.units || []).map(u => `
       <div class="so-unit${u.off ? ' off' : u.orderNo ? ' use' : ''}" data-no="${u.no}" data-use="${u.orderNo ? 1 : 0}">
         <div style="font-size:1.3rem;font-weight:800;">${u.no}</div>
@@ -6545,7 +6550,7 @@ function soBoardLoad_() {
       el.addEventListener('pointerdown', () => { tm = setTimeout(() => soRelease_(Number(el.dataset.no)), 700); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
     });
-  }).catch(() => {});
+  }).catch(e => { box.innerHTML = '<div class="empty-hint">讀不到取餐器' + (e && e.message && !(e instanceof TypeError) && e.name !== 'AbortError' ? '：' + escapeHtml_(e.message) : '') + '，請按「重新整理」</div>'; });
 }
 function soUnitSet_(no, off) {
   apiPost({ action: 'pagerUnitSet', pagerNo: no, off, staffName: (posPermSession_ && posPermSession_.name) || '', storeId: STORE_ID }).then(d => {
