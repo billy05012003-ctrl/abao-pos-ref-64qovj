@@ -5500,7 +5500,7 @@ function submitOrder(e) {
   const gp = groupFixedPickup_();   // 請客團主結帳：取餐時間用揪團定好的
   if (!gp && !STORE_MODE_ && Number(dateValue) === 0 && !isOrderingOpen()) {
     // 表單開著跨過接單截止時間的邊界情況，擋下並改成只能選其他日期
-    alert('已超過今日接單時間，今天的取餐時段暫不開放，請改選其他日期。');
+    alert('今天取餐的單目前不能訂，請改選其他日期。');
     checkOrderWindow();
     populatePickupDate();
     populatePickupTime(document.getElementById('pickup-date').value);
@@ -6540,7 +6540,7 @@ function checkOrderWindow() {
   const closedEl = document.getElementById('closed-notice');
   if (STORE_MODE_) { closedEl.style.display = 'none'; return true; }   // 12-22 (31a) 門市點餐：人在店裡，不看線上接單時間（後端照樣擋暫停／公休）
   if (!isOrderingOpen()) {
-    closedEl.textContent = `⏰ 今天已超過線上接單時間，今天的取餐時段暫不開放，但仍可預訂其他開放日期的餐點。`;
+    closedEl.textContent = `⏰ 今天取餐的單目前不能訂，仍可預訂其他日期。`;
     closedEl.style.display = 'block';
     return false;
   }
