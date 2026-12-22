@@ -891,7 +891,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.42.0","b":94};
+const POS_VERSION_ = {"v":"1.42.1","b":95};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -6579,7 +6579,7 @@ function soRedoSync_() {
     }
   }).catch(() => {}).finally(() => { soRedoBusy_ = false; if ((soLs_(SO_REDO_KEY_) || []).length) setTimeout(soRedoSync_, 2000); });
 }
-soLoad_();
+setTimeout(soLoad_, 0);   // 12-22 修：要等整段程式跑完再叫（soLoad_ 會問有沒有斷網，netOffline_ 在很後面才宣告；直接叫的話已啟用的平板一開機就停在這裡，之後全部變「網路異常」）
 setInterval(soLoad_, OC_POLL_MS_);
 // ---------------------------------------------------------------
 // 10-22 LINE Pay 門市反掃(規格 LINEPay門市反掃設計_2026-10-22.md)：掃碼視窗、收款未完成紅條／清單。
