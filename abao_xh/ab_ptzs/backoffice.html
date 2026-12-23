@@ -192,6 +192,11 @@
   .pw-card .pw-ic { font-size:1.05rem; }
   .pw-card.on { border-color:var(--brand); background:#fff4ec; box-shadow:0 0 0 1px var(--brand) inset; }
   .pw-rule { background:#faf6f2; border-radius:8px; padding:10px 12px; font-size:0.88rem; color:#222; line-height:2.3; }
+  .pw-two { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin:2px 0 6px; }
+  .pw-two .bh-opt { margin:0; max-width:none; line-height:1.4; padding:8px 12px; }
+  .pw-two small { display:block; font-size:0.78rem; color:var(--muted); }
+  .pw-warn { color:#c0392b; font-size:0.78rem; }
+  .pw-rule .bo-help { line-height:1.7; }
   .pw-rule .pw-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
   .pw-in { padding:5px 6px; border:1px solid var(--border); border-radius:6px; font-size:0.86rem; color:#222; font-family:inherit; background:#fff; max-width:100%; }
   input.pw-in[type=number] { width:76px; }
@@ -1652,7 +1657,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.49.0","b":104,"at":"2026-12-23","tablet":{"v":"1.48.0","b":103},"history":[{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]},{"v":"1.32.0","b":78,"at":"2026-12-18","notes":["點餐頁結帳選兌換券：每張券多一行「M/D 到期（剩 N 天）」，剩 7 天內變醒目色、當天寫「今天到期」","平板會員兌換券：可用的券多一行到期日（寫法同點餐頁）","後台生日禮：多「每月 1 號主動發」設定卡（後端還沒接上前不顯示）"]},{"v":"1.31.0","b":77,"at":"2026-12-17","notes":["後台上下架管理：每個分類多「⏰ 供應時段」（勾星期幾＋幾點到幾點；國定假日一律不賣；存了立刻生效、不用發布），例如早安BaoBao 平日到 10:00","點餐頁：不在供應時段的分類變灰、寫時段（照取餐時間判斷）；購物車裡不符合的標紅字、要改時間或移除才能付款","平板：不在供應時段的分類變灰（照現在時間，電話預約照取餐時間），店長／老闆 PIN 可以放行一份","後台編輯品項：客製化選項改成勾選清單（看得到每組選項、幾個品項在用、必選／套餐飲料標記；可搜尋；同一組不能一般和套餐限定都勾）","示範門市：點餐頁、平板、後台更新到最新版"]},{"v":"1.30.0","b":76,"at":"2026-12-17","notes":["後台菜單管理：每道品項左邊有照片小圖、品名下面一行說明；品牌範本裡沒寫說明的顯示「（還沒寫說明）」，分類旁邊有「說明 x/y・照片 x/y」（手機不顯示小計）","後台菜單管理（單店）：每道多一顆「查看選項」——先列這道掛了哪幾組客製化，點進去看選項和現在有沒有售完，要改按「到上下架管理改」","示範門市：後台更新到最新版"]},{"v":"1.29.1","b":75,"at":"2026-12-16","notes":["後台：售後服務的訊息範例、通知文字的預覽，LINE 開頭改成跟實際送出的一樣——店名已經有品牌就只放店名（不再出現「A-Bao A-Bao溪湖培英店」）；簡訊照舊【品牌】開頭","示範門市：後台更新到最新版"]}]};
+const POS_VERSION_ = {"v":"1.51.0","b":108,"at":"2026-12-23","tablet":{"v":"1.50.0","b":107},"history":[{"v":"1.51.0","b":108,"at":"2026-12-23","notes":["「免費兌換一份」的券多兩個設定：點套餐時「整份免費」或「折單點價」（顧客補差價）、這張券最多折多少元；不設就跟以前一樣","優惠設定的舉例「公關費」改成「免單權」"]},{"v":"1.50.0","b":107,"at":"2026-12-23","notes":["兌換券可以設「點套餐只折單點價」和「最多折多少元」：點餐頁和平板先準備好，會寫顧客要補多少；後台還不能設，現在的券折法都不變"]},{"v":"1.49.2","b":106,"at":"2026-12-23","notes":["平板：線上單太久沒確認的紅色畫面，「先關掉」按鈕改清楚（不會退款、不會取消訂單）；按確認失敗時會寫接下來怎麼做"]},{"v":"1.49.1","b":105,"at":"2026-12-23","notes":["平板：左邊「優惠」「快速出單」選到時變白字（以前橘底橘字，看起來像沒有字）"]},{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]},{"v":"1.39.0","b":91,"at":"2026-12-21","notes":["集點禮搬到後台「品牌共用 → 👥會員」：全部門市共用一份、存了馬上生效（不用同步、發布），只有老闆可以修改；清單顯示每項已兌換幾次、可直接上架／下架","兌換時這間店沒有啟用中的兌換券就不扣點；顧客畫面點數跟後台剛改的不一樣時先提醒、不扣錯點數","用詞統一：後台側欄「優惠設定」、門市平板分類「🎟 優惠」、顧客端統一叫「兌換券」；修三處錯字","註冊禮檢查：每天凌晨看各店有沒有註冊禮要用的券，缺了每月提醒老闆一次"]},{"v":"1.38.3","b":90,"at":"2026-12-21","notes":["平板「美式狂想乙套兌換券」只列美式狂想套餐讓夥伴折（只有一份直接折、沒點先提示），不會折到別的品項；跟線上點餐同一條規則"]},{"v":"1.38.2","b":89,"at":"2026-12-19","notes":["平板「上下架管理」拿掉「即將取餐提醒 準備中」佔位卡（確認接單紅條、📅 預約單提示條已經會提醒）"]},{"v":"1.38.1","b":88,"at":"2026-12-19","notes":["重複付款防呆：15 分鐘內已經付款成功一筆線上單，再按付款時先問「確定要再下一筆新的訂單嗎？」（取消就到「我的訂單」看剛剛那筆）"]},{"v":"1.38.0","b":87,"at":"2026-12-19","notes":["LINE Pay 防重複單：重新下單時先查剛剛沒付完的 LINE Pay 單，其實已付款就不建新單、直接顯示那筆訂單完成；沒付的自動取消（名額讓出來）","「還沒收到付款」畫面說明補「用原本的方式或換別的付款方式都可以」","揪團開放 LINE Pay：請客團主結帳、各付各的送出時都能選 LINE Pay；揪團畫面付款中改成「繼續用原本方式付款」＋「改用另一種付款」（信用卡改 LINE Pay 前先問藍新，付款頁還沒過期先不換）"]},{"v":"1.37.0","b":86,"at":"2026-12-19","notes":["揪團第二期：後台「商家管理 → 團購模組」多「👥 揪團設定」（每店各自設、只限老闆）：開不開放揪團、一團人數、收單截止最短／最長、每人金額上限、每人品項上限；改了只影響之後開的團","點餐頁：揪團邀請改成「邀請你一起點餐！」（不寫死早餐）；這間店關掉揪團就不出現揪團按鈕；收單截止選單只列這間店設定的範圍","平板：待取餐訂單、確認接單清單裡揪團的單標「👥 揪團・團主 ○○」"]},{"v":"1.36.0","b":85,"at":"2026-12-19","notes":["點餐頁註冊成功後跳「歡迎加入會員」畫面：列出拿到的兌換券（哪天起可用、幾號到期）、怎麼用券（線上結帳選用／門市報手機）、生日禮、集點、會員等級（後台沒開的不顯示）","結帳途中註冊的不再直接送單：有今天能用的券 → 「回購物車用券」或「不用券，直接結帳」；按 ✕ 回購物車"]},{"v":"1.35.0","b":84,"at":"2026-12-19","notes":["後台「👥 會員」多一格「📊 會員分析」（只限老闆）：每月新會員人數＋第一次消費在哪間店、新店標「開幕首月」、每月有消費的會員、回購（上個月有來這個月又來，人數和百分比一起列）、兌換券統計（照發券月份：發出／已使用／還能用／過期沒用／贈送中／使用率）；只有人數張數、沒有顧客個資；打開會記在改設定紀錄「報表查詢」"]},{"v":"1.34.2","b":83,"at":"2026-12-19","notes":["平板斷網收款照 12-19 斷網 SOP：紅條加「原則只收現金」；斷網選 LINEPay mini 結帳會擋下、請改收現金；選 LINEPay QR 或其他要先確認「商家 App 收款成功／已收到錢」才離線結帳；現金、取餐付款不受影響","斷網按 LINE Pay 掃碼、TWQR 的提示拿掉「或用 LINEPay mini」，有 LINEPay QR 的店多一句立牌收款規則"]},{"v":"1.34.1","b":82,"at":"2026-12-19","notes":["後台待取餐訂單、訂單退款：不用點開，單號下面直接看得到通知結果——✅ 已通知（LINE）、📩 已通知（簡訊）、⚠️ 取餐未通知／訊號不穩定（橘色，要看一下）、灰色鈴鐺 未設定通知；門市單沒發過通知就不顯示；點那一行看細節"]},{"v":"1.34.0","b":81,"at":"2026-12-19","notes":["後台「上下架管理」的待取餐訂單、訂單退款：每張單多「🔔 這張單發過的通知」，點開看接單／取餐／作廢退款／售後關心發了 LINE 還是簡訊、有沒有送出、沒送出的原因（老闆、店長都看得到，不顯示電話；簡訊寫「簡訊商已收」不寫送達）"]},{"v":"1.33.1","b":80,"at":"2026-12-18","notes":["後台生日禮「每月 1 號主動發」卡片排版精簡：說明收進「說明 ▸」，每個開關只留一句重點；沒勾 LINE 時不顯示每月上限；主動發的說明和確認視窗改正確（打開後隔天凌晨先補發本月壽星，之後每月 1 號）"]},{"v":"1.33.0","b":79,"at":"2026-12-18","notes":["後台會員清單：老闆登入多「結帳次數」「第一次消費的店」兩欄（全品牌各店都算；店長看不到）；「最近消費」改由資料庫算，結帳後才補電話的單也算得到","後台生日禮：「每月 1 號主動發」設定卡上線（開關預設關，只有老闆能改；每天凌晨 02:14 發當月壽星、可選 LINE 通知）"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -8666,7 +8671,7 @@ function renderPublishDiff_(els, changes, errorMsg) {
   els.forEach(el => { el.innerHTML = html; });
 }
 const ADDON_DIFF_FIELDS_ = ['type', 'amount', 'photoUrl', 'sauceGroups', 'sets', 'drinkOnly', 'excludes', 'startDate', 'endDate', 'order', 'status', 'locked'];
-const PROMO_DIFF_FIELDS_ = ['mode', 'effect', 'amount', 'minQty', 'autoAddItem', 'showAsButton', 'manualGrantable', 'status', 'minTier', 'allowNonMember', 'targetItem', 'targetSize', 'targetCat', 'requireCat', 'locked', 'order', 'startDate', 'endDate', 'targetItem2', 'requireItem', 'pairMode', 'requireOpts', 'exclusive', 'spendStep'];
+const PROMO_DIFF_FIELDS_ = ['mode', 'effect', 'amount', 'minQty', 'autoAddItem', 'showAsButton', 'manualGrantable', 'status', 'minTier', 'allowNonMember', 'targetItem', 'targetSize', 'targetCat', 'requireCat', 'locked', 'order', 'startDate', 'endDate', 'setRule', 'maxOff', 'targetItem2', 'requireItem', 'pairMode', 'requireOpts', 'exclusive', 'spendStep'];
 function refreshPromoPublishDiff_() {
   const els = [...document.querySelectorAll('.promo-publish-diff')];
   if (!els.length || MC_STORE_ID === '__brand__') return Promise.resolve();
@@ -9425,8 +9430,9 @@ function hbPwRead_() {
   if (!s || !box) return;
   const nm = document.getElementById('hbpw-name'); if (nm) s.name = nm.value;
   const val = e => e.type === 'checkbox' ? e.checked : (e.type === 'number' ? (e.value === '' ? '' : Number(e.value)) : e.value);
-  box.querySelectorAll('[data-k]').forEach(e => { s.f[e.dataset.k] = val(e); });
+  box.querySelectorAll('[data-k]').forEach(e => { if (e.type === 'radio' && !e.checked) return; s.f[e.dataset.k] = val(e); });
   box.querySelectorAll('[data-flag]').forEach(e => { s.flags[e.dataset.flag] = val(e); });
+  pwCapShow_(box, s.f);
 }
 function hbPwPayload_(d) {
   const s = d.newPromo, flags = Object.assign({}, s.flags, { locked: false });
@@ -9715,7 +9721,7 @@ function pmGroupOf_(p) {
 }
 function pmRowHtml_(p) {
   const isTierPerk = pmGroupOf_(p) === 'tier';
-  const periodTag = pmPeriodTag_(p);
+  const capLow = pwCapLow_(p), periodTag = [pmPeriodTag_(p), capLow ? '⚠ ' + capLow : ''].filter(Boolean).join('　');
   // 等級優惠(結帳自動套用，不是POS按鈕)只標「○○等級優惠」，其他標籤不適用
   const tags = (isTierPerk ? [p.minTier + '等級優惠', periodTag, p.status === '停用' ? '停用' : null] : [
     periodTag,
@@ -9758,11 +9764,11 @@ function renderPmList() {
     let count = list.length;
     if (key === 'button') rows += shortcutRow;
     if (key === 'button') count += 1;   // 飲品升級
-    const warn = list.filter(p => /⚠/.test(pmPeriodTag_(p) || '')).length;
+    const warn = list.filter(p => /⚠/.test(pmPeriodTag_(p) || '')).length, lowN = list.filter(pwCapLow_).length;
     const open = pmGroupOpen_[key] != null ? pmGroupOpen_[key] : !!(cur && pmGroupOf_(cur) === key);
     return `<details ${open ? 'open' : ''} ontoggle="pmGroupOpen_['${key}'] = this.open" style="margin-bottom:6px;">
       <summary style="cursor:pointer;font-weight:600;font-size:0.88rem;padding:8px 6px;border-radius:6px;background:#faf6f2;">
-        ${title}（${count}）${warn ? `<span style="color:#c0392b;font-size:0.78rem;">・⚠ ${warn} 張快到期或已過期</span>` : ''}
+        ${title}（${count}）${warn ? `<span style="color:#c0392b;font-size:0.78rem;">・⚠ ${warn} 張快到期或已過期</span>` : ''}${lowN ? `<span style="color:#c0392b;font-size:0.78rem;">・⚠ ${lowN} 張上限比價錢低</span>` : ''}
         <div style="font-weight:normal;font-size:0.72rem;color:var(--muted);margin-top:2px;">${hint}</div>
       </summary>
       <div class="pm-sort-group">${rows || '<div class="empty-hint" style="padding:6px;">目前沒有</div>'}</div>
@@ -9878,6 +9884,13 @@ function renderPmEditorAdvanced_() {
           <option value="L" ${p.targetSize === 'L' ? 'selected' : ''}>L</option>
         </select>
       </label>
+      <label class="mc-field">顧客點套餐時（只限全額免費）
+        <select id="pm-f-setrule">
+          <option value="" ${p.setRule !== 'single' ? 'selected' : ''}>套餐也整份免費</option>
+          <option value="single" ${p.setRule === 'single' ? 'selected' : ''}>只折單點價，套餐補差價</option>
+        </select>
+      </label>
+      <label class="mc-field">最多折多少元（只限全額免費；空白＝不限）<input id="pm-f-maxoff" type="number" min="1" value="${p.maxOff ?? ''}"></label>
       <label class="mc-field">適用分類
         <select id="pm-f-target-cat">
           <option value="">不指定</option>
@@ -10050,6 +10063,8 @@ function savePromo() {
     autoAddItem: mode === 'item' ? document.getElementById('pm-f-autoadd').value : '',
     targetItem: mode === 'item' ? document.getElementById('pm-f-target').value : '',
     targetSize: mode === 'item' ? document.getElementById('pm-f-target-size').value : '',
+    setRule: mode === 'item' && effect === 'free' ? document.getElementById('pm-f-setrule').value : '',
+    maxOff: mode === 'item' && effect === 'free' ? document.getElementById('pm-f-maxoff').value : '',
     targetCat: mode === 'item' ? document.getElementById('pm-f-target-cat').value : '',
     requireCat: mode === 'item' ? document.getElementById('pm-f-require-cat').value : '',
     targetItem2: mode === 'item' ? document.getElementById('pm-f-target2').value : '',
@@ -10101,7 +10116,7 @@ function deletePromo() {
 // 判斷類型時也只認「沒用到別的欄位」的券，所以打開→存回去跟原本編輯框存出來逐欄相同(預覽頁 ?pwtest=1 逐張核對)。
 const PW_TYPES_ = [
   { key: 'cash', icon: '💵', title: '折抵金額', eg: '20元兌換券' },
-  { key: 'freeItem', icon: '🎁', title: '免費兌換一份', eg: '荷包蛋兌換券、公關費' },
+  { key: 'freeItem', icon: '🎁', title: '免費兌換一份', eg: '荷包蛋兌換券、免單權' },
   { key: 'second', icon: '✌️', title: '第二件打折', eg: '週二茶拿鐵第二件五折' },
   { key: 'bogo', icon: '👯', title: '買一送一／加一元多一件', eg: '咖B日、初一' },
   { key: 'gift', icon: '🎀', title: '點 A 送 B', eg: '週四定食送雞塊、雞塊日、節氣贈品' },
@@ -10109,7 +10124,7 @@ const PW_TYPES_ = [
   { key: 'orderPct', icon: '🏷️', title: '整張打折（限 POS）', eg: '整張95折' },
   { key: 'tier', icon: '👑', title: '會員等級優惠', eg: '金寶限定買一送一（自動套用）' }
 ];
-const PW_RULE_KEYS_ = ['mode', 'effect', 'amount', 'minQty', 'autoAddItem', 'targetItem', 'targetSize', 'targetCat', 'requireCat', 'targetItem2', 'requireItem', 'pairMode', 'requireOpts', 'spendStep'];
+const PW_RULE_KEYS_ = ['mode', 'effect', 'amount', 'minQty', 'autoAddItem', 'targetItem', 'targetSize', 'targetCat', 'requireCat', 'targetItem2', 'requireItem', 'pairMode', 'requireOpts', 'spendStep', 'setRule', 'maxOff'];
 const PW_EFFECT_LABEL_ = { free: '免費', discount50: '打5折', discount60: '打6折', addOne: '只收 $1', amountOff: '折 $N' };
 let pwState_ = null;   // {key, src, type, auto(判斷不出來), advanced(老闆按進階), name, f(規則欄位), flags(期間／按鈕／等級…)}
 // 規則句子裡的下拉／數字改了要叫誰：優惠券頁＝pw…；活動編輯框裡建新券(第 3 段)＝hbPw…(產生 HTML 前暫時換掉，產生完換回來)
@@ -10121,7 +10136,7 @@ function pwCanon_(p) {
   const s = v => v == null ? '' : String(v).trim();
   const n = v => (v === '' || v == null || isNaN(Number(v))) ? '' : Number(v);
   const item = p.mode === 'item', effect = item ? s(p.effect) : '';
-  const c = { mode: s(p.mode), effect, amount: '', minQty: '', autoAddItem: '', targetItem: '', targetSize: '', targetCat: '', requireCat: '', targetItem2: '', requireItem: '', pairMode: '', requireOpts: '', spendStep: '' };
+  const c = { mode: s(p.mode), effect, amount: '', minQty: '', autoAddItem: '', targetItem: '', targetSize: '', targetCat: '', requireCat: '', targetItem2: '', requireItem: '', pairMode: '', requireOpts: '', spendStep: '', setRule: '', maxOff: '' };
   if (!item) { c.amount = n(p.amount); return c; }
   if (effect === 'pct' || effect === 'amountOff') c.amount = n(p.amount);
   c.minQty = n(p.minQty) === '' ? 1 : n(p.minQty);
@@ -10129,6 +10144,8 @@ function pwCanon_(p) {
   c.targetSize = s(p.targetSize).toUpperCase() === 'M' || s(p.targetSize).toUpperCase() === 'L' ? s(p.targetSize).toUpperCase() : '';
   c.requireOpts = s(p.requireOpts).split('、').map(x => x.trim()).filter(Boolean).join('、');
   c.spendStep = Number(p.spendStep) > 0 ? Number(p.spendStep) : '';
+  c.setRule = p.setRule === 'single' ? 'single' : '';
+  c.maxOff = Number(p.maxOff) > 0 ? Number(p.maxOff) : '';
   return c;
 }
 // 判斷舊券是哪一種；有用到該類型以外的欄位就回 null(→進階)
@@ -10159,7 +10176,7 @@ function pwDetect_(p) {
     if (c.requireCat)
       return E === 'free' && c.minQty === 1 && c.targetItem && (!c.autoAddItem || c.autoAddItem === c.targetItem) && (!c.requireOpts || c.requireOpts === '套餐')
         && only(['targetItem', 'targetSize', 'requireCat', 'autoAddItem', 'requireOpts']) ? 'gift' : null;   // 11-14 限定選項「套餐」＝只算套餐
-    if (E === 'free' && c.minQty === 1 && only(['targetItem', 'targetSize'])) return 'freeItem';
+    if (E === 'free' && c.minQty === 1 && only(['targetItem', 'targetSize', 'setRule', 'maxOff'])) return 'freeItem';
   }
   return null;
 }
@@ -10177,11 +10194,11 @@ function pwFlagsFrom_(p) {
 }
 // 依類型組出規則欄位：只寫這類型用得到的，其他一律空白
 function pwBuildRule_(type, f) {
-  const r = { mode: type === 'cash' ? 'fixed' : (type === 'orderPct' ? 'order' : 'item'), effect: '', amount: '', minQty: '', autoAddItem: '', targetItem: '', targetSize: '', targetCat: '', requireCat: '', targetItem2: '', requireItem: '', pairMode: '', requireOpts: '', spendStep: '' };
+  const r = { mode: type === 'cash' ? 'fixed' : (type === 'orderPct' ? 'order' : 'item'), effect: '', amount: '', minQty: '', autoAddItem: '', targetItem: '', targetSize: '', targetCat: '', requireCat: '', targetItem2: '', requireItem: '', pairMode: '', requireOpts: '', spendStep: '', setRule: '', maxOff: '' };
   const v = k => f[k] == null ? '' : f[k];
   if (type === 'cash' || type === 'orderPct') { r.amount = v('amount'); return r; }
   r.minQty = 1;
-  if (type === 'freeItem') { r.effect = 'free'; r.targetItem = v('targetItem'); r.targetSize = r.targetItem ? v('targetSize') : ''; }
+  if (type === 'freeItem') { r.effect = 'free'; r.targetItem = v('targetItem'); r.targetSize = r.targetItem ? v('targetSize') : ''; r.setRule = f.setRule === 'single' && (pwSetPrices_(r.targetItem) || !Object.keys(pwCat_()).length) ? 'single' : ''; r.maxOff = v('maxOff'); }
   else if (type === 'second') {
     r.effect = f.effect === 'discount60' ? 'discount60' : 'discount50'; r.minQty = 2;
     if (f._scope === 'cat') { r.targetCat = v('targetCat'); r.pairMode = f.pairMode === '同款' ? '同款' : ''; r.targetSize = v('targetSize'); }
@@ -10221,6 +10238,7 @@ function pwValidate_(type, P, f) {
   if (P.startDate && P.endDate && P.startDate > P.endDate) return '生效日不能晚於到期日';
   if (type === 'cash' && !posInt(P.amount, 1)) return '請填折抵多少元（整數）';
   if (type === 'orderPct' && !posInt(P.amount, 10, 99)) return '折數請填 10～99 的整數（例如 95＝打95折，9折請填 90）';
+  if (type === 'freeItem' && P.maxOff !== '' && !posInt(P.maxOff, 1)) return '「最多折多少元」請填 1 以上的整數，不設上限請空白';
   if (type === 'second' && f._scope === 'cat' && !P.targetCat) return '請選哪一個分類';
   if (type === 'second' && f._scope === 'item' && !P.targetItem) return '請選哪一個品項';
   if (type === 'bogo' && !P.targetItem && !P.targetItem2 && !P.targetCat) return f._scope === 'cat' ? '請選哪一個分類' : '請選哪一個品項';
@@ -10244,7 +10262,7 @@ function pwSentence_(type, P, shortCat) {
   const opts = P.requireOpts ? '，客製化要含：' + P.requireOpts.split('、').join('／') : '';
   if (type === 'cash') return '結帳時折抵 $' + (P.amount || '?');
   if (type === 'orderPct') return '整張訂單打' + (P.amount ? pmPctLabel_(Number(P.amount)) : '?折') + '（只在 POS 用）';
-  if (type === 'freeItem') return P.targetItem ? '免費兌換一份 ' + P.targetItem + sz(P.targetSize) : '夥伴在 POS 點選的那一項免費';
+  if (type === 'freeItem') return P.targetItem ? '免費兌換一份 ' + P.targetItem + sz(P.targetSize) + (P.setRule === 'single' ? '，點套餐只折單點價、補差價' : '') + (P.maxOff ? '，最多折 $' + P.maxOff : '') : '夥伴在 POS 點選的那一項免費' + (P.maxOff ? '，最多折 $' + P.maxOff : '');
   if (type === 'second') {
     const eff = P.effect === 'discount60' ? '6折' : '5折';
     if (P.targetCat) return cat(P.targetCat) + sz(P.targetSize) + (P.pairMode === '同款' ? '同一款買兩件' : '任兩件') + '，第二件打' + eff;
@@ -10273,8 +10291,11 @@ function pwTrial_(type, P, priceOf, firstOf, shortCat) {
   if (type === 'cash') out.push('顧客結帳時少付 ' + money(P.amount || 0));
   else if (type === 'orderPct') { const a = Number(P.amount) || 0; out.push('例：原價 $200 → 打' + (a ? pmPctLabel_(a) : '?折') + '，折 ' + money(200 - Math.round(200 * a / 100))); out.push('用原價算，不受其他折抵影響'); }
   else if (type === 'freeItem') {
+    const cap = Number(P.maxOff) > 0 ? Number(P.maxOff) : Infinity, pay = (label, price, rule) => { const o = Math.min(rule, cap); out.push(label + ' ' + money(price) + ' → 折 ' + money(o) + (price > o ? '，顧客補 ' + money(price - o) : '，顧客付 $0')); };
     if (!P.targetItem) out.push('夥伴在 POS 先點那一項，再按這顆按鈕');
-    else { const pr = priceOf(P.targetItem, P.targetSize); if (!pr) noPrice(P.targetItem); else out.push('例：點一份 ' + itemTxt(P.targetItem, pr) + ' → 這份免費，折 ' + money(pr.u)); }
+    else { const pr = priceOf(P.targetItem, P.targetSize); const sp = pwSetPrices_(P.targetItem); if (!pr) noPrice(P.targetItem); else if (!sp) pay('點一份 ' + P.targetItem + (pr.sz ? ' ' + pr.sz : ''), pr.u, pr.u);
+      else { pay('點單點', sp.single, sp.single); pay('點套餐', sp.set, P.setRule === 'single' ? sp.single : sp.set); }
+      const low = pwCapLow_(P); if (low) out.push('⚠ ' + low); }
     out.push('只折基本價，加料、升級等加價照收');
   } else if (type === 'second') {
     const x = P.targetItem || (P.targetCat ? firstOf(P.targetCat) : '');
@@ -10326,11 +10347,54 @@ function pwPriceOf_(name, size) {
   }
   return null;
 }
+// 12-23 (30s-2) 這道餐同時有單點和套餐兩種價 → { single, set }；沒有就 null（後台那一題只在這種時候出現）
+function pwSetPrices_(name) {
+  const cat = pwCat_();
+  for (const c of Object.keys(cat)) for (const it of (cat[c] || [])) if (it.name === name && Number(it.price) > 0 && Number(it.price_set) > Number(it.price)) return { single: Number(it.price), set: Number(it.price_set) };
+  return null;
+}
+// 上限比這道餐的單點價還低：顧客點單點也要補錢（菜單漲價、忘記回來改上限時會發生）
+function pwCapLow_(P) {
+  if (P.mode !== 'item' || P.effect !== 'free' || !(Number(P.maxOff) > 0) || !P.targetItem) return '';
+  const pr = pwPriceOf_(P.targetItem, P.targetSize);
+  return pr && Number(P.maxOff) < pr.u ? '上限 $' + P.maxOff + ' 比' + (pwSetPrices_(P.targetItem) ? '單點' : '') + '價 $' + pr.u + ' 低，顧客' + (pwSetPrices_(P.targetItem) ? '點單點也' : '') + '要補 $' + (pr.u - Number(P.maxOff)) : '';
+}
+// 版面只留要選、要填的；長說明收進「說明」（老闆：文字太多可以塞進說明）
+function pwMaxOffHtml_(f) {
+  return '<div class="pw-line">最多折 $ ' + pwNum_('maxOff', f.maxOff, 'min="1" placeholder="不限"') + ' 元 <span class="pw-warn">' + pwCapWarn_(f) + '</span></div>';
+}
+// 選項下面的小字：照現在填的上限算顧客要補多少
+function pwSetPayTxt_(rule, f) {
+  const p = pwSetPrices_(f.targetItem); if (!p) return '';
+  const cap = Number(f.maxOff) > 0 ? Number(f.maxOff) : Infinity, off = rule === 'single' ? p.single : p.set, gap = p.set - Math.min(off, cap);
+  return gap > 0 ? (cap < off ? '到上限，' : '') + '顧客補 $' + gap : '顧客付 $0';
+}
+function pwCapWarn_(f) {
+  const low = pwCapLow_({ mode: 'item', effect: 'free', targetItem: f.targetItem, targetSize: f.targetSize, maxOff: f.maxOff });
+  return low ? '⚠ ' + low.replace(/^上限 \$\d+ /, '') : '';
+}
+function pwCapShow_(box, f) {
+  if (!box) return;
+  box.querySelectorAll('[data-setpay]').forEach(x => { x.textContent = pwSetPayTxt_(x.dataset.setpay, f); });
+  const w = box.querySelector('.pw-warn'); if (w) w.textContent = pwCapWarn_(f);
+}
+function pwSetRuleHtml_(f) {
+  if (!f.targetItem || !pwSetPrices_(f.targetItem)) return '';
+  const now = f.setRule === 'single' ? 'single' : '';
+  const o = (v, t) => `<label class="bh-opt${now === v ? ' on' : ''}"><input type="radio" name="pw-setrule" data-k="setRule" value="${v}" ${now === v ? 'checked' : ''} onchange="${pwH_.rerender}"><span>${t}<small data-setpay="${v}">${pwSetPayTxt_(v, f)}</small></span></label>`;
+  return '<div>點套餐時</div><div class="pw-two">' + o('', '整份免費') + o('single', '折單點價') + '</div>';
+}
+function pwFreeHelp_(f) {
+  const p = f.targetItem ? pwSetPrices_(f.targetItem) : null;
+  return boHelp_((p ? '<b>點套餐時</b>：「整份免費」＝套餐 $' + p.set + ' 全折；「折單點價」＝只折 $' + p.single + '，套餐多的錢顧客自己補。價錢照菜單，要改請到「菜單管理」，這裡會跟著變。<br>' : '')
+    + '<b>最多折</b>：多一層保護，不管點什麼、菜單有沒有打錯，折的錢都不會超過這個數字；空白＝沒有上限。菜單漲價時記得回來看。<br>'
+    + '<b>品項</b>：兌換券要選品項，線上的品名、份量都一樣才能用；不指定＝只在 POS 用（例：免單權、單品免費）。');
+}
 function pwFirstOf_(catName) {
   const it = ((pwCat_()[catName]) || []).find(x => x.price > 0 || x.price_m > 0 || x.price_l > 0);
   return it ? it.name : '';
 }
-function pwItemSel_(k, val, emptyLabel) {
+function pwItemSel_(k, val, emptyLabel, rerender) {
   const cat = pwCat_(); let found = false;
   const groups = Object.keys(cat).map(c => (cat[c] || []).length ? `<optgroup label="${escapeHtml(mcShortCatName(c))}">${(cat[c] || []).map(it => {
     const sel = !found && it.name === val; if (sel) found = true;
@@ -10338,7 +10402,7 @@ function pwItemSel_(k, val, emptyLabel) {
   }).join('')}</optgroup>` : '').join('');
   // 菜單上已經沒有的舊值保留成一個選項，免得沒動到這格卻在存檔時被清掉
   const missing = val && !found ? `<option value="${escapeHtml(val)}" selected>${escapeHtml(val)}（菜單找不到）</option>` : '';
-  return `<select class="pw-in" data-k="${k}" onchange="${pwH_.refresh}"><option value="">${escapeHtml(emptyLabel)}</option>${missing}${groups}</select>`;
+  return `<select class="pw-in" data-k="${k}" onchange="${rerender ? pwH_.rerender : pwH_.refresh}"><option value="">${escapeHtml(emptyLabel)}</option>${missing}${groups}</select>`;
 }
 function pwCatSel_(k, val) {
   return `<select class="pw-in" data-k="${k}" onchange="${pwH_.refresh}"><option value="">請選分類</option>${pmCatOptions_(val)}</select>`;
@@ -10371,8 +10435,7 @@ function pwRuleHtml_(type, f) {
   const L = s => `<div class="pw-line">${s}</div>`;
   if (type === 'cash') return L(`結帳時折抵 $ ${pwNum_('amount', f.amount, 'min="1"')} 元`);
   if (type === 'orderPct') return L(`整張訂單打 ${pwNum_('amount', f.amount, 'min="10" max="99"')} 折`) + '<div class="pm-tip">95＝打95折、9折請填 90；只折基準價，用原價算；只在門市 POS 用</div>';
-  if (type === 'freeItem') return L(`免費兌換一份 ${pwItemSel_('targetItem', f.targetItem, '不指定（夥伴在 POS 點哪一項就免費）')} ${pwSizeSel_(f.targetSize)}`)
-    + '<div class="pm-tip">兌換券要選品項（線上購物車品名、份量都一樣才能用）；不指定＝只在 POS 用（例：公關費、單品免費）</div>';
+  if (type === 'freeItem') return L(`免費兌換一份 ${pwItemSel_('targetItem', f.targetItem, '不指定（夥伴在 POS 點哪一項就免費）', true)} ${pwSizeSel_(f.targetSize)}`) + pwSetRuleHtml_(f) + pwMaxOffHtml_(f) + pwFreeHelp_(f);
   if (type === 'second') return L(`範圍 ${pwSel_('_scope', f._scope, [['cat', '同一個分類'], ['item', '指定一個品項'], ['none', '不指定（夥伴在 POS 選）']], true)}
       ${f._scope === 'cat' ? pwCatSel_('targetCat', f.targetCat) : f._scope === 'item' ? pwItemSel_('targetItem', f.targetItem, '請選品項') : ''}
       ${f._scope !== 'none' ? pwSizeSel_(f.targetSize) : ''}`)
@@ -10469,8 +10532,9 @@ function pwReadAll_() {
   const s = pwState_; if (!s) return;
   const nm = document.getElementById('pw-name'); if (nm) s.name = nm.value;
   const val = e => e.type === 'checkbox' ? e.checked : (e.type === 'number' ? (e.value === '' ? '' : Number(e.value)) : e.value);
-  document.querySelectorAll('#pm-editor [data-k]').forEach(e => { s.f[e.dataset.k] = val(e); });
+  document.querySelectorAll('#pm-editor [data-k]').forEach(e => { if (e.type === 'radio' && !e.checked) return; s.f[e.dataset.k] = val(e); });
   document.querySelectorAll('#pm-editor [data-flag]').forEach(e => { s.flags[e.dataset.flag] = val(e); });
+  pwCapShow_(document.getElementById('pm-editor'), s.f);
 }
 function pwCurrentPayload_() {
   const s = pwState_, isNew = pmCurrentName === null;
