@@ -10,6 +10,39 @@
      別人的網頁嵌不進來就叫不到；GitHub Pages 不能設標頭，用 meta。之後真的要嵌第三方網頁，要加進這裡的白名單 -->
 <meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
 <title>POS功能（店家端）</title>
+<script>
+/* 12-23 (31e-4) 開機沒跑完就蓋紅畫面：12-22 主程式開到一半停住，畫面看起來正常、每個動作都說「網路異常」，其實單有送出去。
+   獨立一段、放在主程式前面：主程式最後一行會寫 window.__bootOk = true，整頁讀完還沒寫到＝沒跑完。
+   抓不到：開好以後才壞、出單頁自己壞、App 整個白畫面。註解和字串不要寫到網頁開頭那兩個標籤名（產生器會認錯）。這段自己不能停住，所以每一步都包起來 */
+(function () {
+  var KEY = 'abao_pos_boot_fail', first = '';
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function put(n) { try { if (n) sessionStorage.setItem(KEY, String(n)); else sessionStorage.removeItem(KEY); } catch (e) {} }
+  function count() { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return 0; } }
+  function read(f) { try { return f() || ''; } catch (e) { return ''; } }   // 主程式停住時，有些名字讀不到
+  window.addEventListener('error', function (e) { if (!first && e && e.message) first = String(e.message).slice(0, 160) + (e.lineno ? '（第 ' + e.lineno + ' 行）' : ''); });
+  function show(n) {
+    var again = n >= 2, box = document.createElement('div'), d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var shop = read(function () { return STORE_PROFILE_.displayName; }) || (location.pathname.split('/').slice(-2)[0] || ''), ver = read(function () { return 'v' + POS_VERSION_.v; });
+    box.id = 'boot-fail';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#b71c1c;color:#fff;overflow:auto;padding:28px 20px;font-family:"Microsoft JhengHei",sans-serif;';
+    var btn = 'display:block;width:100%;min-height:64px;margin:24px 0 0;border:none;border-radius:12px;background:#fff;color:#b71c1c;font-size:24px;font-weight:700;font-family:inherit;cursor:pointer;';
+    box.innerHTML = '<div style="max-width:640px;margin:0 auto;">'
+      + '<div style="font-size:30px;font-weight:700;line-height:1.4;">⚠️ ' + (again ? '還是沒有開好，請拍照打電話給老闆' : '收銀頁沒有開好，先不要用這台結帳') + '</div>'
+      + (again ? '<ol style="font-size:21px;line-height:1.7;margin:18px 0 0;padding-left:1.4em;"><li>先對出單機印出來的單，已經做過的不要重做</li><li>其他的用手寫單，<b>只收現金</b></li><li>請老闆到後台「上下架管理」按「暫停接單」</li></ol>'
+        : '<div style="font-size:21px;line-height:1.7;margin:18px 0 0;">剛剛按過的單可能已經成立，先看出單機有沒有印。</div>')
+      + '<button type="button" id="boot-fail-reload" style="' + btn + '">' + (again ? '再試一次' : '重新整理') + '</button>'
+      + '<div style="font-size:15px;line-height:1.6;margin:22px 0 0;opacity:.9;word-break:break-word;">' + esc([shop, ver, d.getMonth() + 1 + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), '第 ' + n + ' 次'].filter(Boolean).join('・')) + '<br>' + esc(first || '沒有錯誤訊息（可能是網頁沒有下載完整）') + '</div>'
+      + '<button type="button" id="boot-fail-close" style="margin:26px 0 0;min-height:44px;padding:0;border:none;background:none;color:#fff;font-size:15px;text-decoration:underline;font-family:inherit;cursor:pointer;">老闆說可以，先關掉這個畫面</button></div>';
+    document.body.appendChild(box);
+    document.getElementById('boot-fail-reload').onclick = function () { location.reload(); };
+    document.getElementById('boot-fail-close').onclick = function () { if (confirm('關掉以後，這台可能「畫面說失敗、單其實已經送出去」，會重複出單、重複收錢。\n\n老闆說可以才關。確定要關掉嗎？')) box.parentNode.removeChild(box); };
+  }
+  function check() { try { if (window.__bootOk) { put(0); return; } var n = count() + 1; put(n); show(n); } catch (e) {} }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+})();
+</script>
 <style>
   :root { --brand: #e8632c; --bg: #f5f5f5; --muted: #666; --border: #dcc6b3; --card: #fff; }   /* 11-22 (19x) 灰字 #888→#666、框線 #eee0d4→#dcc6b3 加深，店裡光線下看得清楚 */
   * { box-sizing: border-box; }
@@ -33,7 +66,7 @@
   .pos-col-title { font-size:0.85rem; font-weight:600; color:var(--muted); margin:10px 0 6px; }
   .pos-col-categories { width:130px; flex:none; background:#faf6f1; border-right:1px solid var(--border); padding:6px; }
   .pos-cat-btn { display:block; width:100%; text-align:left; border:none; background:none; padding:10px 8px; font-size:0.83rem; border-radius:8px; cursor:pointer; margin-bottom:2px; color:#333; }
-  .pos-cat-btn.active { background:var(--brand); color:#fff; font-weight:600; }
+  .pos-cat-btn.active { background:var(--brand); color:#fff !important; font-weight:600; }   /* 12-23 「優惠」「快速出單」的字直接寫成橘色，選到時橘底橘字看不到 → 一律白字 */
   /* 12-09 SQL 86 單品／飲品大標籤：左上凍結（上下架管理、優惠券）、大標籤、中間凍結的分類小標籤（跟左上同一條線起頭） */
   .pos-cat-frozen { position:sticky; top:-6px; z-index:3; background:#faf6f1; margin:-6px -6px 6px; padding:6px 6px 4px; border-bottom:1px solid var(--border); }
   .pos-cat-big { text-align:center; font-size:1rem; font-weight:700; border:1px solid var(--border) !important; background:#fff; padding:12px 6px; margin-bottom:6px; }
@@ -308,7 +341,8 @@
     <div style="font-size:1.7rem;font-weight:800;margin-bottom:6px">⚠️ 線上訂單還沒確認接單</div>
     <div style="font-size:1rem;line-height:1.6;margin-bottom:14px">顧客已經付款在等。請按「確認接單並出單」，出單機會馬上印出來。</div>
     <div id="oc-alert-list"></div>
-    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:none;border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:8px;padding:8px 14px;font-size:0.9rem">做不出來、要退款 → 先關 3 分鐘（到「訂單退款」退款並打電話給顧客）</button></div>
+    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:#fff;border:none;color:#791f1f;border-radius:8px;padding:10px 22px;line-height:1.5"><span style="display:block;font-size:1.05rem;font-weight:700">先關掉，3 分鐘後再提醒</span><span style="display:block;font-size:0.85rem">不會退款，也不會取消訂單</span></button>
+      <div style="font-size:0.9rem;margin-top:10px">要退款：關掉後到「訂單退款」（要店長 PIN），再打電話給顧客</div></div>
   </div>
 </div>
 <!-- 離線收銀(10-13)：斷網紅條／補傳中／上傳失敗 -->
@@ -572,6 +606,8 @@
       </div>
       <div class="revenue-num"><span id="revenue-total">$0</span></div>
       <div class="meta" id="revenue-count">今日 0 筆已付款訂單</div>
+      <!-- 12-23 老闆「兩邊都加」：跟後台當日營收同一顆；放金額下面、不放「今天」旁邊（免得誤按）；要店長 PIN -->
+      <button type="button" class="btn btn-secondary" style="margin-top:8px;padding:8px 14px;font-size:0.9rem;" onclick="revenueOpenReport_()">📊 看報表</button>
     </section>
 
     <!-- 12-19 (30r) 老闆「照建議 拿掉」：「即將取餐提醒 準備中」佔位卡拿掉（確認接單紅條＋📅 預約單提示條已涵蓋，都是取餐前 15 分鐘；30 分鐘夠不夠 1/1 開幕後再看） -->
@@ -891,7 +927,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.45.0","b":100};
+const POS_VERSION_ = {"v":"1.49.2","b":106};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1139,7 +1175,7 @@ function loadRevenue() {
     apiGet({ action: 'todayRevenue', storeId: STORE_ID }).then(data => {
       if (data.status !== 'ok') return;
       document.getElementById('revenue-total').textContent = `$${data.total}`;
-      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單`;
+      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單（不含外送平台）`;
     });
     return;
   }
@@ -1158,6 +1194,20 @@ function loadRevenue() {
 }
 function revenueToday_() { const inp = document.getElementById('revenue-date'); if (inp) { inp.value = todayYmd_(); inp.dataset.auto = '1'; } loadRevenue(); }
 
+// 12-23 當日營收「📊 看報表」：PIN 過了才開 POS管理的報表，日期＝當日營收選的那天（沒填＝今天）；按 ← 或關掉直接回上下架管理
+let rptFromRev_ = false;
+function revenueOpenReport_() {
+  withPosPerm_('reportView', '查看報表', () => {
+    const inp = document.getElementById('revenue-date'), day = (inp && inp.value) || '';
+    openPosManageOverlay();
+    rptFromRev_ = true; rptOpened_ = true; rptTab_('sales');
+    // 報表會照上次按的快選重算日期 → 今天就選「今天」；別天先清掉快選再填那天，免得被蓋掉
+    const isToday = !day || day === todayYmd_();
+    document.querySelectorAll('#pmg-sub-report .rpt-presets button').forEach(b => b.classList.toggle('active', isToday && b.dataset.p === 'today'));
+    if (!isToday) { document.getElementById('rpt-from').value = day; document.getElementById('rpt-to').value = day; }
+    pmgOpen_('report');
+  });
+}
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
 // 12-19 (6c) 揪團的單：後端有帶 group（團主名字，可能空字串）才標；沒帶＝不是揪團單
@@ -1674,6 +1724,7 @@ function closePosManageOverlay() {
   // 看過報表再關掉 POS管理：數字清掉、店長 PIN 的 5 分鐘免輸入也收回（原本只有「2 分鐘沒人碰」自動關才收回，店長自己按關閉的話夥伴 5 分鐘內點報表不用 PIN）
   if (rptVisited_) { rptVisited_ = false; rptClear_(); const m = document.getElementById('rpt-msg'); if (m) m.textContent = ''; posPermSession_ = null; }
   document.getElementById('pos-manage-overlay').classList.remove('open');
+  if (rptFromRev_) { rptFromRev_ = false; rptOpened_ = false; }   // 12-23 從當日營收進來的：下次從 POS管理開報表回到今天
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
 const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務', pagers: '取餐器' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
@@ -2292,7 +2343,7 @@ async function prnTest_() {
   prnRenderStatus_();
   alert(ok ? '測試單已送出，請看出單機有沒有印出來' : '測試單送出失敗：請確認出單機電源、紙捲、' + (prnCfg_() && prnCfg_().mode === 'net' ? '網路線與 IP' : '藍牙'));
 }
-function posManageBack_() { if (pmgCurrent_) pmgOpen_(null); else closePosManageOverlay(); }
+function posManageBack_() { if (pmgCurrent_ && !(rptFromRev_ && pmgCurrent_ === 'report')) pmgOpen_(null); else closePosManageOverlay(); }   // 12-23 從當日營收進報表：← 直接回上下架管理
 function escapeHtml_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // 今天開帳狀態(按鈕格最上方)：看開關帳記錄今天最新一筆；記錄要權限才看得到時不顯示細節
 function renderPmgToday_(logs) {
@@ -6323,6 +6374,9 @@ function ocRender_() {
 // ---------- 11-20 (9g) 線上單太久沒確認：全螢幕提醒 ----------
 // 時間由後端算好（alertAt）：現在下的單 下單後 10 分鐘；預訂單 取餐前 15 分鐘。購物車有東西／結帳中先不跳，結束回到點餐畫面才跳
 let ocNotify_ = { tabletAlert: true, voidPhone: true }, ocSrvOffset_ = 0, ocSnoozeUntil_ = 0, ocAlertKey_ = '';
+// 12-23 培英確認接單一直失敗、夥伴不知道怎麼辦：系統出錯或斷網沒接成功的單，紅色畫面那張卡片多一段「怎麼辦」；已退款／作廢的單不顯示（不該叫人先做）
+const ocFailed_ = new Set();
+function ocFailShow_(orderId) { ocFailed_.add(orderId); document.querySelectorAll('[data-ocfail]').forEach(el => { if (el.dataset.ocfail === orderId) el.style.display = 'block'; }); }
 function ocAlertDue_() {
   if (ocNotify_.tabletAlert === false) return [];
   const now = Date.now() + ocSrvOffset_;
@@ -6354,6 +6408,7 @@ function ocAlertCheck_() {
         <div style="font-size:0.9rem;color:#666;margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・$${o.total}　${escapeHtml_(o.payText || '')}</div>
         <div style="font-size:0.95rem;line-height:1.5;margin-bottom:10px">${items}</div>
         <button type="button" class="btn btn-primary" style="width:100%;font-size:1.15rem;padding:14px" onclick="ocConfirm_('${escapeHtml_(o.orderId)}', this)">✅ 確認接單並出單</button>
+        <div data-ocfail="${escapeHtml_(o.orderId)}" style="display:${ocFailed_.has(o.orderId) ? 'block' : 'none'};background:#fcebeb;color:#791f1f;border-radius:8px;padding:10px 12px;margin-top:10px;line-height:1.6"><b>還沒接成功，請再按一次。</b><br>還是不行：按下面「先關掉」，點上方紅條看完整餐點先做，並通知店長。之後印出這張單，不用重做。</div>
       </div>`;
     }).join('');
   }
@@ -6410,13 +6465,14 @@ function closeOnlineConfirm_() { document.getElementById('oc-overlay').classList
 function ocConfirm_(orderId, btn) {
   btn.disabled = true; btn.textContent = '確認中…';
   apiPost({ action: 'confirmOnlineOrder', orderId, storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok') { alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
+    if (!d || d.status !== 'ok') { if (!d || d.code === 'db' || d.code === 'internal') ocFailShow_(orderId); alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
     const so = ocOrders_.find(o => o.orderId === orderId);   // 12-22 (31a)(31d) 門市點餐：派到的號碼、放進 🍳 等顧客取餐
     if (so && so.storeOrder) { const pg = d.pagerNo || so.pagerNo; if (pg) soPagerRemember_(orderId, pg); waitPickAdd_(orderId); if (d.pagerNo && !so.pagerNo) posToast_('🔔 派到 ' + d.pagerNo + ' 號取餐器，請交給顧客', 8000); }
+    ocFailed_.delete(orderId);
     ocOrders_ = ocOrders_.filter(o => o.orderId !== orderId);
     ocRender_();
     if (!ocOrders_.length) closeOnlineConfirm_();
-  }).catch(() => { alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
+  }).catch(() => { ocFailShow_(orderId); alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
 }
 ocLoad_();
 setInterval(ocLoad_, OC_POLL_MS_);
@@ -7938,6 +7994,7 @@ offlineRender_();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('pos_offline_sw.js').catch(err => console.warn('離線快取登記失敗(不影響收銀，只是斷網重開會打不開)', err)); });
 }
+window.__bootOk = true;   // 12-23 (31e-4) 一定要是最後一行：最上面那段小程式看這個決定要不要蓋「收銀頁沒有開好」的紅畫面
 </script>
 </body>
 </html>

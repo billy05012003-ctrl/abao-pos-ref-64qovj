@@ -10,6 +10,39 @@
      別人的網頁嵌不進來就叫不到；GitHub Pages 不能設標頭，用 meta。之後真的要嵌第三方網頁，要加進這裡的白名單 -->
 <meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
 <title>POS功能（店家端）</title>
+<script>
+/* 12-23 (31e-4) 開機沒跑完就蓋紅畫面：12-22 主程式開到一半停住，畫面看起來正常、每個動作都說「網路異常」，其實單有送出去。
+   獨立一段、放在主程式前面：主程式最後一行會寫 window.__bootOk = true，整頁讀完還沒寫到＝沒跑完。
+   抓不到：開好以後才壞、出單頁自己壞、App 整個白畫面。註解和字串不要寫到網頁開頭那兩個標籤名（產生器會認錯）。這段自己不能停住，所以每一步都包起來 */
+(function () {
+  var KEY = 'abao_pos_boot_fail', first = '';
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function put(n) { try { if (n) sessionStorage.setItem(KEY, String(n)); else sessionStorage.removeItem(KEY); } catch (e) {} }
+  function count() { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return 0; } }
+  function read(f) { try { return f() || ''; } catch (e) { return ''; } }   // 主程式停住時，有些名字讀不到
+  window.addEventListener('error', function (e) { if (!first && e && e.message) first = String(e.message).slice(0, 160) + (e.lineno ? '（第 ' + e.lineno + ' 行）' : ''); });
+  function show(n) {
+    var again = n >= 2, box = document.createElement('div'), d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var shop = read(function () { return STORE_PROFILE_.displayName; }) || (location.pathname.split('/').slice(-2)[0] || ''), ver = read(function () { return 'v' + POS_VERSION_.v; });
+    box.id = 'boot-fail';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#b71c1c;color:#fff;overflow:auto;padding:28px 20px;font-family:"Microsoft JhengHei",sans-serif;';
+    var btn = 'display:block;width:100%;min-height:64px;margin:24px 0 0;border:none;border-radius:12px;background:#fff;color:#b71c1c;font-size:24px;font-weight:700;font-family:inherit;cursor:pointer;';
+    box.innerHTML = '<div style="max-width:640px;margin:0 auto;">'
+      + '<div style="font-size:30px;font-weight:700;line-height:1.4;">⚠️ ' + (again ? '還是沒有開好，請拍照打電話給老闆' : '收銀頁沒有開好，先不要用這台結帳') + '</div>'
+      + (again ? '<ol style="font-size:21px;line-height:1.7;margin:18px 0 0;padding-left:1.4em;"><li>先對出單機印出來的單，已經做過的不要重做</li><li>其他的用手寫單，<b>只收現金</b></li><li>請老闆到後台「上下架管理」按「暫停接單」</li></ol>'
+        : '<div style="font-size:21px;line-height:1.7;margin:18px 0 0;">剛剛按過的單可能已經成立，先看出單機有沒有印。</div>')
+      + '<button type="button" id="boot-fail-reload" style="' + btn + '">' + (again ? '再試一次' : '重新整理') + '</button>'
+      + '<div style="font-size:15px;line-height:1.6;margin:22px 0 0;opacity:.9;word-break:break-word;">' + esc([shop, ver, d.getMonth() + 1 + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), '第 ' + n + ' 次'].filter(Boolean).join('・')) + '<br>' + esc(first || '沒有錯誤訊息（可能是網頁沒有下載完整）') + '</div>'
+      + '<button type="button" id="boot-fail-close" style="margin:26px 0 0;min-height:44px;padding:0;border:none;background:none;color:#fff;font-size:15px;text-decoration:underline;font-family:inherit;cursor:pointer;">老闆說可以，先關掉這個畫面</button></div>';
+    document.body.appendChild(box);
+    document.getElementById('boot-fail-reload').onclick = function () { location.reload(); };
+    document.getElementById('boot-fail-close').onclick = function () { if (confirm('關掉以後，這台可能「畫面說失敗、單其實已經送出去」，會重複出單、重複收錢。\n\n老闆說可以才關。確定要關掉嗎？')) box.parentNode.removeChild(box); };
+  }
+  function check() { try { if (window.__bootOk) { put(0); return; } var n = count() + 1; put(n); show(n); } catch (e) {} }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+})();
+</script>
 <style>
   :root { --brand: #e8632c; --bg: #f5f5f5; --muted: #666; --border: #dcc6b3; --card: #fff; }   /* 11-22 (19x) 灰字 #888→#666、框線 #eee0d4→#dcc6b3 加深，店裡光線下看得清楚 */
   * { box-sizing: border-box; }
@@ -33,7 +66,7 @@
   .pos-col-title { font-size:0.85rem; font-weight:600; color:var(--muted); margin:10px 0 6px; }
   .pos-col-categories { width:130px; flex:none; background:#faf6f1; border-right:1px solid var(--border); padding:6px; }
   .pos-cat-btn { display:block; width:100%; text-align:left; border:none; background:none; padding:10px 8px; font-size:0.83rem; border-radius:8px; cursor:pointer; margin-bottom:2px; color:#333; }
-  .pos-cat-btn.active { background:var(--brand); color:#fff; font-weight:600; }
+  .pos-cat-btn.active { background:var(--brand); color:#fff !important; font-weight:600; }   /* 12-23 「優惠」「快速出單」的字直接寫成橘色，選到時橘底橘字看不到 → 一律白字 */
   /* 12-09 SQL 86 單品／飲品大標籤：左上凍結（上下架管理、優惠券）、大標籤、中間凍結的分類小標籤（跟左上同一條線起頭） */
   .pos-cat-frozen { position:sticky; top:-6px; z-index:3; background:#faf6f1; margin:-6px -6px 6px; padding:6px 6px 4px; border-bottom:1px solid var(--border); }
   .pos-cat-big { text-align:center; font-size:1rem; font-weight:700; border:1px solid var(--border) !important; background:#fff; padding:12px 6px; margin-bottom:6px; }
@@ -308,7 +341,8 @@
     <div style="font-size:1.7rem;font-weight:800;margin-bottom:6px">⚠️ 線上訂單還沒確認接單</div>
     <div style="font-size:1rem;line-height:1.6;margin-bottom:14px">顧客已經付款在等。請按「確認接單並出單」，出單機會馬上印出來。</div>
     <div id="oc-alert-list"></div>
-    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:none;border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:8px;padding:8px 14px;font-size:0.9rem">做不出來、要退款 → 先關 3 分鐘（到「訂單退款」退款並打電話給顧客）</button></div>
+    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:#fff;border:none;color:#791f1f;border-radius:8px;padding:10px 22px;line-height:1.5"><span style="display:block;font-size:1.05rem;font-weight:700">先關掉，3 分鐘後再提醒</span><span style="display:block;font-size:0.85rem">不會退款，也不會取消訂單</span></button>
+      <div style="font-size:0.9rem;margin-top:10px">要退款：關掉後到「訂單退款」（要店長 PIN），再打電話給顧客</div></div>
   </div>
 </div>
 <!-- 離線收銀(10-13)：斷網紅條／補傳中／上傳失敗 -->
@@ -572,6 +606,8 @@
       </div>
       <div class="revenue-num"><span id="revenue-total">$0</span></div>
       <div class="meta" id="revenue-count">今日 0 筆已付款訂單</div>
+      <!-- 12-23 老闆「兩邊都加」：跟後台當日營收同一顆；放金額下面、不放「今天」旁邊（免得誤按）；要店長 PIN -->
+      <button type="button" class="btn btn-secondary" style="margin-top:8px;padding:8px 14px;font-size:0.9rem;" onclick="revenueOpenReport_()">📊 看報表</button>
     </section>
 
     <!-- 12-19 (30r) 老闆「照建議 拿掉」：「即將取餐提醒 準備中」佔位卡拿掉（確認接單紅條＋📅 預約單提示條已涵蓋，都是取餐前 15 分鐘；30 分鐘夠不夠 1/1 開幕後再看） -->
@@ -581,13 +617,6 @@
       <!-- 11-30 老闆（模擬日易用性測試：明天的預約單找不到）：明天以後取餐的單唯讀列在這裡，取餐當天才會進上面的待取餐訂單（收款、已取餐在那裡按） -->
       <h3 id="upcoming-head" style="margin:14px 0 6px;font-size:0.95rem;">📅 明天以後的預約單 <span style="font-size:0.75rem;font-weight:normal;color:var(--muted);">只看不能按，取餐當天會出現在上面</span></h3>
       <div id="upcoming-list"><div class="empty-hint">載入中...</div></div>
-    </section>
-
-    <!-- 12-22 (31d) 取餐器：號碼排；壞掉／沒電的那顆關掉；長按在用的號碼＝強制空出（只清號碼，單照舊；老闆 12-22 定） -->
-    <section id="so-board-sec" style="margin:0 0 12px;display:none;">
-      <h2>🔔 取餐器 <span class="refresh-link" onclick="soBoardLoad_()">重新整理</span></h2>
-      <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">藍色＝在用（顯示單號後 4 碼）。壞掉、沒電的那顆按「關掉」，派號就會跳過；<b>長按</b>在用的號碼＝強制空出（只清號碼，單照舊）。</div>
-      <div id="so-board"><div class="empty-hint">載入中...</div></div>
     </section>
 
     <section style="margin:0 0 12px;">
@@ -655,6 +684,8 @@
         <button type="button" class="pmg-tile" onclick="pmgOpen_('ver')"><span class="ic">🔄</span>資料版本</button>
         <!-- 10-13 出單機設定：這台平板用藍牙或網路出單機(填 IP)，改設定要店長以上 PIN(權限 printSettings) -->
         <button type="button" class="pmg-tile" onclick="pmgOpen_('printer')"><span class="ic">🖨️</span>出單機設定</button>
+        <!-- 12-22 老闆：取餐器從「上下架管理」搬來，跟後台「POS管理 → 取餐器」同位置；這間店沒開取餐器＝灰色「未開啟」 -->
+        <button type="button" class="pmg-tile" id="pmg-pager-tile" onclick="pmgOpen_('pagers')"><span class="ic">🔔</span>取餐器<span class="pmg-soon" id="pmg-pager-soon" style="display:none;">未開啟</span></button>
       </div>
       <!-- 11-30 (13g) 版本號小字（本機預覽沒有版本＝不顯示） -->
       <div id="pmg-ver-foot" style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:14px;"></div>
@@ -688,6 +719,13 @@
     <section class="pmg-sub" id="pmg-sub-einv">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:0.78rem;color:var(--muted)">最近 1 天的發票（設定在後台）</span><span class="refresh-link" onclick="loadPmgEinv_()">重新整理</span></div>
       <div id="pmg-einv-body"><div class="empty-hint">載入中...</div></div>
+    </section>
+
+    <!-- 12-22 (31d) 取餐器：號碼排；壞掉／沒電的那顆關掉；長按在用的號碼＝強制空出（只清號碼，單照舊；老闆 12-22 定） -->
+    <section class="pmg-sub" id="pmg-sub-pagers">
+      <div style="text-align:right;margin-bottom:6px;"><span class="refresh-link" onclick="soBoardLoad_()">重新整理</span></div>
+      <div style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;">藍色＝在用（顯示單號後 4 碼）。壞掉、沒電的那顆按「關掉」，派號就會跳過；<b>長按</b>在用的號碼＝強制空出（只清號碼，單照舊）。</div>
+      <div id="so-board"><div class="empty-hint">載入中...</div></div>
     </section>
 
     <section class="pmg-sub" id="pmg-sub-ver">
@@ -889,7 +927,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.42.0","b":94};
+const POS_VERSION_ = {"v":"1.49.2","b":106};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1137,7 +1175,7 @@ function loadRevenue() {
     apiGet({ action: 'todayRevenue', storeId: STORE_ID }).then(data => {
       if (data.status !== 'ok') return;
       document.getElementById('revenue-total').textContent = `$${data.total}`;
-      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單`;
+      document.getElementById('revenue-count').textContent = `今日 ${data.count} 筆已付款訂單（不含外送平台）`;
     });
     return;
   }
@@ -1156,6 +1194,20 @@ function loadRevenue() {
 }
 function revenueToday_() { const inp = document.getElementById('revenue-date'); if (inp) { inp.value = todayYmd_(); inp.dataset.auto = '1'; } loadRevenue(); }
 
+// 12-23 當日營收「📊 看報表」：PIN 過了才開 POS管理的報表，日期＝當日營收選的那天（沒填＝今天）；按 ← 或關掉直接回上下架管理
+let rptFromRev_ = false;
+function revenueOpenReport_() {
+  withPosPerm_('reportView', '查看報表', () => {
+    const inp = document.getElementById('revenue-date'), day = (inp && inp.value) || '';
+    openPosManageOverlay();
+    rptFromRev_ = true; rptOpened_ = true; rptTab_('sales');
+    // 報表會照上次按的快選重算日期 → 今天就選「今天」；別天先清掉快選再填那天，免得被蓋掉
+    const isToday = !day || day === todayYmd_();
+    document.querySelectorAll('#pmg-sub-report .rpt-presets button').forEach(b => b.classList.toggle('active', isToday && b.dataset.p === 'today'));
+    if (!isToday) { document.getElementById('rpt-from').value = day; document.getElementById('rpt-to').value = day; }
+    pmgOpen_('report');
+  });
+}
 function unlockRevenue_() { withPosPerm_('revenue', '查看營收', () => { revenueUnlocked_ = true; loadRevenue(); }); }
 
 // 12-19 (6c) 揪團的單：後端有帶 group（團主名字，可能空字串）才標；沒帶＝不是揪團單
@@ -1664,6 +1716,7 @@ function openPosManageOverlay() {
   document.getElementById('pos-manage-overlay').classList.add('open');
   loadRegisterLog();
   loadPosStaffForOpenSelect_();
+  if (!posOffline_()) soBoardLoad_();   // 12-22 知道這間店有沒有開取餐器（沒開＝那格灰色）
 }
 let rptVisited_ = false;   // 12-09 第二次健檢（盲審第 3 項）：這次打開 POS管理有看過報表
 function closePosManageOverlay() {
@@ -1671,9 +1724,10 @@ function closePosManageOverlay() {
   // 看過報表再關掉 POS管理：數字清掉、店長 PIN 的 5 分鐘免輸入也收回（原本只有「2 分鐘沒人碰」自動關才收回，店長自己按關閉的話夥伴 5 分鐘內點報表不用 PIN）
   if (rptVisited_) { rptVisited_ = false; rptClear_(); const m = document.getElementById('rpt-msg'); if (m) m.textContent = ''; posPermSession_ = null; }
   document.getElementById('pos-manage-overlay').classList.remove('open');
+  if (rptFromRev_) { rptFromRev_ = false; rptOpened_ = false; }   // 12-23 從當日營收進來的：下次從 POS管理開報表回到今天
 }
 // 10-10 分組按鈕格：name=null 回按鈕格首頁；子頁面左上 ← 回首頁，首頁 ← 關閉
-const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
+const PMG_TITLES_ = { open: '開帳', log: '開關帳記錄', ver: '資料版本', printer: '出單機設定', report: '報表', einv: '電子發票', aftercare: '售後服務', pagers: '取餐器' };   // 11-29 (9m) 售後服務   // 11-25 夥伴帳號說明拿掉（說明搬到開帳頁）
 let pmgCurrent_ = null;
 function pmgOpen_(name) {
   pmgCurrent_ = name;
@@ -1688,6 +1742,7 @@ function pmgOpen_(name) {
   if (name === 'report') { loadTabReport_(); rptIdleArm_(); } else rptIdleStop_();   // 12-09 健檢 B：報表 2 分鐘沒人碰自動關
   if (name === 'einv') loadPmgEinv_();
   if (name === 'aftercare') loadAftercare_();
+  if (name === 'pagers') { document.getElementById('so-board').innerHTML = '<div class="empty-hint">載入中...</div>'; soBoardLoad_(); }   // 12-22 先清掉舊號碼再讀，免得照舊號碼空錯人
 }
 // ---------- 11-29 (9m) 售後服務（規格 售後服務設計_2026-11-28.md）----------
 // 今天的門市售後名單：顧客、完整電話、怎麼點的、點了什麼；夥伴打完按結果（不用 PIN，記是誰按的）；
@@ -2288,7 +2343,7 @@ async function prnTest_() {
   prnRenderStatus_();
   alert(ok ? '測試單已送出，請看出單機有沒有印出來' : '測試單送出失敗：請確認出單機電源、紙捲、' + (prnCfg_() && prnCfg_().mode === 'net' ? '網路線與 IP' : '藍牙'));
 }
-function posManageBack_() { if (pmgCurrent_) pmgOpen_(null); else closePosManageOverlay(); }
+function posManageBack_() { if (pmgCurrent_ && !(rptFromRev_ && pmgCurrent_ === 'report')) pmgOpen_(null); else closePosManageOverlay(); }   // 12-23 從當日營收進報表：← 直接回上下架管理
 function escapeHtml_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // 今天開帳狀態(按鈕格最上方)：看開關帳記錄今天最新一筆；記錄要權限才看得到時不顯示細節
 function renderPmgToday_(logs) {
@@ -2329,7 +2384,7 @@ function loadPmgCfgStatus_() {
       <div class="pmg-kv">
         <div>菜單</div><div>${d.menuPublishedAt ? pmgFmtTime_(d.menuPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
         <div>優惠／會員相關</div><div>${d.promoPublishedAt ? pmgFmtTime_(d.promoPublishedAt) + ' 發布' : '今天起開始記錄，下次發布後顯示'}</div>
-        <div>這台平板</div><div>${mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
+        <div>這台平板</div><div>${posAnyStale_() ? '<span style="color:#a32d2d;">⚠️ ' + posStaleNames_() + '沒讀到最新的，空檔時會自動再試</span>' : mine === null ? '還在讀取中' : (same ? '✅ 已是最新版' : '<span style="color:#a32d2d;">⚠️ 還沒換新版，閒置 30 秒後會自動更新</span>')}</div>
         ${posVerText_() ? `<div>程式版本</div><div>${escapeHtml_(posVerText_())}</div>` : ''}
         ${posDeviceToken_() ? `<div>平板名字</div><div><span id="pmg-dev-label" style="color:var(--muted);">讀取中…</span> <button type="button" class="btn" style="padding:4px 12px;font-size:0.8rem;margin-left:6px;border:1px solid #bbb;background:#fff;" onclick="renamePosDevice_()">改名</button></div>` : ''}
       </div>
@@ -2811,28 +2866,63 @@ function applyPromoSettings_(data) {
   POINT_REDEMPTION_CATALOG = (data.pointGifts || []).filter(g => g.status !== '停用' && isPromoInPeriod_(promoByName_[g.voucherType])).map(g => ({ points: g.points, voucherType: g.voucherType }));
 }
 
-// 斷網/API異常時退回localStorage上次成功抓到的快取，比照loadMenuCmsData同一套寫法
-const PROMO_SETTINGS_CACHE_KEY = 'abao_pos_promo_settings_cache_v1';
-function loadPromoSettings() {
-  return apiGet({ action: 'promoSettings' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('promoSettings回傳格式異常');
-    applyPromoSettings_(resp);
-    try { localStorage.setItem(PROMO_SETTINGS_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('優惠券設定雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(PROMO_SETTINGS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        applyPromoSettings_(cached);
-        console.warn('已改用本地快取的優惠券設定(可能不是最新版本)');
-        return true;
-      }
-    } catch (e2) {}
-    console.error('優惠券設定完全無法取得(雲端+本地快取皆失敗)，優惠券/集點兌換功能將無法使用');
-    return false;
-  });
+// ---- 12-22 (31e-2) 菜單、優惠、飲品升級、會員分級：讀雲端，讀不到退回這台平板上次存的 ----
+//   每間店分開存（原本四間共用一份，換過店的平板會拿到別間店的菜單和價錢）；哪幾份不是最新記在 posStale_，
+//   畫面跳黃條、空檔時自動補讀（softRefreshPosConfig_）；不擋點餐和結帳（10-13 老闆定）
+const POS_CACHE_ = {
+  menu: { old: 'abao_pos_menu_cms_cache_v1', name: '菜單', q: { action: 'menuCmsData', pl: 1 }, apply: r => applyMenuCmsData_(r) },   // 11-23 pl=1：一起拿出單簡稱（斷網自己出單用）
+  promo: { old: 'abao_pos_promo_settings_cache_v1', name: '優惠', q: { action: 'promoSettings' }, apply: r => applyPromoSettings_(r) },
+  drink: { old: 'abao_pos_drink_upgrade_cache_v1', name: '飲品升級', q: { action: 'drinkUpgradeRules' }, apply: r => { DRINK_UPGRADE_RULES = r.rules.filter(x => x.status !== '停用'); } },
+  tiers: { old: 'abao_pos_member_tiers_cache_v1', name: '會員分級', q: { action: 'memberTierData' }, apply: r => { applyMemberTiers_(r); renderPosCart(); } },
+};
+const posStale_ = {}, posAt_ = {}, posSig_ = {};   // 不是最新的／現在用的這份是幾點讀的（0＝不知道）／內容（比對有沒有變）
+let posRetryAt_ = 0;   // 補讀失敗後，最快幾點再試
+function posAnyStale_() { return Object.keys(posStale_).length > 0; }
+function posSigOf_(r) { const { _t, _at, ...d } = r; return JSON.stringify(d); }
+// 舊的共用那份只有在「這台只開過這間店」時才拿來用（剛換新版就斷網也有菜單）；開過別間店＝不知道是誰的，不用
+function posOnlyThisStore_() {
+  const l = []; for (let i = 0; i < localStorage.length; i++) { const m = /^abao_(?:store_profile|pos_device)_(.+)$/.exec(localStorage.key(i) || ''); if (m) l.push(m[1]); }
+  return l.length > 0 && l.every(x => x === STORE_ID);
 }
+function posCacheRead_(k) {
+  try {
+    const c = JSON.parse(localStorage.getItem(POS_CACHE_[k].old + '_' + STORE_ID) || (posOnlyThisStore_() && localStorage.getItem(POS_CACHE_[k].old)) || 'null');
+    return c && c.status === 'ok' ? c : null;
+  } catch (e) { return null; }
+}
+function posFetch_(k) { return apiGet(POS_CACHE_[k].q).then(r => { if (!r || r.status !== 'ok') throw new Error(POS_CACHE_[k].name + '回傳格式異常'); return r; }); }
+function posUse_(k, r, at) {   // 套用一份；回傳內容有沒有變
+  const sig = posSigOf_(r), changed = posSig_[k] !== sig;
+  POS_CACHE_[k].apply(r);
+  posSig_[k] = sig; posAt_[k] = at;
+  return changed;
+}
+function posCommit_(k, r) {   // 雲端剛讀到的：套用、存起來、拿掉「不是最新」
+  const at = Date.now(), sig = posSigOf_(r), changed = posUse_(k, r, at);
+  try { localStorage.setItem(POS_CACHE_[k].old + '_' + STORE_ID, JSON.stringify({ ...JSON.parse(sig), _at: at })); } catch (e) {}
+  delete posStale_[k];
+  return changed;
+}
+function posLoad_(k) {
+  return posFetch_(k).then(r => { posCommit_(k, r); return true; }).catch(err => {
+    console.warn(POS_CACHE_[k].name + '雲端讀取失敗，改用平板存的', err);
+    posStale_[k] = true;
+    if (posSig_[k] !== undefined) return true;   // 開機後才失敗：照用現在這份
+    const c = posCacheRead_(k);
+    if (!c) { console.error(POS_CACHE_[k].name + '完全讀不到（雲端和平板都沒有）'); return false; }
+    try { posUse_(k, c, Number(c._at) || 0); return true; } catch (e) { return false; }
+  }).then(ok => { cfgBanner_(); return ok; });
+}
+function posAtText_(k) {   // 「12/22 14:05」；升級前存的沒有記時間＝空白
+  if (!posAt_[k]) return '';
+  const d = new Date(posAt_[k] + 8 * 3600000), p = n => String(n).padStart(2, '0');
+  return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+// 開機先問一次版本，資料讀完再問一次：中間剛好有人發布也補得到（不帶平板通行證，免得蓋掉這台的出單方式紀錄）
+const cfgBootVer_ = NEW_API_ ? netFetch_(ORDER_BACKEND_URL, { method: 'POST', cache: 'no-store', body: JSON.stringify({ action: 'cfgVersion', storeId: STORE_ID, appKey: APP_KEY, readVia: 'post' }) }, 20000)
+  .then(r => r.json()).then(d => d && d.status === 'ok' ? d.ver : null).catch(() => null) : Promise.resolve(null);
+
+function loadPromoSettings() { return posLoad_('promo'); }
 const promoSettingsReady = loadPromoSettings();
 const posPermissionsReady = loadPosPermissions();   // POS權限設定(2026-09-25)
 checkPosDevice_();   // 平板啟用(2026-09-29)
@@ -2840,51 +2930,16 @@ checkPosDevice_();   // 平板啟用(2026-09-29)
 // 飲品升級規則(2026-09-13新增)：來源分類→目標品項＋加價金額，取代原本店員自己輸入加價金額、
 // 品項不會真的換成目標飲品的舊做法(見applyDrinkUpgrade)
 let DRINK_UPGRADE_RULES = [];
-const DRINK_UPGRADE_CACHE_KEY = 'abao_pos_drink_upgrade_cache_v1';
-function loadDrinkUpgradeRules() {
-  return apiGet({ action: 'drinkUpgradeRules' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('drinkUpgradeRules回傳格式異常');
-    DRINK_UPGRADE_RULES = resp.rules.filter(r => r.status !== '停用');
-    try { localStorage.setItem(DRINK_UPGRADE_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('飲品升級規則雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(DRINK_UPGRADE_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        DRINK_UPGRADE_RULES = cached.rules.filter(r => r.status !== '停用');
-        return true;
-      }
-    } catch (e2) {}
-    DRINK_UPGRADE_RULES = [];
-    return false;
-  });
-}
+function loadDrinkUpgradeRules() { return posLoad_('drink'); }
 const drinkUpgradeRulesReady = loadDrinkUpgradeRules();
 
 // 會員等級(2026-09-25新增)：等級權益(滿額折/指定飲品買一送一)與點數倍率改讀後台「會員分級」，讀不到用本地快取
 let MEMBER_TIERS = [];
-const MEMBER_TIERS_CACHE_KEY = 'abao_pos_member_tiers_cache_v1';
 function applyMemberTiers_(resp) {
   MEMBER_TIERS = (resp.tiers || []).slice().sort((a, b) => a.order - b.order);
   MEMBER_TIERS.forEach(t => { MEMBER_TIER_MULTIPLIER[t.name] = t.multiplier || 1; });
 }
-function loadMemberTiers() {
-  return apiGet({ action: 'memberTierData' }).then(resp => {
-    if (!resp || resp.status !== 'ok') throw new Error('memberTierData回傳格式異常');
-    applyMemberTiers_(resp);
-    try { localStorage.setItem(MEMBER_TIERS_CACHE_KEY, JSON.stringify({ status: 'ok', tiers: resp.tiers })); } catch (e) {}
-    renderPosCart();
-    return true;
-  }).catch(err => {
-    console.warn('會員分級雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(MEMBER_TIERS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') { applyMemberTiers_(cached); return true; }
-    } catch (e2) {}
-    return false;
-  });
-}
+function loadMemberTiers() { return posLoad_('tiers'); }
 const memberTiersReady = loadMemberTiers();
 
 // 會員等級權益：跟後端computeTierPerks_同一套算法(改一邊要改另一邊)——
@@ -4110,8 +4165,7 @@ function comboOnlyGroupsFor(cat, itemName) {
 // COMBO_MAIN_SAUCE_MAP疊加邏輯——後端已經用這份疊加邏輯把每個品項的完整掛載清單算好存進ITEM_GROUPS_MAP，
 // 前端只要查表，不用再重算。combo_drink(套餐飲料)原本用buildComboDrinkOptions()即時算「飲料原價-25」，
 // 老闆定案改成雲端維護的固定清單，讀回來後在rebuildDrinkComboDerivedData_()裡重建COMBO_DRINK_PRICES。
-// 斷網/API異常時退回localStorage上次成功抓到的快取，避免整個POS功能打不開；兩者都失敗才是真的沒有菜單資料。
-const MENU_CMS_CACHE_KEY = 'abao_pos_menu_cms_cache_v1';
+// 斷網／讀不到時退回平板上次存的（見上面 POS_CACHE_）；兩者都沒有才是真的沒有菜單資料。
 let ITEM_GROUPS_MAP = {};
 let ITEM_MAX_SELECT_MAP = {};
 let POS_SINGLE_CATS_ = [], POS_DRINK_CATS_ = [];   // 12-09 SQL 86：平板「單品」「飲品」大標籤底下的分類
@@ -4180,26 +4234,7 @@ function applyMenuCmsData_(data) {
   rebuildDrinkComboDerivedData_();
 }
 
-function loadMenuCmsData() {
-  return apiGet({ action: 'menuCmsData', pl: 1 }).then(resp => {   // 11-23 pl=1：一起拿出單簡稱（斷網自己出單用）
-    if (!resp || resp.status !== 'ok') throw new Error('menuCmsData回傳格式異常');
-    applyMenuCmsData_(resp);
-    try { localStorage.setItem(MENU_CMS_CACHE_KEY, JSON.stringify(resp)); } catch (e) {}
-    return true;
-  }).catch(err => {
-    console.warn('菜單資料雲端讀取失敗，嘗試改用本地快取', err);
-    try {
-      const cached = JSON.parse(localStorage.getItem(MENU_CMS_CACHE_KEY) || 'null');
-      if (cached && cached.status === 'ok') {
-        applyMenuCmsData_(cached);
-        console.warn('已改用本地快取的菜單資料(可能不是最新版本)');
-        return true;
-      }
-    } catch (e2) {}
-    console.error('菜單資料完全無法取得(雲端+本地快取皆失敗)，POS功能菜單將無法顯示');
-    return false;
-  });
-}
+function loadMenuCmsData() { return posLoad_('menu'); }
 
 // 頁面一載入就先發起抓取，不等進畫面才要（等網路會太慢）
 const menuCmsDataReady = loadMenuCmsData();
@@ -4408,7 +4443,6 @@ function openPosLocalItemStatusManager() {
   loadRevenue();
   loadOrders();
   loadStuckPaymentOrders();
-  soBoardLoad_();   // 12-22 (31d)
 }
 function closePosLocalItemStatusManager() {
   document.getElementById('pos-item-status-overlay').classList.remove('open');
@@ -4493,6 +4527,16 @@ function renderPosMenu() {
   discountBtn.onclick = () => goToPosDiscountCategory();
   topBox.appendChild(discountBtn);
   const cats = Object.keys(CATALOG);
+  const noMenu = !!posStale_.menu && !Object.keys(CATALOG_ALL_ || {}).length;   // 12-22 (31e-2)
+  if (noMenu) {
+    const again = document.createElement('button');
+    again.id = 'pos-cat-btn-retry';
+    again.className = 'pos-cat-btn';
+    again.style.cssText = 'background:#fff3cd;color:#7a5300;font-weight:700;';
+    again.textContent = '⚠ 菜單讀不到，按這裡重試';
+    again.onclick = applyCfgUpdateNow_;
+    catCol.appendChild(again);
+  }
   if (grouped) {
     ['single', 'drink'].forEach(g => {
       const first = cats.findIndex(c => posCatGroupOf_(c) === g);
@@ -4537,6 +4581,7 @@ function renderPosMenu() {
   posManageBtn.onclick = openPosManageOverlay;
   catCol.appendChild(posManageBtn);
   if (cats.length) goToPosCategory(0);
+  else if (noMenu) document.getElementById('pos-col-items').innerHTML = '<div class="empty-hint" style="font-size:1rem;line-height:1.8;color:#7a5300;">⚠ 菜單讀不到<br>請按左邊的「重試」。<br>還是不行，請先手寫單並聯絡店長。</div>';
   setPosStep('categories'); // 手機直向初始畫面固定停在分類清單，不要一開始就跳到品項
 }
 
@@ -6174,47 +6219,80 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
 // 不重開整頁(出單模組 iframe 不動：重開會中斷印單、提示音要再點畫面才會響)。不是閒置就出黃色提示，等閒置再自動做
 // ---------------------------------------------------------------
 const CFG_POLL_MS = 60000, CFG_IDLE_MS = 30000;
-let cfgBaseVer = null, cfgPendingVer = null, cfgRefreshing = false, cfgLastTouch = Date.now();
+let cfgBaseVer = null, cfgPendingVer = null, cfgSeenVer_ = null, cfgRefreshing = false, cfgLastTouch = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { cfgLastTouch = Date.now(); }, true));
 // 閒置＝目前訂單是空的、沒開任何視窗(客製化/結帳/PIN/上下架管理…)、30 秒沒人碰畫面
 function posIsIdle_() {
   if (posCart.length || currentPosModal || document.querySelector('.pos-overlay.open')) return false;
   const shown = id => { const el = document.getElementById(id); return !!el && el.style.display !== 'none' && el.offsetParent !== null; };
   if (shown('pos-checkout-panel') || shown('pos-confirm-panel')) return false;
+  // 12-22 (31e-2) 快速出單的金額打到一半（10 分鐘內）不算閒置：重畫會把它清掉
+  if (Date.now() - cfgLastTouch < 600000 && [...document.querySelectorAll('#pos-col-items input[type=number], #pos-col-items input[type=text], #pos-col-items input[type=tel]')].some(i => i.value && i.offsetParent !== null)) return false;
   return Date.now() - cfgLastTouch >= CFG_IDLE_MS;
 }
-function softRefreshPosConfig_() {
+function posStaleNames_() { return Object.keys(POS_CACHE_).filter(k => posStale_[k]).map(k => POS_CACHE_[k].name).join('、'); }
+// 黃條：有新版等空檔換／有哪一份不是最新的。斷網時紅條已經在講，不疊
+function cfgBanner_() {
+  const b = document.getElementById('cfg-update-banner'), stale = posAnyStale_();
+  if (posOffline_()) { b.style.display = 'none'; offlineRender_(); return; }
+  if (!stale) { b.textContent = '📢 菜單／優惠有更新：這筆結完會自動更新（或按這裡立即更新）'; if (!cfgPendingVer) b.style.display = 'none'; return; }
+  const k = Object.keys(POS_CACHE_).find(x => posStale_[x]), at = posAtText_(k);
+  b.textContent = cfgRefreshing ? '⏳ 正在重新讀取…'
+    : posSig_[k] === undefined ? '⚠ ' + posStaleNames_() + '讀不到：空檔時會自動再試，或按這裡馬上再試'
+    : '⚠ ' + posStaleNames_() + '沒讀到最新的，現在用' + (at ? ' ' + at + ' ' : '這台平板之前') + '存的，' + (posStale_.menu ? '價錢' : '折扣') + '可能不對。空檔時會自動再試，或按這裡馬上再試';
+  b.style.display = 'block';
+}
+// 換上新的：發布了新版＝菜單、優惠、飲品升級全讀；沒有新版＝只補讀不是最新的那幾份。
+// force＝有人按黃條；不然讀回來時已經有人在點單就先不換，下次空檔再讀（正在點的那張不打斷）
+function softRefreshPosConfig_(force) {
   cfgRefreshing = true;
-  const ver = cfgPendingVer;
-  return Promise.all([loadMenuCmsData(), loadPromoSettings(), loadDrinkUpgradeRules()]).then(() => loadPosItemStatus()).then(() => {
-    document.getElementById('pos-col-categories').innerHTML = '';
-    renderPosMenu();
-    cfgBaseVer = ver;
-    if (cfgPendingVer === ver) { cfgPendingVer = null; document.getElementById('cfg-update-banner').style.display = 'none'; }   // 更新途中又發布了新版：留著待更新，下一輪再做
+  cfgBanner_();
+  const pub = cfgPendingVer !== null, ver = pub ? cfgPendingVer : cfgSeenVer_;
+  const keys = Object.keys(POS_CACHE_).filter(k => posStale_[k] || (pub && k !== 'tiers'));
+  return Promise.all([loadPosItemStatus()].concat(keys.map(k => posFetch_(k).then(r => ({ k, r }), () => ({ k }))))).then(([, ...list]) => {
+    if (!force && !posIsIdle_()) return;
+    let changed = false, bad = false;
+    list.forEach(x => {
+      try { if (!x.r) throw 0; if (posCommit_(x.k, x.r)) changed = true; } catch (e) { posStale_[x.k] = true; bad = true; }
+    });
+    if (bad) posRetryAt_ = Date.now() + 60000 + Math.random() * 10000;
+    if (changed || (pub && !bad)) {
+      document.getElementById('pos-col-categories').innerHTML = '';
+      renderPosMenu();
+    }
+    if (bad) { if (force) alert('還是讀不到' + posStaleNames_() + '。\n\n先照現在的畫面點餐，空檔時會自動再試。'); return; }
+    if (ver !== null) cfgBaseVer = ver;
+    else checkCfgVersion_();   // 斷網開機後才連上：還沒問過版本，換完馬上問
+    if (cfgPendingVer === ver) cfgPendingVer = null;   // 更新途中又發布了新版：留著待更新，下一輪再做
     const toast = document.getElementById('cfg-update-toast');
     toast.style.display = 'block';
     setTimeout(() => { toast.style.display = 'none'; }, 5000);
-  }).catch(err => console.warn('背景更新菜單/優惠失敗，下次再試', err)).finally(() => { cfgRefreshing = false; });
+  }).catch(err => { posRetryAt_ = Date.now() + 60000; console.warn('背景更新菜單/優惠失敗，下次再試', err); }).finally(() => { cfgRefreshing = false; cfgBanner_(); });
 }
 function applyCfgUpdateNow_() {
-  if (!cfgPendingVer || cfgRefreshing) return;
-  if ((posCart.length || currentPosModal) && !confirm('現在更新菜單／優惠？\n\n・目前訂單裡的品項會保留\n・正在設定的品項(還沒加入訂單)要重選')) return;
-  softRefreshPosConfig_();
+  if ((!cfgPendingVer && !posAnyStale_()) || cfgRefreshing) return;
+  if ((posCart.length || currentPosModal) && !confirm('現在更新菜單／優惠？\n\n・目前訂單裡的品項會保留，價錢不會變\n・正在設定的品項(還沒加入訂單)要重選' + (posStale_.tiers ? '\n・會員折扣會照最新的重算' : ''))) return;
+  softRefreshPosConfig_(true);
 }
+// 回報後台「這台用哪一版」：有哪一份不是最新的就回報 stale（送空白會被後端記成最新）
+function cfgMyVer_() { return posAnyStale_() ? 'stale' : cfgBaseVer === null ? '' : cfgBaseVer; }
 function checkCfgVersion_() {
-  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
+  apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).then(d => {   // pm：出單方式(10-13，後台「門市平板（出單方式）」看)   // myVer：讓後台「資料版本」看得到這台讀到哪一版(10-10)
     if (!d || d.status !== 'ok') return;
-    if (cfgBaseVer === null) { cfgBaseVer = d.ver; return; }   // 開機後第一次查：當作目前版本
+    cfgSeenVer_ = d.ver;
+    if (cfgBaseVer === null) { if (!posAnyStale_()) cfgBaseVer = d.ver; return; }   // 開機時沒問到版本：當作目前版本
     if (d.ver !== cfgBaseVer) cfgPendingVer = d.ver;
   }).catch(() => {}).finally(tryApplyCfgUpdate_);
 }
 function tryApplyCfgUpdate_() {
-  if (!cfgPendingVer || cfgRefreshing) return;
-  if (posIsIdle_()) softRefreshPosConfig_();
+  if (cfgRefreshing) return;
+  cfgBanner_();
+  if ((!cfgPendingVer && !posAnyStale_()) || posOffline_()) return;
+  if (posIsIdle_()) { if (Date.now() >= posRetryAt_) softRefreshPosConfig_(); }
   else document.getElementById('cfg-update-banner').style.display = 'block';
 }
 // 開機時跟菜單一起抓的版本號當基準；之後每 60 秒查新版，有待更新時每 10 秒看一次是不是閒置了
-Promise.all([menuCmsDataReady, promoSettingsReady, drinkUpgradeRulesReady]).then(checkCfgVersion_);
+Promise.all([cfgBootVer_, menuCmsDataReady, promoSettingsReady, drinkUpgradeRulesReady, memberTiersReady]).then(([v]) => { if (cfgBaseVer === null && !posAnyStale_()) cfgBaseVer = v; checkCfgVersion_(); });
 setInterval(checkCfgVersion_, CFG_POLL_MS);
 setInterval(tryApplyCfgUpdate_, 10000);
 // 11-27 模擬日老闆發現：後台（或別台平板）改上下架、本日售完，這台不會自己知道——原本只在開機、打開「上下架管理」、
@@ -6296,6 +6374,9 @@ function ocRender_() {
 // ---------- 11-20 (9g) 線上單太久沒確認：全螢幕提醒 ----------
 // 時間由後端算好（alertAt）：現在下的單 下單後 10 分鐘；預訂單 取餐前 15 分鐘。購物車有東西／結帳中先不跳，結束回到點餐畫面才跳
 let ocNotify_ = { tabletAlert: true, voidPhone: true }, ocSrvOffset_ = 0, ocSnoozeUntil_ = 0, ocAlertKey_ = '';
+// 12-23 培英確認接單一直失敗、夥伴不知道怎麼辦：系統出錯或斷網沒接成功的單，紅色畫面那張卡片多一段「怎麼辦」；已退款／作廢的單不顯示（不該叫人先做）
+const ocFailed_ = new Set();
+function ocFailShow_(orderId) { ocFailed_.add(orderId); document.querySelectorAll('[data-ocfail]').forEach(el => { if (el.dataset.ocfail === orderId) el.style.display = 'block'; }); }
 function ocAlertDue_() {
   if (ocNotify_.tabletAlert === false) return [];
   const now = Date.now() + ocSrvOffset_;
@@ -6327,6 +6408,7 @@ function ocAlertCheck_() {
         <div style="font-size:0.9rem;color:#666;margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・$${o.total}　${escapeHtml_(o.payText || '')}</div>
         <div style="font-size:0.95rem;line-height:1.5;margin-bottom:10px">${items}</div>
         <button type="button" class="btn btn-primary" style="width:100%;font-size:1.15rem;padding:14px" onclick="ocConfirm_('${escapeHtml_(o.orderId)}', this)">✅ 確認接單並出單</button>
+        <div data-ocfail="${escapeHtml_(o.orderId)}" style="display:${ocFailed_.has(o.orderId) ? 'block' : 'none'};background:#fcebeb;color:#791f1f;border-radius:8px;padding:10px 12px;margin-top:10px;line-height:1.6"><b>還沒接成功，請再按一次。</b><br>還是不行：按下面「先關掉」，點上方紅條看完整餐點先做，並通知店長。之後印出這張單，不用重做。</div>
       </div>`;
     }).join('');
   }
@@ -6383,13 +6465,14 @@ function closeOnlineConfirm_() { document.getElementById('oc-overlay').classList
 function ocConfirm_(orderId, btn) {
   btn.disabled = true; btn.textContent = '確認中…';
   apiPost({ action: 'confirmOnlineOrder', orderId, storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok') { alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
+    if (!d || d.status !== 'ok') { if (!d || d.code === 'db' || d.code === 'internal') ocFailShow_(orderId); alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
     const so = ocOrders_.find(o => o.orderId === orderId);   // 12-22 (31a)(31d) 門市點餐：派到的號碼、放進 🍳 等顧客取餐
     if (so && so.storeOrder) { const pg = d.pagerNo || so.pagerNo; if (pg) soPagerRemember_(orderId, pg); waitPickAdd_(orderId); if (d.pagerNo && !so.pagerNo) posToast_('🔔 派到 ' + d.pagerNo + ' 號取餐器，請交給顧客', 8000); }
+    ocFailed_.delete(orderId);
     ocOrders_ = ocOrders_.filter(o => o.orderId !== orderId);
     ocRender_();
     if (!ocOrders_.length) closeOnlineConfirm_();
-  }).catch(() => { alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
+  }).catch(() => { ocFailShow_(orderId); alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
 }
 ocLoad_();
 setInterval(ocLoad_, OC_POLL_MS_);
@@ -6475,7 +6558,7 @@ function soCollect_(orderId, amount) {
       waitPickAdd_(orderId);
       posToast_('✅ ' + orderId.slice(-4) + ' 已收款，出單中' + (d.pagerNo ? '・取餐器 ' + d.pagerNo + ' 號交給顧客' : ''), 8000);
       loadRevenue();
-      if (document.getElementById('pos-item-status-overlay').classList.contains('open')) { loadOrders(); soBoardLoad_(); }
+      if (document.getElementById('pos-item-status-overlay').classList.contains('open')) loadOrders();
     }).catch(() => alert('網路異常，收款結果不確定：請重新打開「門市點餐・等付款」看這張還在不在'));
     if (o.dineMode === '內用') soPickPager_('「' + orderId.slice(-4) + '」內用：給哪一顆取餐器？', go); else go(null);
   }), { einv: true });
@@ -6509,7 +6592,7 @@ function soAfterPosCheckout_(orderId, pickupDate) {
     if (!no) return;
     const by = (posPermSession_ && Date.now() < posPermSession_.until && posPermSession_.name) || '';
     apiPost({ action: 'pagerTake', orderId, pagerNo: no, staffName: by, storeId: STORE_ID }).then(d => {
-      if (!d || d.status !== 'ok') { alert((d && d.message) || '取餐器號碼沒記到，請到「上下架管理 → 🔔 取餐器」看'); return; }
+      if (!d || d.status !== 'ok') { alert((d && d.message) || '取餐器號碼沒記到，請到「POS管理 → 🔔 取餐器」看'); return; }
       soPagerRemember_(orderId, d.pagerNo || no); waitPickAdd_(orderId);
       posToast_('🔔 取餐器 ' + (d.pagerNo || no) + ' 號交給顧客', 6000);
     }).catch(() => alert('網路異常，取餐器號碼沒記到'));
@@ -6524,13 +6607,15 @@ function soPagerSync_(orders) {
   const old = soLs_(SO_PAGER_KEY_) || {};
   if (JSON.stringify(old) !== JSON.stringify(m)) { soLs_(SO_PAGER_KEY_, m); renderWaitPickBar_(); }
 }
-// 上下架管理「🔔 取餐器」
+// POS管理「🔔 取餐器」（12-22 老闆：從上下架管理搬過來，跟後台同位置）
 function soBoardLoad_() {
-  const sec = document.getElementById('so-board-sec'), box = document.getElementById('so-board');
-  if (!sec || !box) return;
+  const tile = document.getElementById('pmg-pager-tile'), box = document.getElementById('so-board');
+  if (!tile || !box) return;
+  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">斷網中，看不到取餐器。結帳時會自動略過選號，請口頭或手寫號碼。</div>'; return; }
   apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok' || !d.on) { sec.style.display = 'none'; return; }
-    sec.style.display = '';
+    if (!d || d.status !== 'ok') throw new Error((d && d.message) || '');
+    tile.disabled = !d.on; document.getElementById('pmg-pager-soon').style.display = d.on ? 'none' : '';
+    if (!d.on) { box.innerHTML = '<div class="empty-hint">這間店還沒開取餐器，要用請老闆到後台打開</div>'; return; }
     box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;">${(d.units || []).map(u => `
       <div class="so-unit${u.off ? ' off' : u.orderNo ? ' use' : ''}" data-no="${u.no}" data-use="${u.orderNo ? 1 : 0}">
         <div style="font-size:1.3rem;font-weight:800;">${u.no}</div>
@@ -6543,7 +6628,7 @@ function soBoardLoad_() {
       el.addEventListener('pointerdown', () => { tm = setTimeout(() => soRelease_(Number(el.dataset.no)), 700); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
     });
-  }).catch(() => {});
+  }).catch(e => { box.innerHTML = '<div class="empty-hint">讀不到取餐器' + (e && e.message && !(e instanceof TypeError) && e.name !== 'AbortError' ? '：' + escapeHtml_(e.message) : '') + '，請按「重新整理」</div>'; });
 }
 function soUnitSet_(no, off) {
   apiPost({ action: 'pagerUnitSet', pagerNo: no, off, staffName: (posPermSession_ && posPermSession_.name) || '', storeId: STORE_ID }).then(d => {
@@ -6577,7 +6662,7 @@ function soRedoSync_() {
     }
   }).catch(() => {}).finally(() => { soRedoBusy_ = false; if ((soLs_(SO_REDO_KEY_) || []).length) setTimeout(soRedoSync_, 2000); });
 }
-soLoad_();
+setTimeout(soLoad_, 0);   // 12-22 修：要等整段程式跑完再叫（soLoad_ 會問有沒有斷網，netOffline_ 在很後面才宣告；直接叫的話已啟用的平板一開機就停在這裡，之後全部變「網路異常」）
 setInterval(soLoad_, OC_POLL_MS_);
 // ---------------------------------------------------------------
 // 10-22 LINE Pay 門市反掃(規格 LINEPay門市反掃設計_2026-10-22.md)：掃碼視窗、收款未完成紅條／清單。
@@ -7634,7 +7719,7 @@ function netEval_() {
   if (!off) setTimeout(offlineSync_, 0);
 }
 // 成功/失敗由 apiGet 記；帶跟 checkCfgVersion_ 一樣的版本／出單方式，後台「資料版本」才不會被這個探測蓋成錯的
-function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgBaseVer === null ? '' : cfgBaseVer, pm: prnReport_() + posVerTail_() }).catch(() => {}); }
+function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).catch(() => {}); }
 window.addEventListener('offline', netEval_);
 window.addEventListener('online', netProbe_);
 setInterval(() => { if (netOffline_ || netFails_) netProbe_(); else netEval_(); }, NET_PROBE_MS_);
@@ -7873,7 +7958,7 @@ function offlineRender_() {
   const pend = offlinePending_().length, fail = offlineFailed_();
   if (netOffline_) {
     b.style.background = '#b71c1c';
-    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + '｜平板請保持連店裡 Wi-Fi';
+    b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + (typeof posStale_ === 'object' && posStale_.menu && posAtText_('menu') ? '｜菜單是 ' + posAtText_('menu') + ' 存的' : '') + '｜平板請保持連店裡 Wi-Fi';
   } else if (pend) {
     b.style.background = '#e65100';
     b.textContent = `⏳ 網路已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
@@ -7909,6 +7994,7 @@ offlineRender_();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('pos_offline_sw.js').catch(err => console.warn('離線快取登記失敗(不影響收銀，只是斷網重開會打不開)', err)); });
 }
+window.__bootOk = true;   // 12-23 (31e-4) 一定要是最後一行：最上面那段小程式看這個決定要不要蓋「收銀頁沒有開好」的紅畫面
 </script>
 </body>
 </html>
