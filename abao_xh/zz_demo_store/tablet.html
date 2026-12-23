@@ -67,7 +67,7 @@
   .pos-col-title { font-size:0.85rem; font-weight:600; color:var(--muted); margin:10px 0 6px; }
   .pos-col-categories { width:130px; flex:none; background:#faf6f1; border-right:1px solid var(--border); padding:6px; }
   .pos-cat-btn { display:block; width:100%; text-align:left; border:none; background:none; padding:10px 8px; font-size:0.83rem; border-radius:8px; cursor:pointer; margin-bottom:2px; color:#333; }
-  .pos-cat-btn.active { background:var(--brand); color:#fff; font-weight:600; }
+  .pos-cat-btn.active { background:var(--brand); color:#fff !important; font-weight:600; }   /* 12-23 「優惠」「快速出單」的字直接寫成橘色，選到時橘底橘字看不到 → 一律白字 */
   /* 12-09 SQL 86 單品／飲品大標籤：左上凍結（上下架管理、優惠券）、大標籤、中間凍結的分類小標籤（跟左上同一條線起頭） */
   .pos-cat-frozen { position:sticky; top:-6px; z-index:3; background:#faf6f1; margin:-6px -6px 6px; padding:6px 6px 4px; border-bottom:1px solid var(--border); }
   .pos-cat-big { text-align:center; font-size:1rem; font-weight:700; border:1px solid var(--border) !important; background:#fff; padding:12px 6px; margin-bottom:6px; }
@@ -343,7 +343,8 @@
     <div style="font-size:1.7rem;font-weight:800;margin-bottom:6px">⚠️ 線上訂單還沒確認接單</div>
     <div style="font-size:1rem;line-height:1.6;margin-bottom:14px">顧客已經付款在等。請按「確認接單並出單」，出單機會馬上印出來。</div>
     <div id="oc-alert-list"></div>
-    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:none;border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:8px;padding:8px 14px;font-size:0.9rem">做不出來、要退款 → 先關 3 分鐘（到「訂單退款」退款並打電話給顧客）</button></div>
+    <div style="text-align:center;margin-top:10px"><button type="button" onclick="ocAlertSnooze_()" style="background:#fff;border:none;color:#791f1f;border-radius:8px;padding:10px 22px;line-height:1.5"><span style="display:block;font-size:1.05rem;font-weight:700">先關掉，3 分鐘後再提醒</span><span style="display:block;font-size:0.85rem">不會退款，也不會取消訂單</span></button>
+      <div style="font-size:0.9rem;margin-top:10px">要退款：關掉後到「訂單退款」（要店長 PIN），再打電話給顧客</div></div>
   </div>
 </div>
 <!-- 離線收銀(10-13)：斷網紅條／補傳中／上傳失敗 -->
@@ -928,7 +929,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.48.0","b":103};
+const POS_VERSION_ = {"v":"1.49.2","b":106};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -6375,6 +6376,9 @@ function ocRender_() {
 // ---------- 11-20 (9g) 線上單太久沒確認：全螢幕提醒 ----------
 // 時間由後端算好（alertAt）：現在下的單 下單後 10 分鐘；預訂單 取餐前 15 分鐘。購物車有東西／結帳中先不跳，結束回到點餐畫面才跳
 let ocNotify_ = { tabletAlert: true, voidPhone: true }, ocSrvOffset_ = 0, ocSnoozeUntil_ = 0, ocAlertKey_ = '';
+// 12-23 培英確認接單一直失敗、夥伴不知道怎麼辦：系統出錯或斷網沒接成功的單，紅色畫面那張卡片多一段「怎麼辦」；已退款／作廢的單不顯示（不該叫人先做）
+const ocFailed_ = new Set();
+function ocFailShow_(orderId) { ocFailed_.add(orderId); document.querySelectorAll('[data-ocfail]').forEach(el => { if (el.dataset.ocfail === orderId) el.style.display = 'block'; }); }
 function ocAlertDue_() {
   if (ocNotify_.tabletAlert === false) return [];
   const now = Date.now() + ocSrvOffset_;
@@ -6406,6 +6410,7 @@ function ocAlertCheck_() {
         <div style="font-size:0.9rem;color:#666;margin:2px 0 6px">${escapeHtml_(o.orderId)}・${escapeHtml_(o.name || '（未填姓名）')}・$${o.total}　${escapeHtml_(o.payText || '')}</div>
         <div style="font-size:0.95rem;line-height:1.5;margin-bottom:10px">${items}</div>
         <button type="button" class="btn btn-primary" style="width:100%;font-size:1.15rem;padding:14px" onclick="ocConfirm_('${escapeHtml_(o.orderId)}', this)">✅ 確認接單並出單</button>
+        <div data-ocfail="${escapeHtml_(o.orderId)}" style="display:${ocFailed_.has(o.orderId) ? 'block' : 'none'};background:#fcebeb;color:#791f1f;border-radius:8px;padding:10px 12px;margin-top:10px;line-height:1.6"><b>還沒接成功，請再按一次。</b><br>還是不行：按下面「先關掉」，點上方紅條看完整餐點先做，並通知店長。之後印出這張單，不用重做。</div>
       </div>`;
     }).join('');
   }
@@ -6462,13 +6467,14 @@ function closeOnlineConfirm_() { document.getElementById('oc-overlay').classList
 function ocConfirm_(orderId, btn) {
   btn.disabled = true; btn.textContent = '確認中…';
   apiPost({ action: 'confirmOnlineOrder', orderId, storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok') { alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
+    if (!d || d.status !== 'ok') { if (!d || d.code === 'db' || d.code === 'internal') ocFailShow_(orderId); alert((d && d.message) || '確認失敗，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; return; }
     const so = ocOrders_.find(o => o.orderId === orderId);   // 12-22 (31a)(31d) 門市點餐：派到的號碼、放進 🍳 等顧客取餐
     if (so && so.storeOrder) { const pg = d.pagerNo || so.pagerNo; if (pg) soPagerRemember_(orderId, pg); waitPickAdd_(orderId); if (d.pagerNo && !so.pagerNo) posToast_('🔔 派到 ' + d.pagerNo + ' 號取餐器，請交給顧客', 8000); }
+    ocFailed_.delete(orderId);
     ocOrders_ = ocOrders_.filter(o => o.orderId !== orderId);
     ocRender_();
     if (!ocOrders_.length) closeOnlineConfirm_();
-  }).catch(() => { alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
+  }).catch(() => { ocFailShow_(orderId); alert('網路異常，請再按一次'); btn.disabled = false; btn.textContent = '✅ 確認接單並出單'; });
 }
 ocLoad_();
 setInterval(ocLoad_, OC_POLL_MS_);
