@@ -1596,22 +1596,46 @@ async function initLineLogin_() {
 let cwTimer_ = null;
 const CW_TEXT_DEFAULT_ = '店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。';
 function stopConfirmWatch_() { if (cwTimer_) { clearInterval(cwTimer_); cwTimer_ = null; } }
+// 12-23 (35b) 門市點餐到櫃台付款：還沒收款不能寫「已確認接單」；夥伴收款（狀態離開待收款）才換成「已收到付款」。
+//   店裡斷網改用離線結帳時原單也會作廢（顧客其實付過錢，前端分不出來）→ 作廢的句子要中性；自動作廢要 30 分多一點，所以看 35 分鐘
+var cwCounter_ = false;
+const SO_PAY_TIP_ = '🧾 請到櫃台付款，付款後才會開始準備', SO_PAY_NOTE_ = '（到櫃台付款：請到櫃台付款，30 分鐘內沒付款會自動取消）', CONFIRM_MSG_DEFAULT_ = '付款已完成，取餐時請出示此訂單編號或本畫面。';
+function soConfirmDone_(msg, note) {
+  const m = document.getElementById('confirm-msg'), n = document.getElementById('order-summary');
+  if (m) m.textContent = msg;
+  if (n) n.textContent = n.textContent.split(SO_PAY_NOTE_).join(note);
+}
 function startConfirmWatch_() {
   stopConfirmWatch_();
+  const counter = cwCounter_; cwCounter_ = false;
   const tip = document.getElementById('confirm-wait-tip');
   const id = String((document.getElementById('order-no') || {}).textContent || '').trim();
   const setTip = (text, color) => { if (tip) { tip.textContent = text; tip.style.color = color; } };
-  if (!tip || !id || !lineSession_) { setTip(CW_TEXT_DEFAULT_, '#a3620a'); return; }
-  setTip('⏳ 等待店家確認接單…（確認後這裡會自動更新，不用重新整理）', '#a3620a');
+  const def = counter ? SO_PAY_TIP_ : CW_TEXT_DEFAULT_;
+  if (!tip || !id || !lineSession_) { setTip(def, '#a3620a'); return; }
+  setTip(counter ? SO_PAY_TIP_ : '⏳ 等待店家確認接單…（確認後這裡會自動更新，不用重新整理）', '#a3620a');
   const started = Date.now();
   const tick = () => {
     const view = document.getElementById('confirm-view');
-    if (!view || view.style.display === 'none' || Date.now() - started > 30 * 60000) { stopConfirmWatch_(); return; }
+    if (!view || view.style.display === 'none') { stopConfirmWatch_(); return; }
+    if (Date.now() - started > (counter ? 35 : 30) * 60000) { stopConfirmWatch_(); if (counter) setTip('這張單的狀態請看「我的訂單」，或問櫃台夥伴。', '#a3620a'); return; }
     apiPost_({ action: 'myOrders', storeId: STORE_ID, light: 1 }).then(d => {
       if (!d || d.status !== 'ok') return;
-      if (d.liveUpdate === false) { stopConfirmWatch_(); setTip(CW_TEXT_DEFAULT_, '#a3620a'); return; }
+      if (d.liveUpdate === false) { stopConfirmWatch_(); setTip(def, '#a3620a'); return; }
       const o = (d.orders || []).find(x => x.orderId === id);
       if (!o) return;
+      if (counter) {
+        if (o.status === '待收款' || o.status === '待付款') return;
+        stopConfirmWatch_(); myOrdersAt_ = 0;
+        if (o.status === '已退款' || o.status === '已作廢' || o.status === '退款處理中') {
+          soConfirmDone_('這張單已結束。', '（這張單已結束）');
+          setTip('已經在櫃台付過款請放心；有問題請問櫃台夥伴。', '#a3620a');
+        } else {
+          soConfirmDone_('付款完成，餐點做好會叫號。', '（已在櫃台付款）');
+          setTip('✅ 已收到付款，開始準備您的餐點！', '#2e7d32');
+        }
+        return;
+      }
       if (o.status === '已退款' || o.status === '已作廢' || o.status === '退款處理中') {
         stopConfirmWatch_(); myOrdersAt_ = 0; setTip('這張訂單已取消，詳情請看「我的訂單」或來電門市。', '#c62828');
       } else if (!o.waitConfirm && o.status !== '待付款') {
@@ -1619,8 +1643,8 @@ function startConfirmWatch_() {
       }
     }).catch(() => {});
   };
+  cwTimer_ = setInterval(tick, counter ? 15000 : 10000);
   tick();
-  cwTimer_ = setInterval(tick, 10000);
 }
 function showFriendPromo_() {
   startConfirmWatch_();   // 11-20 (9g)：兩個顯示訂單完成的地方都會叫這裡
@@ -2287,7 +2311,7 @@ function einvOnlinePayload_() {
   try { localStorage.setItem('abao_einv_' + STORE_ID, JSON.stringify({ type: t, value: v })); } catch (e) {}
   return { invoiceType: t, invoiceNo: v };
 }
-document.addEventListener('DOMContentLoaded', () => { const s = document.getElementById('checkout-payment-method'); if (s) s.addEventListener('change', einvOnlineRefresh_); });
+document.addEventListener('DOMContentLoaded', () => { const s = document.getElementById('checkout-payment-method'); if (s) { s.addEventListener('change', einvOnlineRefresh_); s.addEventListener('change', slidePayText_); } });
 // 付款方式選單：只有「取餐付款」或「LINE Pay」有開才出現(只剩信用卡就不用選)；12-19 (30p) 揪團(請客)結帳也能選 LINE Pay
 function payMethodSelectRefresh_() {
   try { setTimeout(einvOnlineRefresh_, 0); } catch (e) {}   // 11-20 (3e) 發票選項跟著付款方式
@@ -2309,7 +2333,7 @@ function payMethodSelectRefresh_() {
   const show = PAY_AT_PICKUP_ENABLED || lpOn;
   label.style.display = show ? 'block' : 'none';
   select.style.display = show ? 'block' : 'none';
-  if (STORE_MODE_) soRenderPager_();   // 12-22 (31d) 付款方式變了：取餐器那塊跟著出現／不出現
+  if (STORE_MODE_) { soRenderPager_(); setTimeout(slidePayText_, 0); }   // 12-22 (31d) 付款方式變了：取餐器那塊跟著出現／不出現
 }
 loadPaymentMethodSettings_();
 
@@ -3935,6 +3959,15 @@ function cartDue_() {
 }
 // 購物車總計(2026-09-25老闆要求)：有折扣時顯示「原價(劃掉) → 應付」，避免總計跟應付金額對不起來；
 // 其他需求有加錢時(應付比原價多)直接顯示應付金額
+// 12-23 (35b) 門市點餐選「到櫃台付款」：滑了只是送單，不寫付款；換付款方式時跟著換
+var slideDue_ = 0;
+function slidePayText_() {
+  const btn = document.getElementById('go-checkout'), el = btn && btn.querySelector('.slide-pay-text'), sel = document.getElementById('checkout-payment-method');
+  if (!el) return;
+  const send = STORE_MODE_ && PAY_AT_PICKUP_ENABLED && sel && sel.value === '取餐付款';
+  el.textContent = cart.length ? (send ? '滑動送出 $' : '滑動付款 $') + slideDue_ : (send ? '滑動送出' : '滑動前往付款');
+  btn.setAttribute('aria-label', send ? '滑動送出訂單，到櫃台付款' : '滑動前往付款');
+}
 function renderCartTotals_(d) {
   const totalEl = document.getElementById('cart-total');
   if (totalEl) totalEl.innerHTML = d.due < d.raw
@@ -3943,8 +3976,7 @@ function renderCartTotals_(d) {
   const barEl = document.getElementById('cart-total-bar');
   if (barEl) barEl.textContent = '$' + d.due;
   // 11-22 (19h)：滑動付款鈕直接寫要付多少
-  const slideEl = document.querySelector('#go-checkout .slide-pay-text');
-  if (slideEl) slideEl.textContent = cart.length ? '滑動付款 $' + d.due : '滑動前往付款';
+  slideDue_ = d.due; slidePayText_();
   // 11-22 (19f)：購物車的兌換券入口（會員、不是請客團主結帳時才出現）
   const vRow = document.getElementById('cart-voucher-row');
   if (vRow) {
@@ -5646,7 +5678,7 @@ function submitOrder(e) {
   const discountLine = (groupAct ? `揪團活動優惠：-$${groupAct}\n` : '') + (perks.total ? `會員權益（${verifiedMember.tier}）：${tierPerkText_(perks)}\n` : '') + (voucherDiscount > 0 ? `已套用兌換券折抵：-$${voucherDiscount}\n` : '')
     + (otherNeeds.length ? `其他需求：${otherNeeds.map(a => a.name + (a.amount ? '(' + otherNeedPriceText_(a.amount) + ')' : '')).join('、')}\n` : '');
   const paymentNote = payAtPickupChosen
-    ? (STORE_MODE_ ? '（到櫃台付款：請到櫃台付款，30 分鐘內沒付款會自動取消）' : '（已選擇取餐現場付款，請於取餐時完成付款）')
+    ? (STORE_MODE_ ? SO_PAY_NOTE_ : '（已選擇取餐現場付款，請於取餐時完成付款）')
     : linePayChosen ? '（已完成 LINE Pay 付款，取餐時請出示此訂單編號）'
     : '（已完成線上信用卡付款，取餐時請出示此訂單編號）';
   const summary = `【${storeNameForOrder_()}】${STORE_MODE_ ? '門市點餐' : '線上點餐'}訂單\n訂單編號：${orderNo}\n姓名：${name}　電話：${phone}\n取餐時間：${time}\n---\n${lines}\n---\n${discountLine}總計：$${total}\n備註：${note || '無'}\n${paymentNote}`;
@@ -5761,6 +5793,8 @@ function completeOrderConfirmation_(ctx, skipConfirmPayment) {
     document.getElementById('order-no').textContent = shownNo;
     document.getElementById('order-summary').textContent = String(ctx.summary || '').split(ctx.orderNo).join(shownNo);
     const msg = document.getElementById('confirm-msg');
+    if (msg && !ctx.payAtPickup) msg.textContent = CONFIRM_MSG_DEFAULT_;   // 12-23 (35b) 同一頁上一張是到櫃台付款時，字要換回來
+    cwCounter_ = !!(ctx.payAtPickup && ctx.storeOrder);
     if (msg && ctx.payAtPickup) msg.textContent = ctx.storeOrder ? '訂單已成立，請到櫃台付款（30 分鐘內沒付款會自動取消）。' : '訂單已成立，請於取餐時完成付款。';   // 12-22 (31a)   // 12-01 (19l) 老闆：拿掉「如需協助請來電客服…」，電話看下面「打電話給門市」
     document.getElementById('confirm-view').style.display = 'block';
     showFriendPromo_();
@@ -7362,7 +7396,7 @@ function myLiveSchedule_() {
   // 11-21 取餐通知開著（readyWatch）：還有沒拿走、店家還沒按取餐通知的單也繼續自己重讀，按了就顯示「餐點好了」
   const nd = new Date(), today = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0') + '-' + String(nd.getDate()).padStart(2, '0');
   const waitReady = o => d.readyWatch && !o.readyAt && o.pickupDate === today && (o.status === '未取餐' || o.status === '待收款');   // 只看今天取餐的單（以前沒拿的舊單不讓畫面一直重讀）
-  if (!d || d.liveUpdate === false || homeTab_ !== 'mine' || !(d.orders || []).some(o => o.waitConfirm || waitReady(o))) return;
+  if (!d || d.liveUpdate === false || homeTab_ !== 'mine' || !(d.orders || []).some(o => o.waitConfirm || waitReady(o) || (o.storeOrder && o.counterPay && o.status === '待收款' && o.pickupDate === today))) return;
   myLiveTimer_ = setTimeout(() => {
     myLiveTimer_ = null;
     if (homeTab_ !== 'mine') return;
@@ -7474,6 +7508,8 @@ function myPointsNote_(o) {
   const back = o.status === '已退款' || o.status === '退款處理中';
   return `<span class="mo-note">　+${o.points} 點${back ? '（已扣回）' : ''}</span>`;
 }
+// 12-23 (35b) 還沒付款＝應付、已作廢＝金額（沒付過或已退回）、其他＝實付
+function moAmtLabel_(o) { return o.status === '待付款' || o.status === '待收款' ? '應付' : o.status === '已作廢' ? '金額' : '實付'; }
 function myOrderCardHtml_(o) {
   const st = myOrderStatus_(o);
   const items = o.items.filter(i => !i.gift).map(i => `${i.who ? '<b>' + escapeHtml_(i.who) + '</b> ' : ''}${escapeHtml_(i.name)}${i.size ? ' ' + escapeHtml_(i.size) : ''} ×${i.qty}`);
@@ -7487,7 +7523,7 @@ function myOrderCardHtml_(o) {
     ${soMyNote_(o)}
     ${o.status === '待付款' ? '<div class="mo-note" style="color:#b35c00;margin:2px 0 4px;">還沒完成付款：30 分鐘內沒付款會自動取消、不會扣款，要吃請重新點一次。</div>' : ''}
     <div class="mo-items">${items.join('<br>')}${gifts.length ? `<br><span class="mo-note">🎁 ${gifts.join('、')}</span>` : ''}${o.needs.length ? `<br><span class="mo-note">其他需求：${o.needs.map(escapeHtml_).join('、')}</span>` : ''}</div>
-    <div class="mo-foot"><span>實付 <b>$${o.total}</b>${myPointsNote_(o)}</span>
+    <div class="mo-foot"><span>${moAmtLabel_(o)} <b>$${o.total}</b>${myPointsNote_(o)}</span>
       ${canReorder ? `<button type="button" class="mo-btn" onclick="reorderMyOrder_('${escapeHtml_(o.orderId)}')">再點一次</button>` : (other && o.channel === '線上' && !o.group ? `<a class="mo-note" href="../stores.html?go=order&pick=${encodeURIComponent(o.storeId)}">到${escapeHtml_(storeShortName_(o.storeId))}點 ›</a>` : (why ? `<span class="mo-note">${why}不能再點一次</span>` : ''))}</div>
   </div>`;
 }
@@ -7497,7 +7533,7 @@ function myGroupCardHtml_(g) {
   // 自己付款的那張單(請客＝團主那張、各付各的＝自己那張)：補付款狀態與實付；請客的團員是團主付錢，沒有自己的單
   const paid = g.orderId ? ((myOrdersData_ || {}).orders || []).find(o => o.orderId === g.orderId) : null;
   const pst = paid ? myOrderStatus_(paid) : null;
-  const payLine = paid ? `<div class="mo-foot" style="margin-top:6px;"><span>${g.payMode === 'each' ? '我付的' : '全團'}實付 <b>$${paid.total}</b>${myPointsNote_(paid)}</span><span class="mo-st ${pst[1]}">${escapeHtml_(pst[0])}</span></div>` : '';
+  const payLine = paid ? `<div class="mo-foot" style="margin-top:6px;"><span>${g.payMode === 'each' ? (moAmtLabel_(paid) === '實付' ? '我付的' : '我的') : '全團'}${moAmtLabel_(paid)} <b>$${paid.total}</b>${myPointsNote_(paid)}</span><span class="mo-st ${pst[1]}">${escapeHtml_(pst[0])}</span></div>` : '';
   return `<div class="mo-card">
     <div class="mo-head"><span>${myWhen_(g.pickupDate, g.pickupTime)} 取餐<span class="mo-tag">${g.payMode === 'each' ? '各付各的' : '我請客'}</span><span class="mo-tag">${g.isHost ? '我是團主' : '團員'}</span></span><span class="mo-st ${cls}">${escapeHtml_(g.status)}</span></div>
     <div class="mo-title">${escapeHtml_(g.hostName)} 的揪團</div>
