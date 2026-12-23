@@ -1409,16 +1409,43 @@ function lineSessionCheck_(data) {
   }
   return data;
 }
+// 12-23 (35c) 備援：12-23 台灣電信 DNS 出錯，LINE 的網址要等 17～22 秒才失敗，顧客結不了帳。
+//   照舊先跟 LINE 拿；3 秒沒拿到或失敗，同時改拿自己網站那份（liff-sdk.js＝LINE 官方同一份檔 v2.32.1，內容沒改；產生正式部署檔.mjs 會放進每間店），誰先好用誰，兩份都失敗才算失敗
+var lineInited_ = false, lineDown_ = false;   // 登入元件準備完了（成功或失敗都算，失敗的還是可以按登入重來）／兩份都載不到
 function loadLiffSdk_() {
   if (window.liff) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  const BAD = 'abao_liff_cdn_bad';
+  let bad = false; try { bad = Date.now() - Number(sessionStorage.getItem(BAD) || 0) < 600000; } catch (e) {}   // LINE 會再轉一次網址：剛剛才拿不到的，10 分鐘內不再等
+  const add = src => new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+    s.src = src;
     s.charset = 'utf-8';
-    s.onload = resolve;
+    s.onload = () => window.liff ? resolve() : reject(new Error('LINE 登入元件是空的'));
     s.onerror = () => reject(new Error('LINE 登入元件載入失敗'));
     document.head.appendChild(s);
   });
+  return new Promise((resolve, reject) => {
+    let done = false, own = false, fails = 0;
+    const ok = () => {
+      if (done) return; done = true; clearTimeout(timer);
+      if (own) { const k = window.liff; try { Object.defineProperty(window, 'liff', { configurable: true, get: () => k, set() {} }); } catch (e) {} }   // 兩份都在拿：晚到的不能蓋掉正在用的
+      resolve();
+    };
+    const no = e => { if (++fails === 2) { clearTimeout(timer); reject(e); } };
+    const useOwn = slow => {
+      if (own || done) return; own = true;
+      if (slow) try { sessionStorage.setItem(BAD, String(Date.now())); } catch (e) {}
+      add('liff-sdk.js').then(ok, no);
+    };
+    const timer = setTimeout(() => useOwn(true), bad ? 0 : 3000);
+    add('https://static.line-scdn.net/liff/edge/2/sdk.js').then(ok, e => { useOwn(true); no(e); });
+  });
+}
+// 12-23 (35c) 登入元件還沒好、或載不到時的說明：載不到就不要叫顧客一直按
+function lineNotReadyText_() {
+  if (!lineDown_) return 'LINE 登入還在準備，請等 15 秒左右再按一次。\n餐點會留在購物車。';
+  const tel = (typeof STORE_PROFILE_ !== 'undefined' && STORE_PROFILE_ && STORE_PROFILE_.storePhone) || '';
+  return '目前連不上 LINE 登入，暫時不能線上結帳。\n\n請過幾分鐘重新打開這一頁再試，或直接' + (tel ? '打電話（' + tel + '）、' : '') + '到店裡點餐。\n餐點不會扣款。';
 }
 function lineStatusHtml_(html) {
   document.getElementById('member-verify-result').innerHTML = html;
@@ -1426,6 +1453,7 @@ function lineStatusHtml_(html) {
 // 登入時告知條款(10-16，對照大麥登入頁)：連到商店資訊頁的服務條款、隱私權政策
 const LOGIN_TERMS_HTML_ = '<div style="font-size:0.72rem;color:var(--muted);margin-top:6px;line-height:1.4;">登入即表示同意 <a href="info.html#terms" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">服務條款</a> 與 <a href="info.html#privacy" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">隱私權政策</a></div>';
 function lineLoginRedirect_(reason) {
+  if (!lineInited_) { alert(lineNotReadyText_()); return; }   // 12-23 (35c) 還沒準備完就叫登入會壞
   saveLoginResume_(reason || 'login');
   liff.login({ redirectUri: location.href });
 }
@@ -1474,14 +1502,24 @@ async function initLineLogin_() {
   document.getElementById('cust-phone-verify-btn').style.display = 'none';
   document.getElementById('cust-phone').value = '';
   lineStatusHtml_('<div style="color:var(--muted);">LINE 登入中...</div>');
+  let liffId = '';
   try {
-    const liffId = await ensureLiffId_();
+    liffId = await ensureLiffId_();
     if (!liffId) { lineStatusHtml_('<div style="color:#a30000;">這間店還沒開放 LINE 登入，請洽門市。</div>'); return; }
     await loadLiffSdk_();
-    await liff.init({ liffId });
   } catch (e) {
+    console.warn('LINE 登入元件載入失敗', e);
+    lineDown_ = true;   // 12-23 (35c) 兩份都載不到
+    lineStatusHtml_('<div style="color:#a30000;line-height:1.6;">' + escapeHtml_(lineNotReadyText_()).replace(/\n+/g, '<br>') + '</div>');
+    return;
+  }
+  try {
+    await liff.init({ liffId });
+    lineInited_ = true;
+  } catch (e) {   // 元件有拿到、但準備失敗（例如登入頁按了取消）：照舊可以按登入重來
     console.warn('LIFF 初始化失敗', e);
-    lineStatusHtml_(`<div style="color:#a30000;">LINE 登入元件載入失敗，請重新整理頁面，或從這間店的 LINE 官方帳號選單打開。</div>`);
+    lineInited_ = true;
+    renderLineLoginButton_('LINE 登入沒有完成，請再登入一次');
     return;
   }
   if (!liff.isLoggedIn()) {
@@ -5422,12 +5460,12 @@ function goToPayment_() {
   const currentPhone = document.getElementById('cust-phone').value.trim();
   if (!verifiedMember || verifiedMember.phone !== currentPhone) {
     // 10-16 先點餐、結帳才登入：還沒登入 LINE → 問一聲就帶去登入(購物車先存好，回來自動打開)；已登入但還沒建會員 → 照舊提醒填表
-    const lineReady = LINE_LOGIN_ON && window.liff && typeof liff.isLoggedIn === 'function';
+    const lineReady = LINE_LOGIN_ON && lineInited_;   // 12-23 (35c) 元件載好還不夠，要準備完才能問登入了沒
     if (lineReady && !liff.isLoggedIn()) {
       if (confirm('結帳前需要用 LINE 登入。\n登入後會自動回到購物車，點好的餐點不會不見。\n\n要前往 LINE 登入嗎？')) lineLoginRedirect_('checkout');
       return;
     }
-    if (LINE_LOGIN_ON && !lineReady) { alert('LINE 登入元件還在載入，請稍等幾秒再按一次'); return; }
+    if (LINE_LOGIN_ON && !lineReady) { alert(lineNotReadyText_()); return; }
     if (lineRegPending_) { regThenPay_ = true; openLineRegister_(); return; }   // 11-09 已登入還沒建會員：跳建會員小視窗，建好接著付款
     alert('請先完成會員驗證，才能送出訂單');
     return;
@@ -7784,7 +7822,7 @@ function lineLogout_() {
 }
 function onHomeMemberLogin_() {
   // 已登入 LINE 但還沒建會員：註冊表單在「我的訂單」裡；還沒登入 LINE 就直接去登入
-  if (LINE_LOGIN_ON && window.liff && typeof liff.isLoggedIn === 'function' && !liff.isLoggedIn()) { lineLoginRedirect_(); return; }
+  if (LINE_LOGIN_ON && lineInited_ && !liff.isLoggedIn()) { lineLoginRedirect_(); return; }
   if (lineRegPending_) { openLineRegister_(); return; }   // 11-09 已登入還沒建會員：直接跳建會員小視窗
   switchHomeTab_('order', true);
   openCart();
