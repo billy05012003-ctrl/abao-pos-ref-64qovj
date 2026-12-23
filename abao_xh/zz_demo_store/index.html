@@ -397,6 +397,25 @@
   .so-pg button { padding: 8px 0; border: 1.5px solid var(--border); border-radius: 8px; background: #fff; font-size: 0.95rem; cursor: pointer; color: inherit; }
   .so-pg button.on { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 700; }
   .so-pg button:disabled { background: #eee; color: #bbb; cursor: not-allowed; }
+  /* 12-23 (35b) 選店、您在哪間店 */
+  #so-pick { position: fixed; inset: 0; z-index: 70; background: #f7f3ef; display: none; overflow-y: auto; padding: 26px 16px 40px; }
+  #so-pick .sp-in { max-width: 480px; margin: 0 auto; }
+  #so-pick h2 { font-size: 1.35rem; text-align: center; margin: 0 0 16px; }
+  .sp-st { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: #fff; border: 2px solid var(--brand); border-radius: 14px; padding: 13px 16px; margin: 0 0 10px; cursor: pointer; }
+  .sp-st b { display: block; font-size: 1.2rem; }
+  .sp-st span { display: block; font-size: 0.92rem; color: #555; margin-top: 2px; line-height: 1.4; }
+  .sp-st:disabled { background: #e9e7e4; border-color: #d8d5d1; color: #757575; cursor: not-allowed; }
+  .sp-st:disabled span { color: #757575; }
+  .sp-tip { text-align: center; color: #555; font-size: 0.92rem; line-height: 1.7; margin: 14px 0; }
+  .sp-link { display: block; margin: 0 auto; background: none; border: none; font: inherit; font-size: 0.95rem; color: var(--brand-dark); text-decoration: underline; padding: 10px; cursor: pointer; }
+  #so-bar { display: none; position: sticky; top: 46px; z-index: 9; height: 38px; box-sizing: border-box; align-items: center; gap: 8px; padding: 0 12px; background: #fff3cd; color: #5c4400; font-size: 0.95rem; }
+  #so-bar span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #so-bar button { flex: none; font: inherit; font-size: 0.85rem; color: inherit; background: #fff; border: 1px solid #c9a227; border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+  body.so-mode #so-bar { display: flex; }
+  body.so-mode nav#tabs { top: 84px; }
+  #so-paystore { display: none; margin-top: 12px; background: #fff3cd; color: #5c4400; border: 1.5px solid #c9a227; border-radius: 10px; padding: 9px 12px; font-size: 0.85rem; line-height: 1.5; }
+  #so-paystore b { display: block; font-size: 1.25rem; }
+  body.so-mode #so-paystore { display: block; }
   #so-block { position: fixed; inset: 0; z-index: 60; background: #fff; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
   #store-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
   #store-actions button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 8px 4px; font-size: 0.85rem; font-weight: 600; line-height: 1.3; color: var(--text); cursor: pointer; white-space: nowrap; }
@@ -609,6 +628,7 @@
   <span class="hd-tag">到店自取</span>
   <a id="store-switch" href="javascript:void(0)" onclick="switchStore_()" style="display:none; color:#fff; border:1px solid rgba(255,255,255,.75); border-radius:12px; padding:3px 10px; text-decoration:none; white-space:nowrap; line-height:1.2; font-size:0.78rem;">⇄ 換店</a>
 </header>
+<div id="so-bar"><span>📍 您在：<b data-so-store></b></span><button type="button" onclick="soPickOpen_(true)">換店</button></div>
 <div id="home-pane-new" class="home-pane"></div>
 <div id="home-pane-perk" class="home-pane"></div>
 <div id="home-pane-mine" class="home-pane"></div>
@@ -873,6 +893,7 @@
       </label>
       <!-- 11-22 (19d)：打開購物車時重查門市暫停／忙碌（原本只在進頁面查一次）；暫停時付款鈕變灰（真正擋單仍是後端） -->
       <div id="cart-store-status" style="display:none;margin-top:12px;padding:8px 10px;border-radius:8px;font-size:0.88rem;font-weight:600;line-height:1.5;"></div>
+      <div id="so-paystore">這張單會送到<b data-so-store></b>不是這間？請先關掉這頁，按最上面的「換店」</div><!-- 12-23 (35b) -->
       <div class="slide-pay" id="go-checkout" role="button" tabindex="0" aria-label="滑動前往付款">
         <div class="slide-pay-fill"></div>
         <div class="slide-pay-text">滑動前往付款</div>
@@ -1220,25 +1241,37 @@ const RM_PARAMS_ = (function () {
 })();
 const FROM_RICHMENU_ = RM_PARAMS_.get('rm') === '1';
 // 12-22 (31a) 門市點餐：櫃台立牌／圖文選單「門市點餐」帶 ?mode=store；LINE 登入跳轉回來網址參數可能不見 → 同一分頁 3 小時內記著
+// 12-23 (35b) 從 LINE 選單進門市點餐（?mode=store&rm=1，四店共用一格）→ 先選「您現在在哪一間店？」（soPickOpen_）；只有 mode=store（立牌、選完跳過來）＝直接進這間
+//   網址有 mode 照網址；網址是別的入口（rm、src、tab、揪團…）＝一般線上點餐，兩個記號都清掉；網址什麼都沒有（登入、付款跳回來）才看記號
+const SO_KEY_ = 'abao_store_mode_' + location.pathname, SO_PICK_KEY_ = 'abao_store_pick_' + location.pathname;
+var soPickPending_ = false;   // 還沒選店
 const STORE_MODE_ = (function () {
-  const k = 'abao_store_mode_' + location.pathname;
+  const P = RM_PARAMS_, fresh = k => { const t = Number(sessionStorage.getItem(k) || 0); return t > 0 && Date.now() - t < 3 * 3600000; };
   try {
-    if (RM_PARAMS_.get('mode') === 'store') { sessionStorage.setItem(k, String(Date.now())); return true; }
-    const t = Number(sessionStorage.getItem(k) || 0);
-    return t > 0 && Date.now() - t < 3 * 3600000;
-  } catch (e) { return RM_PARAMS_.get('mode') === 'store'; }
+    if (P.get('mode') === 'store') {
+      sessionStorage.setItem(SO_KEY_, String(Date.now()));
+      const ok = Number(sessionStorage.getItem(SO_PICK_KEY_ + '_ok') || 0); sessionStorage.removeItem(SO_PICK_KEY_ + '_ok');   // LINE 第一次進來會自己再轉一次網址，轉之前已經選好就不再問（只算一次、2 分鐘內）
+      soPickPending_ = P.get('rm') === '1' && !(ok && Date.now() - ok < 120000);
+      if (soPickPending_) sessionStorage.setItem(SO_PICK_KEY_, String(Date.now())); else sessionStorage.removeItem(SO_PICK_KEY_);
+      return true;
+    }
+    if (['rm', 'src', 'tab', 'g', 'gift'].some(k => P.has(k))) { sessionStorage.removeItem(SO_KEY_); sessionStorage.removeItem(SO_PICK_KEY_); return false; }
+    soPickPending_ = fresh(SO_KEY_) && fresh(SO_PICK_KEY_);
+    return fresh(SO_KEY_);
+  } catch (e) { soPickPending_ = P.get('mode') === 'store' && P.get('rm') === '1'; return P.get('mode') === 'store'; }
 })();
 var STORE_ORDER_CFG_ = null;   // 後端 storeScheduleSettings 的 storeOrder（沒帶＝這間店沒開門市點餐）
 var soDine_ = '', soPagerNo_ = null, soPagerSkip_ = false, soPagerFree_ = null, soDupChoice_ = null;
 let PREV_LAST_STORE_ = '';
 try { PREV_LAST_STORE_ = localStorage.getItem(LAST_STORE_KEY_) || ''; } catch (e) {}
 function rememberStore_() { try { if (STORE_ID && (STORE_ID_FIXED_ || /\/abao_xh\/[A-Za-z0-9_]+\//.test(location.pathname))) localStorage.setItem(LAST_STORE_KEY_, STORE_ID); } catch (e) {} }
-if (!FROM_RICHMENU_) rememberStore_();   // 從圖文選單來的等 richMenuRoute_ 決定留不留下再記
+if (!FROM_RICHMENU_ && !STORE_MODE_) rememberStore_();   // 12-23 (35b) 門市點餐不記「上次選的店」（人剛好在那間，不代表下次在家也要點那間）
+//   // 從圖文選單來的等 richMenuRoute_ 決定留不留下再記
 var ONLINE_STORES_ = (function () { try { const c = JSON.parse(localStorage.getItem(STORE_LIST_KEY_) || 'null'); return c && Array.isArray(c.stores) ? c.stores : null; } catch (e) { return null; } })();
 function storeShortName_(id) { const s = (ONLINE_STORES_ || []).find(x => x.storeId === id); return s ? (s.shortName || s.displayName) : '其他門市'; }
 function refreshStoreSwitch_() {
   const b = document.getElementById('store-switch');
-  if (b) b.style.display = (ONLINE_STORES_ || []).length >= 2 && ONLINE_STORES_.some(x => x.storeId === STORE_ID) ? 'inline-block' : 'none';
+  if (b) b.style.display = !STORE_MODE_ && (ONLINE_STORES_ || []).length >= 2 && ONLINE_STORES_.some(x => x.storeId === STORE_ID) ? 'inline-block' : 'none';
 }
 function loadOnlineStores_() {
   return apiGet_({ action: 'onlineStores' }).then(d => {
@@ -1250,7 +1283,7 @@ function loadOnlineStores_() {
   }).catch(() => {});
 }
 async function richMenuRoute_() {
-  if (!FROM_RICHMENU_) return;
+  if (!FROM_RICHMENU_ || STORE_MODE_) return;   // 12-23 (35b) 門市點餐自己問人在哪間店，不自動換到上次選的店
   let list = ONLINE_STORES_;
   if (!list || !list.length) {   // 手機沒存過清單：問一次（最多等 3 秒，問不到就留在這間）
     try {
@@ -1282,6 +1315,7 @@ function applyStoreProfile_(p) {
   document.querySelectorAll('[data-store-svc]').forEach(el => { el.textContent = svcText_(); });
   if (prof && prof.displayName) document.title = prof.displayName + '｜線上點餐';
   renderConfirmStore_();
+  if (typeof soNames_ === 'function') soNames_();   // 12-23 (35b)
 }
 // 12-01 (19l) 訂單完成頁：取餐門市＋地址（開地圖）＋電話（點了直接撥）。都讀這間店自己的門市資料（不寫死培英）；
 //   電話先用門市電話、沒填才用客服電話；培英第一次來還沒存過門市資料時，用頁尾原本寫的店名／地址
@@ -1381,7 +1415,7 @@ var QR_LIFF_QS_ = '?src=menuline';   // 12-22 (31a) 門市點餐立牌：轉進 
 const QR_TO_LINE_ = (function () {
   try {
     const p = new URLSearchParams(location.search);
-    if (p.get('mode') === 'store') QR_LIFF_QS_ = '?mode=store';
+    if (p.get('mode') === 'store') QR_LIFF_QS_ = '?mode=store' + (p.get('rm') === '1' ? '&rm=1' : '');   // 12-23 (35b) 不在 LINE 裡打開也要先選店
     if ((p.get('src') !== 'menu' && p.get('mode') !== 'store') || /\bLine\//i.test(navigator.userAgent)) return false;
     if (sessionStorage.getItem('abao_qr2line') === '1') return false;
     sessionStorage.setItem('abao_qr2line', '1');
@@ -6504,6 +6538,7 @@ function soApply_() {
   if (!STORE_MODE_) return;
   const tag = document.querySelector('header .hd-tag'); if (tag) tag.textContent = '門市點餐・在店裡用';
   const pm = document.querySelector('#pickup-bar .pb-mode'); if (pm) pm.textContent = '門市';
+  soNames_();
   document.getElementById('so-dine-box').style.display = STORE_ORDER_CFG_ ? 'block' : 'none';
   soRenderDine_();
   updatePickupBar_();
@@ -6512,13 +6547,64 @@ function soApply_() {
   payMethodSelectRefresh_();
   soBlock_(STORE_ORDER_CFG_ ? '' : 'off');
 }
+// 12-23 (35b) 選店畫面：每間店一列，沒開放的灰色不能點；每次都要自己選，不標、不帶上次的店（LINE 選單四店共用，系統不知道人在哪間）
+function soStoreName_() { const p = STORE_PROFILE_ || {}, s = (ONLINE_STORES_ || []).find(x => x.storeId === STORE_ID) || {}, h = document.querySelector('header h1'); return p.shortName || s.shortName || p.displayName || (h ? h.textContent.trim() : ''); }
+function soNames_() { document.querySelectorAll('[data-so-store]').forEach(el => { el.textContent = soStoreName_(); }); }
+let soPickList_ = null;
+function soPickOpen_(canBack) {
+  let el = document.getElementById('so-pick');
+  if (!el) { el = document.createElement('div'); el.id = 'so-pick'; document.body.appendChild(el); }
+  const back = canBack && !soPickPending_ ? '<button type="button" class="sp-link" onclick="soPickClose_()">‹ 回到' + escapeHtml_(soStoreName_()) + '</button>' : '';
+  const foot = '<div class="sp-tip">找不到您的店？請直接找夥伴點餐</div><button type="button" class="sp-link" onclick="soPickOnline_()">我不在店裡，改用線上點餐</button>' + back;
+  const show = h => { el.innerHTML = '<div class="sp-in"><h2>您現在在哪一間店？</h2>' + h + foot + '</div>'; el.style.display = 'block'; };
+  show('<div class="sp-tip">讀取門市中…</div>');
+  // 一定重新問後端，不用手機存的舊清單（開關會變）；開關沒讀到（null）也當作讀不到，不能寫「尚未開放」
+  const ask = soPickOpen_.n = (soPickOpen_.n || 0) + 1;
+  Promise.race([apiGet_({ action: 'onlineStores' }), new Promise(r => setTimeout(() => r(null), 6000))]).catch(() => null).then(d => {
+    if (ask !== soPickOpen_.n) return;
+    if (!d || d.status !== 'ok' || !Array.isArray(d.stores) || d.stores.some(s => typeof s.storeOrder !== 'boolean')) {
+      show('<div class="sp-tip">讀不到門市，可能是網路不穩。<br>請再試一次，或直接到櫃台找夥伴點餐。</div><button type="button" class="btn-primary" style="margin:0 0 6px;" onclick="soPickOpen_(' + !!canBack + ')">再試一次</button>');
+      return;
+    }
+    if (!d.stores.length) { soPicked_(); return; }   // 這個品牌沒有可以選的店（示範門市沒接 LINE）：留在這間
+    soPickList_ = d.stores.slice().sort((a, b) => (b.storeOrder === true) - (a.storeOrder === true));   // 有開放的在上面
+    show(soPickList_.map((s, i) => '<button type="button" class="sp-st"' + (s.storeOrder ? ' onclick="soPickGo_(' + i + ')"' : ' disabled') + '><b>' + escapeHtml_(s.shortName || s.displayName) + '</b><span>' + (s.storeOrder ? escapeHtml_(s.address || '') : '尚未開放，請找夥伴點餐') + '</span></button>').join(''));
+  });
+}
+function soPickClose_() { soPickOpen_.n = (soPickOpen_.n || 0) + 1; const el = document.getElementById('so-pick'); if (el) el.style.display = 'none'; }
+// 選好這間：拿掉網址的 rm=1，之後重新整理、登入回來、付款回來都不再問
+function soPicked_() {
+  soPickPending_ = false;
+  try {
+    sessionStorage.removeItem(SO_PICK_KEY_);
+    if (new URLSearchParams(location.search).has('liff.state')) sessionStorage.setItem(SO_PICK_KEY_ + '_ok', String(Date.now()));   // LINE 等一下會再轉一次網址
+    else { const u = new URL(location.href); if (u.searchParams.has('rm')) { u.searchParams.delete('rm'); navReplaceUrl_(u.toString()); } }
+  } catch (e) {}
+  soPickClose_(); soNames_();
+}
+function soPickGo_(i) {
+  const s = (soPickList_ || [])[i]; if (!s || !s.storeOrder) return;
+  if (s.storeId === STORE_ID) { soPicked_(); return; }
+  if (cart.length && !confirm('換到「' + (s.shortName || s.displayName) + '」後，購物車裡的餐點要重新點，確定要換嗎？')) return;
+  soLeave_();
+  location.replace(s.liffId ? 'https://liff.line.me/' + encodeURIComponent(s.liffId) + '?mode=store' : '../' + encodeURIComponent(s.urlPath) + '/?mode=store');
+}
+function soLeave_() { try { [SO_KEY_, SO_PICK_KEY_, SO_PICK_KEY_ + '_ok'].forEach(k => sessionStorage.removeItem(k)); } catch (e) {} }
+function soPickOnline_() { soLeave_(); location.replace(location.pathname + '?rm=1'); }   // 跟 LINE 選單「線上點餐」同一條路
+function soStart_(stay) {
+  if (!STORE_MODE_ || (QR_TO_LINE_ && !stay)) return;   // 正在轉進 LINE：到 LINE 裡再問
+  document.body.classList.add('so-mode'); soNames_();
+  if (soPickPending_) soPickOpen_(false);
+  else if (FROM_RICHMENU_) soPicked_();   // LINE 轉第二次網址：已經選過，把 rm=1 拿掉
+}
 // 整頁擋住：這間店沒開門市點餐、或門市暫停接單（含平板斷網自動暫停）→ 請到櫃台找夥伴點餐
 function soBlock_(why) {
   let el = document.getElementById('so-block');
   if (!why) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'so-block'; document.body.appendChild(el); }
   el.innerHTML = '<div style="font-size:3rem;">🙋</div><div style="font-size:1.3rem;font-weight:700;margin:10px 0 6px;">請到櫃台找夥伴點餐</div>'
-    + '<div style="color:var(--muted);font-size:0.9rem;">' + (why === 'paused' ? '門市點餐暫停中，夥伴會在櫃台幫你點。' : '這間店目前沒有開放手機門市點餐。') + '</div>';
+    + '<div style="color:var(--muted);font-size:0.9rem;">' + (why === 'paused' ? '門市點餐暫停中，夥伴會在櫃台幫你點。' : '這間店目前沒有開放手機門市點餐。') + '</div>'
+    + '<div style="margin-top:18px;font-size:0.95rem;">您選的是：<b>' + escapeHtml_(soStoreName_()) + '</b></div><button type="button" class="sp-link" onclick="soPickOpen_(true)">不是這間，換店</button>';
   el.style.display = 'flex';
 }
 function soSetDine_(v) { soDine_ = v; soRenderDine_(); soRenderPager_(); }
@@ -7396,7 +7482,7 @@ function myOrderCardHtml_(o) {
   const canReorder = !other && o.items.some(i => i.edit);
   const why = o.channel === '門市' ? '門市單' : (o.group ? '揪團單' : '');
   return `<div class="mo-card">
-    <div class="mo-head"><span>${myWhen_(o.pickupDate, o.pickupTime)}<span class="mo-tag">${escapeHtml_(o.storeOrder ? '門市點餐' + (o.dineMode ? '・' + o.dineMode : '') : o.channel)}</span>${o.group ? '<span class="mo-tag">揪團</span>' : ''}${other ? `<span class="mo-tag">${escapeHtml_(storeShortName_(o.storeId))}</span>` : ''}</span><span class="mo-st ${st[1]}">${escapeHtml_(st[0])}</span></div>
+    <div class="mo-head"><span>${myWhen_(o.pickupDate, o.pickupTime)}<span class="mo-tag">${escapeHtml_(o.storeOrder ? '門市點餐' + (o.dineMode ? '・' + o.dineMode : '') : o.channel)}</span>${o.group ? '<span class="mo-tag">揪團</span>' : ''}${other || o.storeOrder ? `<span class="mo-tag">${escapeHtml_(other ? storeShortName_(o.storeId) : soStoreName_())}</span>` : ''}</span><span class="mo-st ${st[1]}">${escapeHtml_(st[0])}</span></div>
     <div class="mo-title">${escapeHtml_(o.orderId)}</div>
     ${soMyNote_(o)}
     ${o.status === '待付款' ? '<div class="mo-note" style="color:#b35c00;margin:2px 0 4px;">還沒完成付款：30 分鐘內沒付款會自動取消、不會扣款，要吃請重新點一次。</div>' : ''}
@@ -7995,10 +8081,10 @@ function startLineInit_() {
 }
 if (QR_TO_LINE_ === 'now') { /* 10-24 紙本 QR 正在轉進 LINE，這頁不初始化登入 */ }
 else if (QR_TO_LINE_ === 'wait') {   // 11-16 (15c)：第一次來還不知道 LIFF 編號 → 先問後端再轉；這間店沒開 LINE 登入就照常用瀏覽器點餐
-  ensureLiffId_().then(id => { if (id) location.replace('https://liff.line.me/' + id + QR_LIFF_QS_); else startLineInit_(); });
+  ensureLiffId_().then(id => { if (id) location.replace('https://liff.line.me/' + id + QR_LIFF_QS_); else { startLineInit_(); soStart_(true); } });   // 12-23 (35b) 沒轉成（這間沒有 LINE 編號、沒讀到）＝留在瀏覽器，一樣要先選店
 }
 else startLineInit_();
-refreshStoreSwitch_(); richMenuRoute_(); setTimeout(loadOnlineStores_, 1500);   // 11-26 (12i)：清單晚一點再問，不跟菜單、登入搶
+refreshStoreSwitch_(); richMenuRoute_(); soStart_(); setTimeout(loadOnlineStores_, 1500);   // 11-26 (12i)：清單晚一點再問，不跟菜單、登入搶
 checkMpgReturn(); // 檢查是否剛從藍新付款頁導回來(網址帶mpgreturn=1)，是的話顯示等待畫面並輪詢確認
 checkLinePayReturn_(); // 10-23 從 LINE Pay 跳回來(網址帶 lpreturn)：後端確認收款後一樣輪詢
 setTimeout(checkUnfinishedPay_, 1500); // 10-23 付款頁直接關掉的單：重新打開時問要不要放回購物車(等購物車暫存讀完、頁面畫好)
