@@ -1815,7 +1815,7 @@ function applyPromoSettings_(data) {
   // 自訂折數(整張訂單打折mode:'order'／單品effect:'pct'，2026-09-25新增)老闆定案先只在POS用，線上不列出
   // (顧客名下若有這種券，線上結帳清單會自動略過，要到門市POS使用)
   // 第三波(10-02)多帶：適用品項2/需搭配品項/配對方式/限定選項/不併用(後端 validateOnlineOrder_ 同一套)
-  const itemBehavior_ = p => ({ mode: 'item', effect: p.effect, minQty: p.minQty, targetItem: p.targetItem || '', targetSize: p.targetSize || '', targetCat: p.targetCat || '', requireCat: p.requireCat || '',
+  const itemBehavior_ = p => ({ mode: 'item', effect: p.effect, minQty: p.minQty, targetItem: p.targetItem || '', targetSize: p.targetSize || '', setRule: p.setRule || '', maxOff: Number(p.maxOff) || 0, targetCat: p.targetCat || '', requireCat: p.requireCat || '',
     targetItem2: p.targetItem2 || '', requireItem: p.requireItem || '', pairMode: p.pairMode || '', requireOpts: p.requireOpts || '', exclusive: !!p.exclusive,
     amount: Number(p.amount) || 0, spendStep: Number(p.spendStep) || 0 });   // 10-06 冬至：每滿額折一份＋折 $N
   ALL_PROMOS.filter(p => p.status !== '停用' && (p.manualGrantable || !p.showAsButton) && p.mode !== 'order' && p.effect !== 'pct').forEach(p => {
@@ -2586,7 +2586,7 @@ function applyPendingVoucherUse_() {
   if (!checkoutMemberVouchers.some(v => v.voucherId === pv.voucherId) || checkoutSelectedVouchers.some(v => v.voucherId === pv.voucherId)) { pendingVoucherUse_ = null; return; }
   if (!findCartLineForVoucher(pv.type)) return;   // 加的不是對應品項，先留著
   pendingVoucherUse_ = null;
-  if (toggleCheckoutVoucher(pv.voucherId, pv.type)) alert(`已套用「${pv.type}」`);   // 12-21 (31c)：套不上時 toggle 自己會說明
+  if (toggleCheckoutVoucher(pv.voucherId, pv.type)) alert(`已套用「${pv.type}」${voucherSetNote_(pv.type) ? '\n' + voucherSetNote_(pv.type).replace('點套餐要', '您點的是套餐，要') : ''}`);   // 12-21 (31c)：套不上時 toggle 自己會說明
   return pv.fromCart ? 'fromCart' : 'applied';   // 12-10：從購物車來的，呼叫端加完要回購物車
 }
 function findCartLineForVoucher(type) { return voucherLinesFor_(type)[0] || null; }
@@ -2600,6 +2600,32 @@ function voucherLinesFor_(type) {
   if (!b || !b.targetItem) return [];
   if (b.requireCat && !cartHasReqCat_(b)) return [];   // 週四雞塊券：要有定食
   return cart.filter(c => !c.x2 && !c.gift && c.baseName === b.targetItem && (!b.targetSize || String(c.size || '').toUpperCase() === b.targetSize));
+}
+// 12-23 (30s-2) 券上設「點套餐只折單點價」：這一列點的是套餐就折單點價，差價顧客自己付；其他照這一列的基本價。後端 discount.js voucherUnitOf、平板 posVoucherUnit_ 同一套
+function voucherSetOnlySingle_(b) { return !!b && b.setRule === 'single' && (b.effect || 'free') === 'free'; }
+function voucherUnit_(b, c) {
+  const base = lineBase_(c);
+  if (!voucherSetOnlySingle_(b)) return base;
+  const it = (CATALOG[lineCat_(c) || catOfLine_(c)] || []).find(x => x.name === c.baseName);
+  return it && it.price_set && it.price > 0 && base === it.price_set ? Math.min(it.price, base) : base;
+}
+// 這張券折這一列多少：照規則算完，超過券上的「最多折多少元」就只折到上限（後端 offCap、平板 posOffCap_ 同一套）
+function voucherOffOf_(b, c) {
+  const off = b.effect && b.effect !== 'free' ? tierPromoUnitDiscount_(b.effect, lineBase_(c)) : voucherUnit_(b, c);
+  return b.maxOff > 0 ? Math.min(off, b.maxOff) : off;
+}
+// 券下面的小字：還沒點＝先講規則；點了＝這次要補多少
+function voucherSetNote_(type) {
+  const b = VOUCHER_BEHAVIOR[type]; if (!b || b.mode !== 'item' || (b.effect || 'free') !== 'free' || !voucherSetOnlySingle_(b) && !(b.maxOff > 0)) return '';
+  const line = findCartLineForVoucher(type), it = catalogItemByName_(b.targetItem), two = !!(it && it.price_set && it.price > 0);
+  if (line) {
+    const gap = lineBase_(line) - voucherOffOf_(b, line); if (!(gap > 0)) return '';
+    return (two && lineBase_(line) === it.price_set ? '點套餐要補差價 $' : '這張券最多折 $' + b.maxOff + '，要補 $') + gap;
+  }
+  const cap = n => (b.maxOff > 0 ? Math.min(n, b.maxOff) : n), t = [];
+  if (b.maxOff > 0 && (!two || cap(it.price) < it.price)) t.push('最多折 $' + b.maxOff);
+  if (two) { const gap = it.price_set - cap(voucherSetOnlySingle_(b) ? it.price : it.price_set); if (gap > 0) t.push('點套餐要補差價 $' + gap); }
+  return t.join('，');
 }
 // 還有沒被折掉的份數、最貴的那一列（跟後端 discount.js takeUnit 同一套：沒用過、最貴的優先）
 function freeVoucherLine_(type, used) {
@@ -2974,7 +3000,7 @@ function recalcVoucherDiscounts_(dry) {
       if (!fl) { v.discountAmount = 0; return; }
       v.targetLineKey = fl.lineKey;
       used[fl.lineKey] = (used[fl.lineKey] || 0) + 1;
-      v.discountAmount = b.effect && b.effect !== 'free' ? tierPromoUnitDiscount_(b.effect, lineBase_(fl)) : lineBase_(fl);
+      v.discountAmount = voucherOffOf_(b, fl);
       return;
     }
     const line = v.targetLineKey ? cart.find(c => c.lineKey === v.targetLineKey) : null;
@@ -3522,6 +3548,7 @@ function voucherExpHtml_(v) {
   return e ? `<br><span style="font-size:0.72rem;color:${e.soon ? '#c0392b' : 'var(--muted)'};">${e.text}</span>` : '';
 }
 
+function voucherSetNoteHtml_(type) { const t = voucherSetNote_(type); return t ? '<br><span style="color:#a85a00;font-size:0.74rem;font-weight:700;">' + escapeHtml_(t) + '</span>' : ''; }
 function renderCheckoutVoucherList() {
   const listEl = document.getElementById('checkout-voucher-list');
   updateWalletPills_();
@@ -3549,14 +3576,14 @@ function renderCheckoutVoucherList() {
     }
     if (behavior.mode === 'item' && !findCartLineForVoucher(v.type)) {
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券') ? '' : 'opacity:0.5;'}">
-        <span>${v.type}${voucherTargetText_(v.type) ? `<br><span style="color:var(--muted);font-size:0.74rem;">${escapeHtml_(voucherTargetText_(v.type))}</span>` : ''}${voucherExpHtml_(v)}</span>${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券')
+        <span>${v.type}${voucherTargetText_(v.type) ? `<br><span style="color:var(--muted);font-size:0.74rem;">${escapeHtml_(voucherTargetText_(v.type))}</span>` : ''}${voucherSetNoteHtml_(v.type)}${voucherExpHtml_(v)}</span>${(voucherTargetText_(v.type) || v.type === '美式狂想乙套兌換券')
           ? `<button type="button" class="btn-secondary" style="width:auto;padding:3px 10px;margin-top:0;font-size:0.76rem;" onclick="useVoucherToOrder_('${v.voucherId}','${v.type}')">用券點餐</button>`
           : '<span style="color:var(--muted);font-size:0.74rem;">尚未開放線上使用</span>'}
       </div>`;
     }
     const isSelected = selectedIds.has(v.voucherId);
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:0.82rem;">
-      <span>${v.type}${voucherExpHtml_(v)}</span>
+      <span>${v.type}${voucherSetNoteHtml_(v.type)}${voucherExpHtml_(v)}</span>
       <button type="button" class="btn-${isSelected ? 'primary' : 'secondary'}" style="width:auto;padding:3px 10px;margin-top:0;font-size:0.76rem;" onclick="toggleCheckoutVoucher('${v.voucherId}','${v.type}')">${isSelected ? '取消套用' : '套用'}</button>
     </div>`;
   }).join('') + (exclusiveNote_ ? `<div style="font-size:0.76rem;color:#7a5a00;background:#fff6d6;border-radius:6px;padding:5px 8px;margin-top:6px;">${escapeHtml_(exclusiveNote_)}</div>` : '') + giftHtml;

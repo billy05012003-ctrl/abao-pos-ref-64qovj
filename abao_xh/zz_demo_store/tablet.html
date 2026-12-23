@@ -929,7 +929,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.49.2","b":106};
+const POS_VERSION_ = {"v":"1.50.0","b":107};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2851,7 +2851,7 @@ function applyPromoSettings_(data) {
       ? { mode: 'fixed', amount: p.amount, exclusive: !!p.exclusive }
       : p.mode === 'order'
         ? { mode: 'order', pct: p.amount, exclusive: !!p.exclusive }
-        : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '',
+        : { mode: 'item', effect: p.effect, minQty: p.minQty, autoAddItem: p.autoAddItem || posImplicitAutoAdd_(p), pct: p.amount, targetItem: p.targetItem || '', targetSize: p.targetSize || '', setRule: p.setRule || '', maxOff: Number(p.maxOff) || 0,
             requireCat: p.requireCat || '', requireItem: p.requireItem || '', exclusive: !!p.exclusive,
             pairMode: p.pairMode || '', targetCat: p.targetCat || '', spendStep: Number(p.spendStep) || 0, amount: Number(p.amount) || 0, targetItem2: p.targetItem2 || '',   // 12-04：同款組數上限、冬至每滿額折一份要用
             setOnly: String(p.requireOpts || '').split('、').some(t => t.trim() === '套餐'),   // 11-14 只算套餐(16d)：限定選項有「套餐」   // 需搭配/不併用：第四波 4-1 按鈕檢查用
@@ -3495,7 +3495,7 @@ function applyVoucherToLine(lineKey) {
   }
 
   // 折抵只算基準價(顧客選單點/升級套餐當下的整組價)，客製化加價一律不打折
-  const base = line.basePrice != null ? line.basePrice : line.price;
+  const base = posVoucherUnit_(v.type, line);
   let discountAmount = 0;
   if (v.effect === 'free') {
     discountAmount = base;
@@ -3511,6 +3511,7 @@ function applyVoucherToLine(lineKey) {
     changePosQty(lineKey, posAddOneUnits_(lineKey, v.type)); // 直接多加一件到購物車（12-04：第 2 組沒有原價那份就連原價一起加）
     discountAmount = base - 1; // 這一件基準價部分只收$1，加購部分仍全額收
   }
+  if (v.effect !== 'addOne') discountAmount = posOffCap_(v.type, discountAmount);
   appliedVouchers.push({ voucherId: v.voucherId, type: v.type, mode: 'item', targetLineKey: lineKey, discountAmount: discountAmount });
   closeVoucherItemPicker();
   renderPosCart();
@@ -3669,6 +3670,23 @@ function posCatShort_(cat) { return String(cat || '').split('_').pop(); }
 function posLineIsSingle_(c) {
   const item = (CATALOG[c.cat] || []).find(it => it.name === c.baseName);
   return !!(item && item.price_set) && c.basePrice !== item.price_set;
+}
+// 12-23 (30s-2) 券上設「點套餐只折單點價」：這一列點的是套餐就折單點價，差價照收（會員的券、紙本按鈕都走這裡）。點餐頁 voucherUnit_、後端 discount.js 同一套
+function posVoucherUnit_(type, c) {
+  const base = c.basePrice != null ? c.basePrice : c.price, b = VOUCHER_BEHAVIOR[type];
+  if (!b || b.setRule !== 'single' || b.effect !== 'free') return base;
+  const it = (CATALOG[c.cat] || []).find(x => x.name === c.baseName);
+  return it && it.price_set && it.price > 0 && base === it.price_set ? Math.min(it.price, base) : base;
+}
+// 券上的「最多折多少元」：照規則算完，超過就只折到上限
+function posOffCap_(type, off) { const m = Number((VOUCHER_BEHAVIOR[type] || {}).maxOff) || 0; return m > 0 ? Math.min(off, m) : off; }
+// 折扣那一行後面的小字：套餐補了多少差價、被上限擋住要補多少
+function posSetGapText_(d) {
+  const c = d.targetLineKey ? posCart.find(x => x.lineKey === d.targetLineKey) : null; if (!c) return '';
+  const b = VOUCHER_BEHAVIOR[d.type] || {}, base = c.basePrice != null ? c.basePrice : c.price;
+  if (b.effect !== 'free' || !b.setRule && !b.maxOff) return '';
+  const gap = base - d.discountAmount, it = (CATALOG[c.cat] || []).find(x => x.name === c.baseName);
+  return gap > 0 ? (it && it.price_set && base === it.price_set ? '（套餐補差價 $' : '（最多折 $' + b.maxOff + '，補 $') + gap + '）' : '';
 }
 // 12-03 老闆：同一份不能被折兩次——某一列被單品折抵（兌換券、活動鍵）折的次數不能超過份數
 function posLineDiscountCount_(lineKey) {
@@ -3977,7 +3995,7 @@ function applyDirectDiscountEffect_(type, effect, lineKey) {
   }
 
   // 折抵只算基準價(顧客選單點/升級套餐當下的整組價)，客製化加價一律不打折
-  const base = line.basePrice != null ? line.basePrice : line.price;
+  const base = posVoucherUnit_(type, line);
   let discountAmount = 0;
   if (effect === 'free') {
     discountAmount = base;
@@ -3993,6 +4011,7 @@ function applyDirectDiscountEffect_(type, effect, lineKey) {
     changePosQty(lineKey, posAddOneUnits_(lineKey, type));   // 12-04：第 2 組沒有原價那份就連原價一起加
     discountAmount = base - 1;
   }
+  if (effect !== 'addOne') discountAmount = posOffCap_(type, discountAmount);
   directDiscounts.push({ type, discountAmount, targetLineKey: lineKey, ...posActTag_(type) });
   closeDirectDiscountItemPicker();
   renderPosCart();
@@ -5779,7 +5798,7 @@ function renderPosCart() {
   if (voucherEl) {
     voucherEl.innerHTML = appliedVouchers.map(v => `
       <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem;color:var(--brand);padding:4px 0;">
-        <span>已套用兌換券：${v.type} -$${v.discountAmount}</span>
+        <span>已套用兌換券：${v.type} -$${v.discountAmount}${posSetGapText_(v)}</span>
         <button class="btn" style="padding:2px 7px;font-size:0.72rem;" onclick="clearAppliedVoucher('${v.voucherId}')">取消</button>
       </div>`).join('');
   }
@@ -5789,7 +5808,7 @@ function renderPosCart() {
     const perkLine = (label, amt) => `<div style="font-size:0.8rem;color:#b5642a;padding:4px 0;">會員權益（${selectedMember.tier}）：${label} -$${amt}</div>`;
     directEl.innerHTML = directDiscounts.map((d, i) => `
       <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem;color:var(--brand);padding:4px 0;">
-        <span>門市活動：${d.type} ${d.discountAmount >= 0 ? '-' : '+'}$${Math.abs(d.discountAmount)}</span>
+        <span>門市活動：${d.type} ${d.discountAmount >= 0 ? '-' : '+'}$${Math.abs(d.discountAmount)}${posSetGapText_(d)}</span>
         <button class="btn" style="padding:2px 7px;font-size:0.72rem;" onclick="clearDirectDiscount(${i})">取消</button>
       </div>`).join('')
       + (perks.spend ? perkLine('滿額折', perks.spend) : '')
