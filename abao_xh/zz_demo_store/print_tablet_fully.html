@@ -30,7 +30,24 @@
   /* 斷線橫幅：放在最上面，iframe 只露出一小塊時也看得到 */
   #linkBanner { display:none; position:sticky; top:0; z-index:10; background:var(--bad); color:#fff; font-weight:bold; font-size:17px; text-align:center; padding:10px; border-radius:8px; margin:-12px 0 12px; }
   body.linkdown #linkBanner { display:block; }
+  .in-pos-only { display:none; }
+  /* 12-24 (12k) 放在 POS 頁右上角小框（260×110）時：三行狀態放最上面、①②③ 緊接在下面，標題和說明不顯示；其他照舊往下推。
+     只改排列，元件一個都沒拿掉（列印迴圈、看門狗會讀 interval、optCut 這些格子）。單獨打開這頁時照舊 */
+  html.in-pos body { padding:6px 8px 20px; font-size:14px; }
+  html.in-pos .in-pos-only { display:inline; } html.in-pos .not-in-pos, html.in-pos h1, html.in-pos .sub, html.in-pos .warnbox { display:none; }
+  html.in-pos .wrap { display:flex; flex-direction:column; }
+  html.in-pos .card.st, html.in-pos .grid { display:contents; }
+  html.in-pos .kv { order:5; display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.4; padding:4px 2px; border-bottom:1px solid var(--line); }
+  html.in-pos .kv b { font-size:14px; text-align:right; overflow-wrap:anywhere; }
+  html.in-pos .kv.top { order:1; color:var(--ink); font-size:14px; line-height:1.5; padding:4px 2px; }
+  html.in-pos .kv.top.p2 { order:2; } html.in-pos .kv.top.p3 { order:3; }   /* 順序跟出單機設定頁、驗收單一樣：出單機→杯貼機→接單列印 */
+  html.in-pos .card { order:4; padding:8px 0 0; margin:0 0 8px; border:0; background:none; }
+  html.in-pos .card.lg { order:6; }
+  html.in-pos .card > button { display:block; width:100%; min-height:44px; margin:0 0 8px; }
+  html.in-pos body.linkdown { background:#fde3df; }
+  html.in-pos #linkBanner { order:0; position:static; font-size:14px; line-height:1.4; padding:5px 8px; margin:0 0 4px; }
 </style>
+<script>try { if (window.parent !== window) document.documentElement.classList.add('in-pos'); } catch (e) {}</script>
 </head>
 <body>
 <div style="background:#ff9800;color:#fff;font-size:12px;padding:4px 10px;text-align:center;">🧪 示範門市測試版：資料寫進新後端，不是正式營業用</div>
@@ -40,15 +57,15 @@
   <div class="sub">用 BZ POS App 開 POS 頁（舊平板用 Fully Kiosk Browser，要在 Fully 設定開「Enable JavaScript Interface」；不能用 Chrome）。POS 頁開著、螢幕不要關，會自動把訂單印到出單機。</div>
   <div class="warnbox"><b>出單方式在 POS 頁「POS管理 → 出單機設定」切換（藍牙／網路出單機）。</b>網路出單機：平板經店裡路由器直接送到出單機 IP，不經外網（斷網照印）；會回報沒紙、上蓋打開。藍牙出單機：目前沒有缺紙／上蓋偵測，但送不出去會馬上發現，所以抓得到印表機關機／藍牙斷線：斷線時頁面變紅＋嗶聲、暫停領單（單子留在佇列不會漏），每15秒自動重連，恢復後自動補印。</div>
 
-  <div class="card">
+  <div class="card st">
     <div class="grid">
       <div class="kv">出單方式<b id="stIface" class="bad">尚未偵測</b></div>
-      <div class="kv">印表機連線<b id="stPort" class="bad">尚未連線</b></div>
-      <div class="kv">接單列印<b id="stRun" class="bad">未開始</b></div>
+      <div class="kv top"><span class="not-in-pos">印表機連線</span><span class="in-pos-only">出單機</span><b id="stPort" class="bad">尚未連線</b></div>
+      <div class="kv top p3">接單列印<b id="stRun" class="bad">未開始</b></div>
       <div class="kv">最後一次查詢<b id="stPoll">—</b></div>
       <div class="kv">今日已送印<b id="stCount">0 張</b></div>
       <div class="kv">心跳單<b id="stHeartbeat">尚未開始</b></div>
-      <div class="kv">杯貼標籤機<b id="stLabel">不使用</b></div>
+      <div class="kv top p2"><span class="not-in-pos">杯貼標籤機</span><span class="in-pos-only">杯貼機</span><b id="stLabel">不使用</b></div>
     </div>
   </div>
 
@@ -64,7 +81,7 @@
     <div class="hint">前置（藍牙出單機）：平板先在系統藍牙配對好印表機；用 Fully 的平板要開「Enable JavaScript Interface」；其他會連這台印表機的 App 要關掉（會搶同一台印表機）。網路出單機不用配對，到 POS 頁「POS管理 → 出單機設定」選網路。第一次依序按①②③，之後重開頁面會自動連線、自動開始。<b>重開頁面後請點一下畫面任一處</b>，嗶聲才會啟用。</div>
   </div>
 
-  <div class="card"><div id="log"></div></div>
+  <div class="card lg"><div id="log"></div></div>
 </div>
 
 <script>
@@ -913,6 +930,18 @@ setInterval(() => {
     busy = false; lastTickBeat = Date.now(); schedule(0);
   }
 }, 15000);
+
+// ---------- 12-24 (12k) 小框：有狀況（斷線、出單密碼有誤）時，10 秒沒人碰就回最上面，不會停在下面看不到紅字；正在按就不跳 ----------
+if (document.documentElement.classList.contains('in-pos')) {
+  let touchedAt = 0, tickAt = Date.now();
+  ['pointerdown', 'touchmove', 'wheel', 'keydown'].forEach(n => document.addEventListener(n, () => { touchedAt = Date.now(); }, { passive: true }));
+  setInterval(() => {
+    const now = Date.now();
+    if (now - tickAt > 5000) touchedAt = now;   // 剛輸入完 PIN／出單密碼（那段時間畫面是停住的）＝當作有人在用
+    tickAt = now;
+    if (window.scrollY > 0 && now - touchedAt > 10000 && (document.body.classList.contains('linkdown') || document.body.classList.contains('alarm'))) window.scrollTo(0, 0);
+  }, 2000);
+}
 
 // ---------- 螢幕不休眠 ----------
 let wakeLock = null;
