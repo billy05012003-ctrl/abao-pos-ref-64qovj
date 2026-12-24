@@ -5638,7 +5638,7 @@ function cartStoreStatusRender_(d) {
   if (!el || !pay) return;
   const paused = !!(d && d.paused), busy = !STORE_MODE_ && !!(d && !d.paused && d.busy && d.busyIntervalMinutes > 0);   // 12-22 (31a) 門市點餐不算忙碌
   pay.classList.toggle('paused', paused);
-  if (STORE_MODE_) soBlock_(paused ? 'paused' : (STORE_ORDER_CFG_ ? '' : 'off'));
+  if (STORE_MODE_) { soStatusSet_(d); soBlockRefresh_(); }
   if (paused) {
     el.textContent = '⛔ 門市目前暫停接單中，暫時無法送出訂單，請稍後再回來下單（購物車會幫你留著）。';
     el.style.background = '#fdecea'; el.style.color = '#c0392b'; el.style.display = 'block';
@@ -5761,6 +5761,7 @@ function closeAll() {
   otherNeedsSel = []; otherNeedsNone = false;
   saveCartSession();
   updateCartBar();
+  if (STORE_MODE_) soBlockRefresh_();   // 12-23 (35d) 訂單完成關掉後才擋
 }
 
 let pendingOrderContext = null;
@@ -5892,6 +5893,7 @@ function submitOrder(e) {
       // 活動限量額滿(第三波)：這次把有限量的活動券拿掉(不然會自動再套上去、一直送不出去)，顧客照原價再送一次
       hidePayBusy_();
       const failMsg = data.message || '';
+      if (STORE_MODE_ && /現在沒有營業/.test(failMsg)) setTimeout(soRecheck_, 0);   // 12-23 (35d) 頁面開著跨過打烊：後端擋下後換成「現在沒有營業」
       const recent = data.code === 'recent_paid' && data.recentOrder;   // 12-19 (30q) 不是錯誤：先放回購物車再問顧客
       const full = /名額已經滿了/.test(failMsg);
       const slotFull = /取餐時段已額滿/.test(failMsg);   // 後端 slot_full：這個時段真的不能再收了
@@ -6727,7 +6729,7 @@ function soApply_() {
   if (document.getElementById('home-group-btn')) renderStoreStrip_();
   checkOrderWindow();
   payMethodSelectRefresh_();
-  soBlock_(STORE_ORDER_CFG_ ? '' : 'off');
+  soCfgLoaded_ = true; soBlockRefresh_();
 }
 // 12-23 (35b) 選店畫面：每間店一列，沒開放的灰色不能點；每次都要自己選，不標、不帶上次的店（LINE 選單四店共用，系統不知道人在哪間）
 function soStoreName_() { const p = STORE_PROFILE_ || {}, s = (ONLINE_STORES_ || []).find(x => x.storeId === STORE_ID) || {}, h = document.querySelector('header h1'); return p.shortName || s.shortName || p.displayName || (h ? h.textContent.trim() : ''); }
@@ -6749,8 +6751,10 @@ function soPickOpen_(canBack) {
       return;
     }
     if (!d.stores.length) { soPicked_(); return; }   // 這個品牌沒有可以選的店（示範門市沒接 LINE）：留在這間
-    soPickList_ = d.stores.slice().sort((a, b) => (b.storeOrder === true) - (a.storeOrder === true));   // 有開放的在上面
-    show(soPickList_.map((s, i) => '<button type="button" class="sp-st"' + (s.storeOrder ? ' onclick="soPickGo_(' + i + ')"' : ' disabled') + '><b>' + escapeHtml_(s.shortName || s.displayName) + '</b><span>' + (s.storeOrder ? escapeHtml_(s.address || '') : '尚未開放，請找夥伴點餐') + '</span></button>').join(''));
+    const rank = s => s.storeOrder ? (s.openNow === false ? 1 : 0) : 2;   // 12-23 (35d) 可以點的在上面、沒營業的中間、沒開放的下面
+    soPickList_ = d.stores.slice().sort((a, b) => rank(a) - rank(b));
+    show(soPickList_.map((s, i) => '<button type="button" class="sp-st"' + (rank(s) === 0 ? ' onclick="soPickGo_(' + i + ')"' : ' disabled') + '><b>' + escapeHtml_(s.shortName || s.displayName) + '</b><span>' + ['' + escapeHtml_(s.address || ''), '現在沒有營業', '尚未開放，請找夥伴點餐'][rank(s)] + '</span></button>').join('')
+      + (soPickList_.some(s => rank(s) === 1) ? '<button type="button" class="sp-link" onclick="soPickOpen_(' + !!canBack + ')">重新整理</button>' : ''));
   });
 }
 function soPickClose_() { soPickOpen_.n = (soPickOpen_.n || 0) + 1; const el = document.getElementById('so-pick'); if (el) el.style.display = 'none'; }
@@ -6765,7 +6769,7 @@ function soPicked_() {
   soPickClose_(); soNames_();
 }
 function soPickGo_(i) {
-  const s = (soPickList_ || [])[i]; if (!s || !s.storeOrder) return;
+  const s = (soPickList_ || [])[i]; if (!s || !s.storeOrder || s.openNow === false) return;
   if (s.storeId === STORE_ID) { soPicked_(); return; }
   if (cart.length && !confirm('換到「' + (s.shortName || s.displayName) + '」後，購物車裡的餐點要重新點，確定要換嗎？')) return;
   soLeave_();
@@ -6779,11 +6783,46 @@ function soStart_(stay) {
   if (soPickPending_) soPickOpen_(false);
   else if (FROM_RICHMENU_) soPicked_();   // LINE 轉第二次網址：已經選過，把 rm=1 拿掉
 }
-// 整頁擋住：這間店沒開門市點餐、或門市暫停接單（含平板斷網自動暫停）→ 請到櫃台找夥伴點餐
+// 12-23 (35d) 要不要整頁擋住，只在這裡判斷（設定、暫停、打烊哪個先讀到都不會互相蓋掉）：沒開放＞打烊＞暫停
+//   正在確認付款、訂單完成、看「我的訂單」時不擋（打烊前付完款的人還要看自己的單）；擋著的時候每分鐘重查，開店了自己解除
+var soCfgLoaded_ = false, soPaused_ = false, soClosed_ = false, soTimer_ = null;
+function soStatusSet_(d) { if (d) { soPaused_ = !!d.paused; soClosed_ = d.open === false; } }
+function soBlockRefresh_() {
+  if (!STORE_MODE_) return;
+  const shown = id => { const e = document.getElementById(id); return !!e && e.style.display === 'block'; };
+  const busy = document.getElementById('cart-overlay').classList.contains('open') && (shown('confirm-view') || shown('mpg-waiting-view'));
+  const why = soCfgLoaded_ && !STORE_ORDER_CFG_ ? 'off' : soClosed_ ? 'closed' : soPaused_ ? 'paused' : '';
+  soBlock_(busy || homeTab_ === 'mine' ? '' : why);
+  if (soTimer_) { clearTimeout(soTimer_); soTimer_ = null; }
+  if (why === 'closed' || why === 'paused') soTimer_ = setTimeout(() => { if (document.visibilityState === 'hidden') soBlockRefresh_(); else soRecheck_(); }, 60000);
+}
+function soRecheck_(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '讀取中…'; }
+  apiGet_({ action: 'storeStatus', storeId: STORE_ID }).then(d => {
+    if (d && d.status === 'ok') { cartStoreStatus_ = d; cartStoreStatusAt_ = Date.now(); cartStoreStatusRender_(d); } else soBlockRefresh_();
+  }).catch(() => soBlockRefresh_());
+}
+// 今天的營業時間：特殊日期優先，沒有就照每週的
+function soHoursText_() {
+  const sp = SPECIAL_DATES[todayYmd_()];
+  if (sp && sp.closed) return '今天公休';
+  if (sp && sp.start && sp.end) return '今天 ' + sp.start + '～' + sp.end;
+  return BUSINESS_HOURS_LIST_.length ? formatBusinessHoursLines_(BUSINESS_HOURS_LIST_).join('\n') : '';
+}
+// 整頁擋住：這間店沒開門市點餐、打烊、或門市暫停接單（含平板斷網自動暫停）
 function soBlock_(why) {
   let el = document.getElementById('so-block');
   if (!why) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'so-block'; document.body.appendChild(el); }
+  if (why === 'closed') {
+    el.innerHTML = '<div style="font-size:3rem;">🌙</div><div style="font-size:1.3rem;font-weight:700;margin:10px 0 6px;">現在沒有營業</div>'
+      + '<div style="font-size:0.95rem;"><b>' + escapeHtml_(soStoreName_()) + '</b></div><div style="color:var(--muted);font-size:0.9rem;white-space:pre-line;margin:4px 0 16px;">' + escapeHtml_(soHoursText_()) + '</div>'
+      + '<button type="button" class="btn-primary" style="max-width:300px;margin:0;" onclick="soPickOnline_()">改用線上點餐，預約取餐</button>'
+      + '<button type="button" class="btn-secondary" style="max-width:300px;" onclick="soRecheck_(this)">再試一次</button>'
+      + '<button type="button" class="sp-link" onclick="switchHomeTab_(\'mine\')">看我的訂單</button><button type="button" class="sp-link" onclick="soPickOpen_(true)">換店</button>';
+    el.style.display = 'flex';
+    return;
+  }
   el.innerHTML = '<div style="font-size:3rem;">🙋</div><div style="font-size:1.3rem;font-weight:700;margin:10px 0 6px;">請到櫃台找夥伴點餐</div>'
     + '<div style="color:var(--muted);font-size:0.9rem;">' + (why === 'paused' ? '門市點餐暫停中，夥伴會在櫃台幫你點。' : '這間店目前沒有開放手機門市點餐。') + '</div>'
     + '<div style="margin-top:18px;font-size:0.95rem;">您選的是：<b>' + escapeHtml_(soStoreName_()) + '</b></div><button type="button" class="sp-link" onclick="soPickOpen_(true)">不是這間，換店</button>';
@@ -6828,6 +6867,7 @@ function soPagerPick_(n) { soPagerNo_ = n; soPagerSkip_ = n === null; if (n === 
 // 前往付款前檢查；有問題回 true（已經提示顧客）
 function soCheck_() {
   if (!STORE_ORDER_CFG_) { soBlock_('off'); return true; }
+  if (soClosed_ || soPaused_) { soBlockRefresh_(); return true; }
   if (!soDine_) { alert('請選內用或外帶'); return true; }
   if (soPagerShown_() && !soPagerSkip_) {
     if (STORE_ORDER_CFG_.pagerTpl === 'B' && !(soPagerNo_ >= 1 && soPagerNo_ <= 99)) { alert('請輸入取餐器上的號碼，或按「略過，到櫃台再拿」'); return true; }
@@ -7494,6 +7534,7 @@ function switchHomeTab_(tab, noScroll) {
   updatePerkBadge_();   // 12-01：跨過午夜切分頁時紅色數字跟著換
   if (tab === 'mine') loadMyOrders_(false);    // 我的訂單(10-08)：20 秒內切回來不重讀
   if (!noScroll) window.scrollTo(0, 0);
+  if (STORE_MODE_) soBlockRefresh_();   // 12-23 (35d) 我的訂單不擋、切回點餐再擋
 }
 function updateHomeTabBadge_(count) {
   // 12-01 老闆定：「線上點餐」分頁不顯示數量（購物車改右下浮動圓鈕、上面就有數量）
@@ -8307,7 +8348,7 @@ function applyItemAvailability(ready) {
   (ready || apiGet_({ action: 'storeStatus', storeId: STORE_ID })).then(data => {
     if (!data || data.status !== 'ok') return;
     const storeEl = document.getElementById('store-status-notice');
-    if (STORE_MODE_ && data.paused) soBlock_('paused');   // 12-22 (31a) 門市點餐：暫停（含平板斷網自動暫停）＝請到櫃台找夥伴點餐
+    if (STORE_MODE_) { soStatusSet_(data); soBlockRefresh_(); }   // 12-22 (31a) 門市點餐：暫停（含平板斷網自動暫停）＝請到櫃台找夥伴點餐
     if (data.paused) {
       storeEl.textContent = '⛔ 門市目前暫停接單中，暫時無法送出訂單，請稍後再回來下單。';
       storeEl.style.display = 'block';
