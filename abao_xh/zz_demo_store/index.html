@@ -945,6 +945,7 @@
       <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。</p>
       <p id="confirm-wait-tip" style="font-size:0.85rem;color:#a3620a;margin:-4px 0 8px;font-weight:600;">店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。</p>
       <div id="confirm-store" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fffaf5;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
+      <div id="confirm-spg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <pre id="order-summary"></pre>
       <button class="btn-primary" onclick="closeAll()">完成，關閉視窗</button>
       <button type="button" id="confirm-mine-btn" onclick="closeAll(); openMyOrdersTab_()" style="display:block;width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);background:#fff;border-radius:10px;font-weight:700;color:var(--brand);">查看我的訂單</button>
@@ -2048,7 +2049,23 @@ function formatDateLabel(offsetDays) {
   return `${md}（${dayName}）`;
 }
 
+// ---- 12-24 (D9) 滿額自動送券的提示（後端 storeScheduleSettings 的 spendGift；沒帶＝沒有活動）----
+//   只提示，真的送是取餐隔天凌晨後端做（退款、超過每天上限、限量送完就不會有）
+let SPG_ = [];
+function spgSet_(list) { SPG_ = Array.isArray(list) ? list.filter(g => g && g.voucherName && Number(g.minTotal) > 0) : []; }
+function spgHits_(total, ymd) { return SPG_.filter(g => Number(total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
+function spgMd_(ymd) { return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
+function spgWhen_(g) { return g.validDays ? '拿到後 ' + g.validDays + ' 天內可用' : spgMd_(g.validFrom) + '～' + spgMd_(g.validTo) + ' 可用'; }
+function spgConfirm_(ctx) {   // 訂單完成畫面
+  const el = document.getElementById('confirm-spg'); if (!el) return;
+  const hits = ctx && ctx.pickYmd ? spgHits_(ctx.total, ctx.pickYmd) : [];
+  el.innerHTML = hits.map(g => '🎁 這張單滿 $' + Number(g.minTotal) + '，<b>取餐隔天</b>會送您「' + escapeHtml_(g.voucherName) + '」1 張（' + spgWhen_(g) + '），放在會員的「兌換券」裡。' + (Number(g.dailyCap) === 1 ? '<br><span style="font-size:0.8rem;">每位會員每天最多 1 張；退款就不送。</span>' : '')).join('<br>');
+  el.style.display = hits.length ? 'block' : 'none';
+}
+function spgPickYmd_(offset) { const d = new Date(); d.setDate(d.getDate() + (Number(offset) || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
 function applyScheduleSettings_(data) {
+  spgSet_(data.spendGift);   // 12-24 (D9)
   const config = data.config || {};
   STORE_ORDER_CFG_ = data.storeOrder && data.storeOrder.enabled ? data.storeOrder : null;   // 12-22 (31a)(31d)
   if (STORE_MODE_) setTimeout(soApply_, 0);
@@ -5843,7 +5860,7 @@ function submitOrder(e) {
   // voucherIds/phone先存著，等藍新付款成功那一步才由後端核銷，
   // 避免顧客填完折抵資訊卻棄單，兌換券卻已經被扣掉的情況
   const soX = STORE_MODE_ ? soPayload_(payAtPickupChosen) : null;   // 12-22 (31a)(31d) 門市點餐：內用外帶、取餐器、第二張櫃台單怎麼處理
-  pendingOrderContext = { orderNo, summary, total, backendOrderId: null, voucherIds: appliedVoucherIds, voucherPhone: phone, payAtPickup: payAtPickupChosen, linePay: linePayChosen, cartBackup: cartBackup, storeOrder: !!soX, groupPay: groupCheckoutMode && groupCtx ? 'host' : '',
+  pendingOrderContext = { orderNo, summary, total, backendOrderId: null, voucherIds: appliedVoucherIds, voucherPhone: phone, payAtPickup: payAtPickupChosen, linePay: linePayChosen, cartBackup: cartBackup, storeOrder: !!soX, pickYmd: gp ? '' : spgPickYmd_(STORE_MODE_ ? 0 : dateValue), groupPay: groupCheckoutMode && groupCtx ? 'host' : '',
     needsBackup: { sel: otherNeedsSel.slice(), none: otherNeedsNone, note },   // 10-11：藍新沒付款就返回時，其他需求/備註跟品項一起放回
     voucherBackup: checkoutSelectedVouchers.filter(v => !v.auto).map(v => ({ voucherId: v.voucherId, type: v.type })) };   // 顧客手動選的兌換券(活動券/等級優惠會自動重套)
   cart = [];
@@ -5946,6 +5963,7 @@ function completeOrderConfirmation_(ctx, skipConfirmPayment) {
     if (msg && !ctx.payAtPickup) msg.textContent = CONFIRM_MSG_DEFAULT_;   // 12-23 (35b) 同一頁上一張是到櫃台付款時，字要換回來
     cwCounter_ = !!(ctx.payAtPickup && ctx.storeOrder);
     if (msg && ctx.payAtPickup) msg.textContent = ctx.storeOrder ? '訂單已成立，請到櫃台付款（30 分鐘內沒付款會自動取消）。' : '訂單已成立，請於取餐時完成付款。';   // 12-22 (31a)   // 12-01 (19l) 老闆：拿掉「如需協助請來電客服…」，電話看下面「打電話給門市」
+    spgConfirm_(ctx);   // 12-24 (D9) 滿額送券提示
     document.getElementById('confirm-view').style.display = 'block';
     showFriendPromo_();
     ikkyuMount_('confirm-ikkyu', 'c', true);   // 12-06 一休和尚欄（每次完成頁都重新一張空白的）
@@ -6374,6 +6392,7 @@ function pollMpgOrderStatus_(orderId, ctx, attempt) {
         // localStorage剛好被清過或跨裝置導回，摘要內容還原不了，至少讓顧客知道訂單編號跟成功狀態
         document.getElementById('order-no').textContent = orderId;
         document.getElementById('order-summary').textContent = '付款已完成，取餐時請至現場出示此畫面。';
+        spgConfirm_(null);
         document.getElementById('confirm-view').style.display = 'block';
         showFriendPromo_();
         ikkyuMount_('confirm-ikkyu', 'c', true);

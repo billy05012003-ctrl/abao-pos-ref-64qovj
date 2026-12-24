@@ -927,7 +927,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.50.0","b":107};
+const POS_VERSION_ = {"v":"1.56.0","b":115};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4328,9 +4328,21 @@ function catHoursSet_(ch, hol) {
   catHoursHolidays_ = Array.isArray(hol) ? hol.filter(d => typeof d === 'string') : [];
 }
 try { const c = JSON.parse(localStorage.getItem(CAT_HOURS_CACHE_KEY_) || 'null'); if (c) catHoursSet_(c.categoryHours, c.holidays); } catch (e) {}
+// ---- 12-24 (D9) 滿額自動送券的提示（後端 storeScheduleSettings 的 spendGift；沒帶＝沒有活動）----
+//   只提示，真的送是取餐隔天凌晨後端做（退款、超過每天上限、限量送完就不會有）
+let SPG_ = [];
+function spgSet_(list) { SPG_ = Array.isArray(list) ? list.filter(g => g && g.voucherName && Number(g.minTotal) > 0) : []; }
+function spgHits_(total, ymd) { return SPG_.filter(g => Number(total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
+function spgMd_(ymd) { return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
+function spgWhen_(g) { return g.validDays ? '拿到後 ' + g.validDays + ' 天內可用' : spgMd_(g.validFrom) + '～' + spgMd_(g.validTo) + ' 可用'; }
+function spgNotes_(p) {   // 結帳完成那一行：有會員才寫（非會員不送）
+  if (!p || !p.memberPhone) return [];
+  return spgHits_(p.totalAmount, p.pickupDate || todayYmd_()).map(g => '🎁 滿 $' + Number(g.minTotal) + '：取餐隔天送「' + g.voucherName + '」到會員帳號（' + spgWhen_(g) + (Number(g.dailyCap) === 1 ? '、每人每天 1 張' : '') + '）');
+}
 function loadCatHours_() {
   try {
     return apiGet({ action: 'storeScheduleSettings', storeId: STORE_ID }).then(d => {
+      if (d && d.status === 'ok') spgSet_(d.spendGift);   // 12-24 (D9) 每 10 分鐘跟著更新
       if (!d || d.status !== 'ok' || !d.categoryHours || typeof d.categoryHours !== 'object') return;   // 讀不到／舊後端：維持上次存的
       catHoursSet_(d.categoryHours, d.holidays);
       try { localStorage.setItem(CAT_HOURS_CACHE_KEY_, JSON.stringify({ categoryHours: d.categoryHours, holidays: Array.isArray(d.holidays) ? d.holidays : [], at: Date.now() })); } catch (e) {}
@@ -6205,6 +6217,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     if (data.pointsEarned) notes.push(`本次消費獲得 ${data.pointsEarned} 點`);
     if (paymentMethod === '取餐付款') notes.push('⚠️顧客尚未付款，取餐前請先在「待取餐訂單」標記已收款');
     if (data.invoice) notes.push(posEinvNote_(data.invoice));   // 11-20 (3e)
+    notes.push(...spgNotes_(payload));   // 12-24 (D9)
     document.getElementById('pos-confirm-points').textContent = notes.join('　');
     posConfirmChangeShow_(paymentMethod);   // 11-22 (19q)
     posFail_ = { key: '', n: 0 };
@@ -7067,7 +7080,7 @@ function lpHandleResult_(d) {
   ocLoad_();
 }
 function lpSuccess_(d) {
-  const fromCart = !!(lpCtx_ && lpCtx_.payload);
+  const fromCart = !!(lpCtx_ && lpCtx_.payload), spg = spgNotes_(lpCtx_ && lpCtx_.payload);   // 12-24 (D9)
   document.getElementById('lp-scan-overlay').classList.remove('open');
   lpCtx_ = null;
   ocLoad_();
@@ -7077,6 +7090,7 @@ function lpSuccess_(d) {
   soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d) 內用給取餐器號碼（已結案的單後端會改回未取餐）
   const notes = ['LINE Pay 收款成功'];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
+  notes.push(...spg);
   if (d.invoice) notes.push(posEinvNote_(d.invoice));   // 11-20 (3e)
   document.getElementById('pos-confirm-points').textContent = notes.join('　');
   document.getElementById('pos-checkout-panel').style.display = 'none';
@@ -7274,7 +7288,7 @@ function tqPoll_(final) {
     .finally(() => { if (tqCtx_) tqCtx_.polling = false; });
 }
 function tqSuccess_(d) {
-  const fromCart = !!(tqCtx_ && tqCtx_.payload), total = tqCtx_ ? tqCtx_.total : 0;
+  const fromCart = !!(tqCtx_ && tqCtx_.payload), total = tqCtx_ ? tqCtx_.total : 0, spg = spgNotes_(tqCtx_ && tqCtx_.payload);   // 12-24 (D9)
   tqStopTimers_();
   document.getElementById('tq-overlay').classList.remove('open');
   tqCtx_ = null;
@@ -7287,6 +7301,7 @@ function tqSuccess_(d) {
   soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d)
   const notes = [how];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
+  notes.push(...spg);
   if (d.invoice) notes.push(posEinvNote_(d.invoice));   // 11-20 (3e)
   document.getElementById('pos-confirm-points').textContent = notes.join('　');
   document.getElementById('pos-checkout-panel').style.display = 'none';
