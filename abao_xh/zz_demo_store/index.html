@@ -395,6 +395,12 @@
   .pmail .pm-ck input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
   .pmail .pm-err { font-size: 0.8rem; color: #c0392b; margin: 6px 0 0; }
   .pmail .pm-err:empty { display: none; }
+  /* 12-24 (35a-4) 結帳：還沒有信箱就直接出現輸入格；沒填滑付款＝框變紅 */
+  .pmail .pm-lb { display: block; margin: 8px 0 6px; font-size: 0.9rem; color: var(--text); }
+  .pmail .pm-must { margin-left: 6px; font-size: 0.78rem; font-weight: 700; color: #c0392b; }
+  .pmail .pm-tip { font-size: 0.8rem; color: var(--muted); margin: 6px 0 8px; }
+  .pmail.bad { border-color: #c0392b; }
+  .pmail.bad input[type="email"] { border-color: #c0392b; }
   .pmail button.pm-ok { width: 100%; margin: 10px 0 4px; padding: 10px; }
   .pmail details { font-size: 0.8rem; color: var(--muted); line-height: 1.6; padding-bottom: 6px; }
   .pmail summary { display: inline-block; cursor: pointer; color: var(--brand-dark); padding: 6px 0; list-style: none; }
@@ -890,7 +896,7 @@
         <option value="online">線上付款（信用卡）</option>
         <option value="linepay" hidden>LINE Pay</option>
       </select>
-      <div id="checkout-mail" class="pmail" style="display:none;"></div><!-- 12-24 (35a) 付款信箱（iPhone／iPad 選線上付款才出現） -->
+      <div id="checkout-mail" class="pmail" style="display:none;"></div><!-- 12-24 (35a) 付款信箱（選線上付款才出現） -->
       <div id="so-pager-box" style="display:none;margin-top:10px;"></div>
       <!-- 11-20 (3e) 電子發票：店家後台打開才出現（關著跟以前一樣看不到） -->
       <div id="checkout-einv" style="display:none;margin-top:10px;">
@@ -1687,6 +1693,7 @@ function applyLineMember_(member) {
   if (nameEl && !nameEl.value) nameEl.value = member.name || '';
   updatePickupBar_();
   renderMemberVerified_(member);
+  setTimeout(mailRender_, 0);   // 12-24 (35a-4) 購物車開著時才登入好的
   loadCheckoutVouchers();
   if (GIFT_TOKEN_FROM_URL) openGiftClaim_();
 }
@@ -2355,16 +2362,16 @@ function payMethodSelectRefresh_() {
   if (STORE_MODE_) { soRenderPager_(); setTimeout(slidePayText_, 0); }   // 12-22 (31d) 付款方式變了：取餐器那塊跟著出現／不出現
 }
 // ---- 12-24 (35a) 會員信箱（後端 memberEmailGet／memberEmailSet，SQL 114）----
-// 結帳：iPhone／iPad＋這間店有開 Apple Pay＋選線上付款才出現；填了帶給藍新（Apple Pay 頁一定要信箱），付款時存進會員。
-// 讀不到（網路、SQL 還沒貼）＝整塊不出現，付款照舊。結帳只會新增或更新，刪除、同意收通知只在「會員資料」。
-const MAIL_IOS_ = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPad 會自稱 Mac
+// (35a-4) 老闆定的兩條規則：①選線上付款（藍新：信用卡、Apple Pay 都會要信箱）、會員還沒有信箱 → 結帳這裡填一次，沒填不送單
+//   ②已經有信箱 → 自動帶入，要改、要刪、要不要收通知都到「會員資料」。信箱開付款頁時存進會員（後端）。
+// 讀不到（網路、後端錯誤）＝整塊不出現、不檢查，付款照舊：不能因為信箱讓顧客付不了錢。LINE Pay、到櫃台付款不用信箱。
 const MAIL_RE_ = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const mailOk_ = v => v.length <= 50 && MAIL_RE_.test(v);
+const mailOk_ = v => v.length <= 50 && MAIL_RE_.test(v) && !/\.\.|^\.|\.@|@[.-]|-\.|\.-/.test(v);   // 連續的點、頭尾的點也擋：格式錯藍新可能擋整筆，存進會員會每次都付不了
 let mail_ = null, mailFor_ = '', mailAsk_ = null, mailFailAt_ = 0;      // mail_＝{ email, notice }（後端存的）；null＝還沒讀到
-let mailPay_ = '', mailOpen_ = false, mailDraft_ = '', mailErr_ = '', mailSig_ = {};   // mailPay_＝這次付款要用的
+let mailDraft_ = '', mailErr_ = '', mailSig_ = {}, mailWait_ = false, mailPass_ = false, mailLateAt_ = 0;   // mailDraft_＝這次在結帳打的
 function mailLoad_() {
   const ph = verifiedMember && lineSession_ ? String(verifiedMember.phone || '') : '';
-  if (ph !== mailFor_) { mail_ = null; mailAsk_ = null; mailFailAt_ = 0; mailFor_ = ph; mailPay_ = ''; mailOpen_ = false; mailDraft_ = ''; mailErr_ = ''; }
+  if (ph !== mailFor_) { mail_ = null; mailAsk_ = null; mailFailAt_ = 0; mailFor_ = ph; mailDraft_ = ''; mailErr_ = ''; }
   if (!ph) return Promise.resolve(null);
   if (mail_) return Promise.resolve(mail_);
   if (mailAsk_) return mailAsk_;
@@ -2373,13 +2380,13 @@ function mailLoad_() {
     if (ph !== mailFor_) return null;
     mailAsk_ = null;
     if (!d || d.status !== 'ok') { mailFailAt_ = Date.now(); return null; }
-    mail_ = { email: d.email || '', notice: !!d.notice }; mailPay_ = mail_.email;
+    mail_ = { email: mailOk_(d.email || '') ? d.email : '', notice: !!d.notice };   // 以前存到怪格式的當作還沒填
     return mail_;
   }).catch(() => { mailAsk_ = null; mailFailAt_ = Date.now(); return null; });
   return mailAsk_;
 }
 function mailWhere_() {   // 現在該出現在哪裡：'checkout-mail'、'group-mail' 或 ''
-  if (!MAIL_IOS_ || !APPLEPAY_ENABLED || !verifiedMember) return '';
+  if (!verifiedMember) return '';
   const shown = id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; }, val = id => (document.getElementById(id) || {}).value;
   if (shown('group-cart-box')) return shown('group-agree-row') && !(shown('group-paymethod-row') && val('group-pay-method') === 'linepay') ? 'group-mail' : '';   // 各付各的、還能送出（跟同意條款那列同時出現）
   return val('checkout-payment-method') === 'online' ? 'checkout-mail' : '';
@@ -2391,28 +2398,55 @@ function mailRender_() {
     const box = document.getElementById(id); if (!box) return;
     const on = at === id && !!mail_;
     box.style.display = on ? 'block' : 'none';
-    const sig = on ? [mailOpen_, mailPay_, mailErr_].join('|') : '';
     if (!on) { box.innerHTML = ''; mailSig_[id] = ''; return; }
-    if (mailSig_[id] === sig && box.innerHTML) return;   // 沒變就不重畫，不然打字打到一半會跳掉
-    const help = box.querySelector('details'), helpOpen = !!help && help.open;
-    mailSig_[id] = sig;
-    box.innerHTML = `<div class="pm-row"><span>付款信箱（選填）<span class="pm-val">${mailPay_ ? escapeHtml_(mailPay_) : '還沒填'}</span></span>
-        <button type="button" class="pm-link" aria-expanded="${mailOpen_}" onclick="mailToggle_()">${mailOpen_ ? '收起' : mailPay_ ? '變更' : '填寫'}</button></div>
-      ${mailOpen_ ? `<input type="email" id="${id}-in" aria-label="付款信箱" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="name@example.com" value="${escapeHtml_(mailDraft_)}" oninput="mailDraft_=this.value">
-      <div class="pm-err" role="alert">${escapeHtml_(mailErr_)}</div><button type="button" class="btn-secondary pm-ok" onclick="mailDone_()">填好了</button>` : ''}
-      <details${helpOpen ? ' open' : ''}><summary>說明</summary>用 Apple Pay 付款時一定要有信箱。填了會存進會員資料，下次自動帶入。會提供給金流業者寄付款通知。</details>`;
+    const sig = '1' + mail_.email;
+    if (mailSig_[id] !== sig || !box.innerHTML) {   // 沒變就不重畫，不然打字打到一半會跳掉
+      mailSig_[id] = sig;
+      box.innerHTML = mail_.email
+        ? `<div class="pm-row"><span>付款信箱<span class="pm-val">${escapeHtml_(mail_.email)}</span></span>
+        <button type="button" class="pm-link" onclick="mailEditProfile_()">到會員資料修改 ›</button></div>`
+        : `<label class="pm-lb" for="${id}-in">付款信箱<span class="pm-must">必填</span></label>
+        <input type="email" id="${id}-in" aria-describedby="${id}-err ${id}-tip" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="60" enterkeyhint="done" placeholder="name@example.com" value="${escapeHtml_(mailDraft_)}" oninput="mailTyped_(this)" onkeydown="if(event.key==='Enter')this.blur()">
+        <div class="pm-err" id="${id}-err" role="alert"></div><div class="pm-tip" id="${id}-tip">填一次，之後付款會自動帶入</div>`;
+    }
+    const er = document.getElementById(id + '-err'), inp = document.getElementById(id + '-in');
+    if (er) { if (er.textContent !== mailErr_) er.textContent = mailErr_; inp.setAttribute('aria-invalid', mailErr_ ? 'true' : 'false'); }
+    box.classList.toggle('bad', !mail_.email && !!mailErr_);
   });
 }
-function mailToggle_() { mailOpen_ = !mailOpen_; mailErr_ = ''; mailDraft_ = mailPay_; mailRender_(); if (mailOpen_) { const i = document.getElementById(mailWhere_() + '-in'); if (i) i.focus(); } }
-function mailDone_() {
-  const v = mailDraft_.trim();
-  if (v && !mailOk_(v)) { mailErr_ = '信箱格式不對，請再看一次'; mailSig_ = {}; mailRender_(); return; }
-  mailPay_ = v; mailOpen_ = false; mailErr_ = ''; mailRender_();
+function mailTyped_(el) { mailDraft_ = el.value; if (mailErr_) { mailErr_ = ''; mailRender_(); } }
+function mailEditProfile_() { openProfile_(); pfMailOpen_ = true; setTimeout(() => { const b = document.getElementById('pf-mail'); if (b) b.scrollIntoView({ block: 'nearest' }); }, 60); }
+function mailReady_() {   // 等信箱讀好（最多 3 秒；剛等過又沒等到就不再等）
+  if (mail_ && mailFor_ === String((verifiedMember || {}).phone || '')) return Promise.resolve(mail_);
+  if (Date.now() - mailLateAt_ < 30000) return Promise.resolve(null);
+  return Promise.race([mailLoad_(), new Promise(r => setTimeout(() => r(null), 3000))]).then(m => { if (!m) mailLateAt_ = Date.now(); return m; });
 }
-function mailForPay_() {   // 開藍新付款頁時一起送；打到一半沒按「填好了」但格式對也算；格式不對就不送，不擋付款
-  if (!MAIL_IOS_ || !APPLEPAY_ENABLED || !mail_) return {};
-  const d = mailDraft_.trim(), v = mailOpen_ && d && mailOk_(d) ? d : mailPay_;
-  return v ? { email: v, emailSave: v.toLowerCase() !== mail_.email.toLowerCase() } : {};
+// 送單前檢查：回 true＝先停。還沒讀到就等一下（最多 3 秒）再自己接著送；讀不到就放行
+function mailStop_(again) {
+  if (mailPass_) return false;
+  if (mailWait_) return true;
+  const at = mailWhere_(); if (!at) return false;
+  if (!mail_ || mailFor_ !== String(verifiedMember.phone || '')) {
+    mailWait_ = true; showPayBusy_('請稍候…');
+    mailReady_().then(m => {
+      mailWait_ = false; hidePayBusy_(); mailRender_();
+      mailPass_ = !m; try { again(); } finally { mailPass_ = false; }
+    });
+    return true;
+  }
+  if (mail_.email) return false;
+  const v = mailDraft_.trim();
+  if (v && mailOk_(v)) return false;
+  mailErr_ = v ? '信箱格式不對，請再看一次' : '請先填付款信箱，付款通知會寄到這裡';
+  mailRender_();
+  const i = document.getElementById(at + '-in');
+  if (i) { i.scrollIntoView({ block: 'center', behavior: scrollBehavior_() }); i.focus({ preventScroll: true }); }
+  return true;
+}
+function mailForPay_() {   // 開藍新付款頁時一起送；沒有就不送，不擋付款
+  if (!mail_) return {};
+  const v = mail_.email || mailDraft_.trim();
+  return v && mailOk_(v) ? { email: v, emailSave: !mail_.email } : {};
 }
 // 會員資料裡的信箱（所有手機都有）
 let pfMailOpen_ = false;
@@ -2421,14 +2455,15 @@ function pfMailRender_(msg, ok) {
   const box = document.getElementById('pf-mail'); if (!box || !mail_) return;
   const help = box.querySelector('details'), helpOpen = !!help && help.open;
   box.style.display = 'block';
-  box.innerHTML = `<div class="pm-row"><span>信箱（選填）<span class="pm-val">${mail_.email ? escapeHtml_(mail_.email) + (mail_.notice ? '・收通知' : '・只用在付款') : '還沒填'}</span></span>
-      <button type="button" class="pm-link" aria-expanded="${pfMailOpen_}" onclick="pfMailOpen_=!pfMailOpen_;pfMailRender_()">${pfMailOpen_ ? '收起' : mail_.email ? '修改' : '填寫'}</button></div>
+  box.innerHTML = `<div class="pm-row"><span>信箱<span class="pm-val">${mail_.email ? escapeHtml_(mail_.email) + (mail_.notice ? '・收通知' : '・只用在付款') : '還沒填'}</span></span>
+      <button type="button" class="pm-link" aria-expanded="${pfMailOpen_}" onclick="pfMailOpen_=!pfMailOpen_;pfMailRender_()">${pfMailOpen_ ? '收起' : mail_.email ? '修改' : '填寫'}</button></div><div class="pm-tip" style="margin-top:0;">線上付款會自動帶入</div>
     ${pfMailOpen_ ? `<input type="email" id="pf-mail-in" aria-label="信箱，清空就是刪除" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="name@example.com" value="${escapeHtml_(mail_.email)}" oninput="pfMailTyped_()">
     <label class="pm-ck"><input type="checkbox" id="pf-mail-ck"${mail_.notice ? ' checked' : ''}><span>我願意收到店休和活動通知</span></label>
     <div class="pm-err" id="pf-mail-msg" role="alert"></div><button type="button" class="btn-secondary pm-ok" id="pf-mail-save" onclick="pfMailSave_()">儲存信箱</button>` : ''}
     ${msg ? `<div class="pm-err" role="status" style="${ok ? 'color:#1e8e3e;' : ''}">${escapeHtml_(msg)}</div>` : ''}
     <details${helpOpen ? ' open' : ''}><summary>說明</summary>沒勾的話，信箱只用在付款通知。可以隨時取消勾選，或把信箱清空刪除。換信箱要重新勾一次。</details>`;
 }
+function pfMailDirty_() { const i = document.getElementById('pf-mail-in'), c = document.getElementById('pf-mail-ck'); return !!(i && c && mail_ && (i.value.trim() !== mail_.email || c.checked !== mail_.notice)); }
 function pfMailTyped_() {   // 換了信箱，原本的勾選不沿用
   document.getElementById('pf-mail-msg').textContent = '';
   if (mail_.notice && document.getElementById('pf-mail-in').value.trim().toLowerCase() !== mail_.email.toLowerCase()) document.getElementById('pf-mail-ck').checked = false;
@@ -2442,7 +2477,7 @@ function pfMailSave_() {
   apiPost_({ action: 'memberEmailSet', email: v, notice: ck }).then(d => {
     b.disabled = false; b.textContent = '儲存信箱';
     if (!d || d.status !== 'ok') { m.textContent = (d && d.message) || '儲存失敗'; return; }
-    mail_ = { email: d.email || '', notice: !!d.notice }; mailPay_ = mail_.email; mailOpen_ = false; pfMailOpen_ = false;
+    mail_ = { email: d.email || '', notice: !!d.notice }; mailDraft_ = ''; mailErr_ = ''; pfMailOpen_ = false;
     pfMailRender_(v ? '已儲存' : '已刪除', true); mailRender_();
   }).catch(() => { b.disabled = false; b.textContent = '儲存信箱'; m.textContent = '儲存失敗，請確認網路連線後再試'; });
 }
@@ -5649,6 +5684,7 @@ function goToPayment_() {
     return;
   }
   if (!otherNeedsReady_()) return;
+  if (mailStop_(goToPayment_)) return;   // 12-24 (35a-4) 線上付款：會員還沒有信箱要先填
   if (!document.getElementById('agree-terms').checked) { alert('請先勾選同意自取規則、退款政策、服務條款及隱私權政策'); return; }
   checkOrderWindow(); // 只更新提示文字，不阻擋結帳
   // 請客團主結帳(10-04)：取餐時間用開團時定的(後端也以揪團為準)，要改請回揪團畫面
@@ -6177,7 +6213,7 @@ function startMpgPayment(orderId, amount) {
   if (pendingOrderContext && pendingOrderContext.groupPay && groupCtx) pendingOrderContext.groupId = groupCtx.groupId;
   try { localStorage.setItem('abao_mpg_pending_' + orderId, JSON.stringify(Object.assign({}, pendingOrderContext, { savedAt: Date.now() }))); } catch (e) {}   // savedAt：重新打開點餐頁時找「沒付完的單」用(checkUnfinishedPay_)
   const returnUrl = location.origin + location.pathname + '?mpgreturn=1&orderId=' + encodeURIComponent(orderId);
-  apiPost_({ action: 'createMpgPayment', orderId, amount, itemDesc: storeNameForOrder_(), returnUrl, sandbox: MPG_SANDBOX, ...mailForPay_() }).then(data => {
+  mailReady_().then(() => apiPost_({ action: 'createMpgPayment', orderId, amount, itemDesc: storeNameForOrder_(), returnUrl, sandbox: MPG_SANDBOX, ...mailForPay_() })).then(data => {
     if (data.status !== 'ok') {
       payFailed_('目前無法建立付款，請稍後再試，或來電洽詢' + svcText_() + '。' + (data.message ? '\n（' + data.message + '）' : ''));
       return;
@@ -7109,6 +7145,7 @@ function submitMyGroupItems() {
   if (!name) { alert('請填寫你的名字'); document.getElementById('group-my-name').focus(); return; }
   const each = isGroupEach_();
   if (!otherNeedsReady_()) return;   // 自己的其他需求
+  if (each && mailStop_(submitMyGroupItems)) return;   // 12-24 (35a-4)
   if (each && !document.getElementById('group-agree-terms').checked) { alert('請先勾選同意退款政策、服務條款及隱私權政策'); return; }
   if (inGroupOwnShare_()) recalcVoucherDiscounts_();   // 活動券/贈品先算到最新，送進揪團的品項跟金額才對得上
   const btn = document.getElementById('group-submit-btn');
@@ -8009,6 +8046,7 @@ function saveProfile_() {
   const bdEl = document.getElementById('pf-bd');
   const birthday = bdEl ? bdEl.value : '';
   if (!name) { msg.textContent = '姓名不能空白'; return; }
+  if (pfMailDirty_()) { msg.textContent = '信箱還沒存，請先按下面的「儲存信箱」'; return; }
   if (birthday && !confirm(`生日填 ${birthday.replace(/-/g, '/')}，填了之後就不能自己修改，確定嗎？`)) return;
   msg.textContent = ''; btn.disabled = true; btn.textContent = '儲存中…';
   apiPost_({ action: 'updateMemberProfile', name, birthday }).then(data => {
