@@ -929,7 +929,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.56.3","b":118};
+const POS_VERSION_ = {"v":"1.56.4","b":119};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -6211,11 +6211,35 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     offlineCheckout_(payload, payload.clientKey).finally(restoreBtn);
     return;
   }
-  apiPost(payload).then(data => {
-    if (data.status !== 'ok') { alert(data.message || '結帳失敗'); return; }
+  // 12-25 (31d-5) 老闆：廚房單要印得到取餐器號碼 → 內用單先選號碼再送單（推翻 12-22「結帳後才選」；LINE Pay 掃碼、TWQR 還是收款後選）
+  const askPager = () => {
+    if (payload.dineMode !== '內用' || pickupDate || paymentMethod === '取餐付款') { send(null, ''); return; }
+    if (soPicked_ && soPicked_.key === payload.clientKey) { send(soPicked_.no, ''); return; }   // 卡頓重按同一張：沿用上次選的，不再問
+    btn.disabled = true; btn.textContent = '讀取取餐器…';
+    soPickPager_('內用：給哪一顆取餐器？', no => { soPicked_ = { key: payload.clientKey, no: no || null }; send(no, ''); }, {
+      cancelText: '取消（還沒結帳）',
+      onCancel: () => { restoreBtn(); posToast_('還沒結帳。要結帳請再按一次「確認結帳」', 6000); },
+      onFail: () => send(null, soLs_(SO_PAGER_HAS_KEY_) ? '⚠️ 讀不到取餐器，廚房單上沒有號碼，請用單號叫' : '')
+    });
+  };
+  const send = (pagerNo, pagerNote) => {
+  let again = false;
+  btn.disabled = true; btn.textContent = '送出中...';
+  apiPost(pagerNo ? Object.assign({}, payload, { pagerNo }) : payload).then(data => {
+    if (data.status !== 'ok') {
+      if (pagerNo && /^pager_/.test(String(data.code || ''))) {   // 號碼剛被選走／關閉：整張單沒有成立，重新選
+        soPicked_ = null;
+        if (data.code === 'pager_off') soPagerOff_ = Date.now() + 5 * 60000;
+        alert((data.message || '這個號碼不能用') + '\n\n這張單還沒結帳，請重新選號碼。');
+        again = true; return;
+      }
+      alert(data.message || '結帳失敗'); return;
+    }
     document.getElementById('pos-confirm-order-no').textContent = data.orderId;
-    if (paymentMethod !== '取餐付款') soAfterPosCheckout_(data.orderId, pickupDate);   // 12-22 (31d) 內用給取餐器號碼
+    if (pagerNo) { soPagerRemember_(data.orderId, pagerNo); waitPickAdd_(data.orderId); posToast_('🔔 取餐器 ' + pagerNo + ' 號交給顧客', 6000); }
     const notes = [];
+    if (pagerNo) notes.push('🔔 取餐器 ' + pagerNo + ' 號');
+    if (pagerNote) notes.push(pagerNote);
     if (data.pointsEarned) notes.push(`本次消費獲得 ${data.pointsEarned} 點`);
     if (paymentMethod === '取餐付款') notes.push('⚠️顧客尚未付款，取餐前請先在「待取餐訂單」標記已收款');
     if (data.invoice) notes.push(posEinvNote_(data.invoice));   // 11-20 (3e)
@@ -6230,7 +6254,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     // 10-13：卡頓只請店員再按一次(同一把結帳鍵，第一次其實有送到也不會重複)；已經判定離線才改走離線結帳
     if (posOffline_() && !appliedVouchers.length && confirm('網路中斷了，要改用「離線結帳」嗎？\n（照常出單，網路恢復後自動上傳）')) {
       if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
-      offlineCheckout_(payload, payload.clientKey);
+      offlineCheckout_(payload, payload.clientKey).then(() => soOfflineNote_(pagerNo));
       return;
     }
     // 11-22 (19w)：同一張單連續第二次送不出去（還沒被判定斷網）→ 直接問要不要改離線結帳，不用等網路燈變紅
@@ -6238,14 +6262,17 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     if (posFail_.n >= 2 && !appliedVouchers.length && confirm('又送不出去（網路不穩）。\n\n要改用「離線結帳」嗎？照常出單，網路恢復後自動上傳。\n（按「取消」可以再試一次）')) {
       posFail_ = { key: '', n: 0 };
       if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
-      offlineCheckout_(payload, payload.clientKey);
+      offlineCheckout_(payload, payload.clientKey).then(() => soOfflineNote_(pagerNo));
       return;
     }
     alert('送出失敗（網路不穩），請再按一次「確認結帳」' + (posFail_.n >= 2 && appliedVouchers.length ? '\n（有用兌換券不能離線結帳，要先拿掉兌換券）' : ''));
   }).finally(() => {
     btn.disabled = false;
     btn.textContent = btnOriginalText;
+    if (again) askPager();
   });
+  };
+  askPager();
 }
 // ---------------------------------------------------------------
 // 門市平板自動更新(2026-10-04，規格見 平板自動更新設計_2026-10-04.md)：後台發布到正式版(菜單/會員相關)、版本回溯回復正式上線、
@@ -6598,10 +6625,27 @@ function soCollect_(orderId, amount) {
   }), { einv: true });
 }
 // 選取餐器號碼（藍色收款、平板內用結帳後共用）：這間店沒開取餐器＝直接略過；按「取消」＝什麼都不做
-function soPickPager_(title, cb) {
+//   12-25 (31d-5) opt（結帳前選號用）：onCancel＝按取消、onFail＝讀不到或超過 4 秒（不卡結帳）、cancelText＝取消鈕的字
+let soPicked_ = null;   // 這張單選過的號碼 { key: 結帳鍵, no }：重按沿用
+const SO_PAGER_HAS_KEY_ = 'abao_so_pager_has';   // 這台平板讀過「有開取餐器」：沒開的店讀不到時不用提醒
+function soOfflineNote_(no) {
+  if (!no) return;
+  const el = document.getElementById('pos-confirm-points');
+  el.textContent = [el.textContent, '⚠️ 離線單不記取餐器號碼：先不要給 ' + no + ' 號，請用單號叫'].filter(Boolean).join('　');
+}
+function soPickPager_(title, cb, opt) {
+  opt = opt || {};
   if (posOffline_() || Date.now() < soPagerOff_) { cb(null); return; }
+  let done = false;
+  const fail = () => { if (done) return; done = true; (opt.onFail || (() => cb(null)))(); };
+  const timer = opt.onFail ? setTimeout(fail, 4000) : 0;
   apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
-    if (!d || d.status !== 'ok' || !d.on) { soPagerOff_ = Date.now() + 5 * 60000; cb(null); return; }
+    clearTimeout(timer);
+    if (done) return;
+    if (!d || d.status !== 'ok') { fail(); return; }
+    done = true;
+    soLs_(SO_PAGER_HAS_KEY_, d.on ? 1 : 0);
+    if (!d.on) { soPagerOff_ = Date.now() + 5 * 60000; cb(null); return; }
     const ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
     const btns = (d.units || []).map(u => u.off ? `<button type="button" disabled>${u.no}<br>關閉</button>`
@@ -6612,14 +6656,14 @@ function soPickPager_(title, cb) {
       <div style="font-size:0.8rem;color:var(--muted);">${d.suggest ? '建議 ' + d.suggest + ' 號（藍框）；灰色＝在用或關閉' : '取餐器都在用：請略過，口頭或手寫號碼'}</div>
       <div class="so-pg">${btns}</div>
       <button type="button" class="btn btn-secondary so-skip" style="width:100%;padding:10px;">略過（不給取餐器）</button>
-      <button type="button" class="btn btn-secondary so-cancel" style="width:100%;margin-top:8px;padding:10px;">取消</button></div>`;
+      <button type="button" class="btn btn-secondary so-cancel" style="width:100%;margin-top:8px;padding:10px;">${opt.cancelText || '取消'}</button></div>`;
     ov.querySelectorAll('.so-pg button[data-no]').forEach(b => { b.onclick = () => { ov.remove(); cb(Number(b.dataset.no)); }; });
     ov.querySelector('.so-skip').onclick = () => { ov.remove(); cb(null); };
-    ov.querySelector('.so-cancel').onclick = () => ov.remove();
+    ov.querySelector('.so-cancel').onclick = () => { ov.remove(); if (opt.onCancel) opt.onCancel(); };
     document.body.appendChild(ov);
-  }).catch(() => cb(null));
+  }).catch(() => { clearTimeout(timer); fail(); });
 }
-// 平板內用結帳成功（預約單、斷網不問）→ 給號碼；收完款就結案的單後端會改回「未取餐」，交餐按已取餐才空出號碼
+// 平板內用結帳成功（預約單、斷網不問）→ 給號碼；12-25 (31d-5) 起只剩 LINE Pay 掃碼、TWQR 走這裡，其他付款方式改成送單前先選；收完款就結案的單後端會改回「未取餐」，交餐按已取餐才空出號碼
 function soAfterPosCheckout_(orderId, pickupDate) {
   if (!orderId || pickupDate || posDineMode_ !== '內用' || posOffline_()) return;
   soPickPager_('「' + String(orderId).slice(-4) + '」內用：給哪一顆取餐器？', no => {
