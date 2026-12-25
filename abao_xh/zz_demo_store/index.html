@@ -2067,8 +2067,15 @@ function spgConfirm_(ctx) {   // 訂單完成畫面
 }
 function spgPickYmd_(offset) { const d = new Date(); d.setDate(d.getDate() + (Number(offset) || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
+// 12-25 (12h-36) 一休和尚欄開不開：後端帶 suggestOn:false 才收起來（沒帶＝照舊顯示）
+let SUGGEST_ON_ = true;
+function suggestSet_(on) {
+  SUGGEST_ON_ = on;
+  if (!on) ['mine-ikkyu', 'confirm-ikkyu'].forEach(id => { const b = document.getElementById(id); if (b) { b.innerHTML = ''; b.dataset.on = ''; } });
+}
 function applyScheduleSettings_(data) {
   spgSet_(data.spendGift);   // 12-24 (D9)
+  suggestSet_(data.suggestOn !== false);   // 12-25 (12h-36)
   const config = data.config || {};
   STORE_ORDER_CFG_ = data.storeOrder && data.storeOrder.enabled ? data.storeOrder : null;   // 12-22 (31a)(31d)
   if (STORE_MODE_) setTimeout(soApply_, 0);
@@ -3638,7 +3645,7 @@ function renderTierBenefits() {
     });
     const rules = `
       <div class="tier-rules">
-        <div class="tier-rule"><div class="t">升等保護期</div><div class="d">每次升級，重新起算6個月保護期（期間內不降等）；降等一次只降一級</div></div>
+        ${tiers.length > 1 ? `<div class="tier-rule"><div class="t">升等保護期</div><div class="d">每次升級，重新起算6個月保護期（期間內不降等）；降等一次只降一級</div></div>` : ''}
         <div class="tier-rule"><div class="t">集點基礎（各級通用）</div><div class="d">消費滿 $100，集 1 點</div></div>
         ${bdayGifts ? `<div class="tier-rule"><div class="t">生日禮（各級通用）</div><div class="d">生日當月發送${bdayGifts}，當月月底前用完</div></div>` : ''}
       </div>`;
@@ -7642,7 +7649,7 @@ function ikkyuHtml_(slot) {
 function ikkyuMount_(id, slot, fresh) {
   const box = document.getElementById(id);
   if (!box) return;
-  const show = !!(lineSession_ && verifiedMember);
+  const show = !!(SUGGEST_ON_ && lineSession_ && verifiedMember);
   if (!show) { box.innerHTML = ''; box.dataset.on = ''; return; }
   if (box.dataset.on === '1' && !fresh) return;
   box.dataset.on = '1';
