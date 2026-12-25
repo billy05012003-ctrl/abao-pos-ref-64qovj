@@ -483,6 +483,40 @@ function labelWrap(g, text, x, y, maxW, lh, maxLines) {
   lines.forEach((l, i) => g.fillText(l, x, y + i * lh));
   return y + lines.length * lh;
 }
+// 12-25 (35f) 選項、備註的換行（老闆「照修正版做」：彰水印出「加一份Espress／o」）：選項整個放，一行放不下就整個移到下一行；
+//   ※備註照舊可以在字中間換行，但英文字、數字不拆。回傳每一行的文字；放不下最後加「…」
+function labelOptLines(g, opts, note, maxW, maxLines) {
+  const lines = [], wide = t => g.measureText(t).width > maxW;
+  let cur = '';
+  const put = (t, sep) => {
+    if (cur && !wide(cur + sep + t)) { cur += sep + t; return; }
+    if (cur) { lines.push(cur); cur = ''; }
+    for (const ch of t) { if (cur && wide(cur + ch)) { lines.push(cur); cur = ''; } cur += ch; }   // 自己就比一行長才會在中間換
+  };
+  opts.forEach(o => { const t = String(o); if (t) put(t, '・'); });
+  if (note) {
+    const words = ('※' + String(note).replace(/\s+/g, ' ')).match(/[A-Za-z0-9.,'%$+-]+|[^]/gu) || [];
+    if (words.length > 1) words.splice(0, 2, words[0] + words[1]);   // ※ 跟第一個字不分開
+    words.forEach((w, i) => { if (w === ' ' && (!cur || wide(cur + w))) return; put(w, i === 0 ? '・' : ''); });
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last && wide(last + '…')) last = Array.from(last).slice(0, -1).join('');
+    lines[maxLines - 1] = last + '…';
+  }
+  return lines;
+}
+// 舊排法（一個字一個字換）會印出哪幾行：新排法印得出的字比它少時，改用舊的
+function labelCharLines(g, text, maxW, maxLines) {
+  const lines = [];
+  let cur = '';
+  for (const ch of String(text)) { if (cur && g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ''; } cur += ch; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + '…'; }
+  return lines;
+}
 function drawLabel(lb) {
   const W = LABEL_W_MM * LABEL_DPMM, H = LABEL_H_MM * LABEL_DPMM, M = 8;
   const c = document.createElement('canvas');
@@ -501,7 +535,19 @@ function drawLabel(lb) {
   while (px > 24 && g.measureText(lb.name).width > W - 2 * M) { px -= 2; g.font = font(px, true); }
   let y = labelWrap(g, lb.name, M, 44, W - 2 * M, px + 4, 2);
   const opt = (lb.opts || []).join('・') + (lb.note ? ((lb.opts || []).length ? '・' : '') + '※' + lb.note : '');
-  if (opt) { g.font = font(24, false); labelWrap(g, opt, M, y + 2, W - 2 * M, 28, H - 34 - (y + 2) >= 84 ? 3 : 2); }
+  if (opt) {
+    g.font = font(24, false);
+    const top = y + 2, maxOld = H - 34 - top >= 84 ? 3 : 2;
+    let lines = null;
+    try {   // 新排法出任何錯就用舊的，杯貼一定要印得出來
+      const maxNew = Math.max(maxOld, Math.floor((H - 34 - top) / 28));   // 品名一行時放得下 4 行（底到 198，下面名字／價格從 210 開始）
+      const now = labelOptLines(g, lb.opts || [], lb.note, W - 2 * M, maxNew), old = labelCharLines(g, opt, W - 2 * M, maxOld);
+      const len = a => a.join('').replace(/[・\s]/g, '').length;
+      if (len(now) >= len(old)) lines = now;
+    } catch (e) { lines = null; }
+    if (lines) lines.forEach((l, i) => g.fillText(l, M, top + i * 28));
+    else labelWrap(g, opt, M, top, W - 2 * M, 28, maxOld);
+  }
   g.font = font(24, true);
   if (lb.who) g.fillText('【' + lb.who + '】', M, H - 30);
   if (lb.price) g.fillText(lb.price, W - M - g.measureText(lb.price).width, H - 30);
