@@ -1609,6 +1609,8 @@ async function initLineLogin_() {
   try { sessionStorage.removeItem('abao_line_relogin'); } catch (e) {}
   if (!data.lineSession) { lineStatusHtml_(`<div style="color:#a30000;">${escapeHtml_(data.message || 'LINE 登入失敗，請重新整理頁面')}</div>`); return; }
   lineSession_ = data.lineSession;
+  // 12-25：線上付款跳回來是整頁重新載入，「訂單完成」常常比 LINE 登入先出來，那時還不能查店家接單了沒 → 登入好了在這裡補開始查（順便重問是不是好友）
+  try { if (document.getElementById('confirm-view').style.display === 'block' && !cwTimer_) showFriendPromo_(); } catch (e) { console.warn('訂單完成畫面補查失敗', e); }
   lineSmsVerify_ = !!data.smsVerify;
   if (data.status === 'ok') applyLineMember_(data.member);
   else renderLineRegister_(data.lineName || '');
@@ -1642,8 +1644,9 @@ function startConfirmWatch_() {
   const started = Date.now();
   const tick = () => {
     const view = document.getElementById('confirm-view');
-    if (!view || view.style.display === 'none') { stopConfirmWatch_(); return; }
+    if (!view || view.style.display === 'none' || !document.getElementById('cart-overlay').classList.contains('open')) { stopConfirmWatch_(); return; }   // 12-25：按「完成，關閉視窗」也算離開（原本關掉還會一直查到 30 分鐘）
     if (Date.now() - started > (counter ? 35 : 30) * 60000) { stopConfirmWatch_(); if (counter) setTip('這張單的狀態請看「我的訂單」，或問櫃台夥伴。', '#a3620a'); return; }
+    if (document.visibilityState === 'hidden') return;   // 12-25：手機切到別的 App 時這次不查，回來再繼續
     apiPost_({ action: 'myOrders', storeId: STORE_ID, light: 1 }).then(d => {
       if (!d || d.status !== 'ok') return;
       if (d.liveUpdate === false) { stopConfirmWatch_(); setTip(def, '#a3620a'); return; }
@@ -6281,6 +6284,7 @@ function checkLinePayReturn_() {
   const params = new URLSearchParams(location.search);
   const mode = params.get('lpreturn'), orderId = params.get('lporder');
   if (!mode || !orderId) return;
+  payReturned_();
   let ctx = null;
   try { ctx = JSON.parse(localStorage.getItem('abao_mpg_pending_' + orderId) || 'null'); } catch (e) {}
   if (ctx) ctx.linePay = true;
@@ -6341,11 +6345,18 @@ function checkUnfinishedPay_() {
 
 // 頁面載入時檢查是否剛從藍新付款頁導回來，是的話顯示等待畫面並輪詢付款狀態
 // (真正的付款確認是藍新NotifyURL非同步呼叫後端完成的，這裡只是前端等著看確認到了沒)
+// 12-25：確定是付款頁跳回來的 → 馬上清掉「去付款了」的記號。原本等整頁載完（pageshow）才清，查付款比較快的時候網址參數已經拿掉，
+//   會被當成「從付款頁按 ‹ 退回」，把剛顯示好的訂單完成重畫一次、餐點明細不見。這次載入也不要再問「上一筆還沒付完」（下次打開照問）
+function payReturned_() {
+  try { sessionStorage.removeItem('abao_mpg_leaving'); } catch (e) {}
+  unfinishedPayHandled_ = true;
+}
 function checkMpgReturn() {
   const params = new URLSearchParams(location.search);
   if (params.get('mpgreturn') !== '1') return;
   const orderId = params.get('orderId');
   if (!orderId) return;
+  payReturned_();
   let ctx = null;
   try { ctx = JSON.parse(localStorage.getItem('abao_mpg_pending_' + orderId) || 'null'); } catch (e) {}
   document.getElementById('checkout-form').style.display = 'none';
