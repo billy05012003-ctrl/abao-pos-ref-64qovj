@@ -932,7 +932,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.64.0","b":127};
+const POS_VERSION_ = {"v":"1.64.1","b":128};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4497,8 +4497,15 @@ function ggTake_(orderId, g, tries) {
     .then(d => d && d.status === 'ok' ? { ok: true, left: d.left } : { ok: false, message: (d && d.message) || '沒有記到' })
     .catch(() => (tries || 0) < 2 ? new Promise(r => setTimeout(r, 1500)).then(() => ggTake_(orderId, g, (tries || 0) + 1)) : { ok: false, net: true, message: '網路不穩，贈品沒有記到' });
 }
+// 結帳完成：這張單選的贈品已經交給後面記（或取餐時再送），訂單那一行先收起來。留著的話，記好後重查「今天拿過了／送完了」會把剛送的算進去、誤跳「贈品已經拿掉」（12-26 示範門市真平板測到）
+function ggDone_() {
+  if (!ggPick_) return;
+  ggPick_ = null;
+  try { ggSync_(); } catch (e) {}   // 只是重畫，出錯不能影響完成畫面
+}
 // 結帳成功後記到那張單上，結果寫在完成畫面
 function ggAfterCheckout_(orderId, g) {
+  ggDone_();
   const box = document.getElementById('pos-confirm-gift');
   if (!g) { box.style.display = 'none'; box.innerHTML = ''; return; }
   const show = (html, bad) => { box.style.cssText = 'margin:8px 0;padding:10px;border-radius:10px;font-weight:700;' + (bad ? 'background:#fdecea;color:#a32d2d;' : 'background:#e7f5ea;color:#1e7e34;'); box.innerHTML = html; };
@@ -8159,6 +8166,7 @@ async function offlineCheckout_(p, clientKey) {
   if (p.goodsGift) document.getElementById('pos-confirm-points').textContent += '　🎁 斷網中，贈品沒有記到：有送的話請手寫單號';   // 12-26
 }
 function offlineShowDone_(o) {
+  ggDone_();
   document.getElementById('pos-confirm-order-no').textContent = o.orderId;
   posConfirmChangeShow_(o.paymentMethod);   // 11-22 (19q)
   const notes = ['📴 離線單：網路恢復後自動上傳'];
