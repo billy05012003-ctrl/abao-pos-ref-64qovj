@@ -851,6 +851,7 @@
       <div id="cart-lines"></div>
       <div class="cart-total"><span>總計</span><span id="cart-total">$0</span></div>
       <!-- 11-22 (19f)：購物車直接有兌換券入口（以前只有首頁會員卡的小圓鈕 🎟） -->
+      <div id="gg-line"></div><!-- 12-26 滿額送贈品：總計正下方 -->
       <div id="cart-voucher-row" onclick="openWallet_('voucher')" style="display:none;align-items:center;gap:8px;margin-top:8px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:0.9rem;cursor:pointer;"><span>🎟 兌換券</span><b id="cart-voucher-text" style="flex:1;font-weight:normal;color:var(--muted);"></b><span style="color:var(--brand);">›</span></div>
       <!-- 12-21 (31c)：你點的哪一樣可以用兌換券＋［套用］（不跳窗、不擋結帳） -->
       <div id="cart-voucher-hint"></div>
@@ -943,6 +944,7 @@
       <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。</p>
       <p id="confirm-wait-tip" style="font-size:0.85rem;color:#a3620a;margin:-4px 0 8px;font-weight:600;">店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。</p>
       <div id="confirm-store" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fffaf5;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
+      <div id="confirm-gg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e7f5ea;color:#1e6b34;font-size:0.95rem;line-height:1.6;text-align:left;font-weight:600;"></div>
       <div id="confirm-spg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <pre id="order-summary"></pre>
       <button class="btn-primary" onclick="closeAll()">完成，關閉視窗</button>
@@ -2054,14 +2056,43 @@ function formatDateLabel(offsetDays) {
 //   只提示，真的送是取餐隔天凌晨後端做（退款、超過每天上限、限量送完就不會有）
 let SPG_ = [];
 function spgSet_(list) { SPG_ = Array.isArray(list) ? list.filter(g => g && g.voucherName && Number(g.minTotal) > 0) : []; }
-function spgHits_(total, ymd) { return SPG_.filter(g => Number(total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
+// 12-26 金額照活動設定：basis「餐點小計」看 sub（沒有就當實付），沒帶 basis＝實付（SQL 118 前的活動）
+function spgHits_(total, ymd, sub) { return SPG_.filter(g => Number(g.basis === '餐點小計' && sub !== undefined ? sub : total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
 function spgMd_(ymd) { return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
 function spgWhen_(g) { return g.validDays ? '拿到後 ' + g.validDays + ' 天內可用' : spgMd_(g.validFrom) + '～' + spgMd_(g.validTo) + ' 可用'; }
 function spgConfirm_(ctx) {   // 訂單完成畫面
   const el = document.getElementById('confirm-spg'); if (!el) return;
-  const hits = ctx && ctx.pickYmd ? spgHits_(ctx.total, ctx.pickYmd) : [];
+  const hits = ctx && ctx.pickYmd ? spgHits_(ctx.total, ctx.pickYmd, ctx.giftSub) : [];
   el.innerHTML = hits.map(g => '🎁 這張單滿 $' + Number(g.minTotal) + '，<b>取餐隔天</b>會送您「' + escapeHtml_(g.voucherName) + '」1 張（' + spgWhen_(g) + '），放在會員的「兌換券」裡。' + (Number(g.dailyCap) === 1 ? '<br><span style="font-size:0.8rem;">每位會員每天最多 1 張；退款就不送。</span>' : '')).join('<br>');
   el.style.display = hits.length ? 'block' : 'none';
+}
+// ---- 12-26 滿額送贈品的提示（後端 storeScheduleSettings 的 goodsGift，SQL 118；沒帶＝沒有活動、送完了）----
+//   只提示，真的送是夥伴在平板按「已取餐」時，後端再檢查會員、金額、數量、今天拿過沒
+//   餐點小計（老闆 12-26 定，跟 SQL 117 goods_gift_amount_ 同一套）＝應付＋會員滿額折＋金額券：第二件五折算半價、免費送的算 $0
+let GG_ = [];
+const GG_NEAR_ = 100;   // 差這麼多以內才提示（老闆 12-26）
+function ggSet_(list) { GG_ = Array.isArray(list) ? list.filter(g => g && g.goodsName && Number(g.minTotal) > 0) : []; ggRender_(); }
+function ggSub_(d) { return d.due + d.perks.spend + checkoutSelectedVouchers.filter(v => (VOUCHER_BEHAVIOR[v.type] || {}).mode === 'fixed').reduce((s, v) => s + v.discountAmount, 0); }
+function ggCap_(g) { return Number(g.dailyCap) === 1 ? '每人每天 1 份' : '每人每天最多 ' + Number(g.dailyCap) + ' 份'; }
+function ggLineHtml_(d) {   // 購物車一行；揪團金額是整團的，不提示
+  let gm = false; try { gm = groupCheckoutMode || inGroupOwnShare_(); } catch (e) {}
+  if (!GG_.length || !cart.length || gm) return '';
+  const sel = document.getElementById('pickup-date'), ymd = spgPickYmd_(STORE_MODE_ ? 0 : sel ? sel.value : 0), sub = ggSub_(d);
+  const g = GG_.filter(x => ymd >= x.from && ymd <= x.to).map(x => ({ x, short: Number(x.minTotal) - (x.basis === '實際付款' ? d.due : sub) })).filter(y => y.short <= GG_NEAR_).sort((a, b) => a.short - b.short)[0];
+  if (!g) return '';
+  const name = '「' + escapeHtml_(g.x.goodsName) + '」', tail = '<br><span style="font-size:0.76rem;opacity:0.85;">限會員，' + ggCap_(g.x) + '，送完為止</span>';
+  const txt = g.short > 0 ? '🎁 再 <b>$' + g.short + '</b> 就送' + name : verifiedMember ? '🎁 這張單送' + name + '，取餐時給您' : '🎁 登入會員，取餐時送' + name;
+  return '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;font-size:0.86rem;line-height:1.45;' + (g.short > 0 ? 'background:#fff4e5;color:#7a4300;' : 'background:#e7f5ea;color:#1e6b34;') + '">' + txt + tail + '</div>';
+}
+function ggRender_() {   // 換取餐日、活動資料晚到時重畫
+  const el = document.getElementById('gg-line'); if (!el) return;
+  try { el.innerHTML = ggLineHtml_(cartDue_()); } catch (e) { el.innerHTML = ''; }
+}
+function ggConfirm_(ctx) {   // 訂單完成畫面
+  const el = document.getElementById('confirm-gg'); if (!el) return;
+  const hit = ctx && ctx.pickYmd && ctx.ggMember ? GG_.filter(g => ctx.pickYmd >= g.from && ctx.pickYmd <= g.to && Number(g.basis === '實際付款' ? ctx.total : ctx.giftSub) >= Number(g.minTotal)) : [];
+  el.innerHTML = hit.map(g => '🎁 取餐時跟夥伴領「' + escapeHtml_(g.goodsName) + '」' + Number(g.perOrder) + ' 份<br><span style="font-size:0.8rem;">限會員，' + ggCap_(g) + '，送完為止</span>').join('<br>');
+  el.style.display = hit.length ? 'block' : 'none';
 }
 function spgPickYmd_(offset) { const d = new Date(); d.setDate(d.getDate() + (Number(offset) || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
@@ -2073,6 +2104,7 @@ function suggestSet_(on) {
 }
 function applyScheduleSettings_(data) {
   spgSet_(data.spendGift);   // 12-24 (D9)
+  ggSet_(data.goodsGift);   // 12-26 滿額送贈品
   suggestSet_(data.suggestOn !== false);   // 12-25 (12h-36)
   const config = data.config || {};
   STORE_ORDER_CFG_ = data.storeOrder && data.storeOrder.enabled ? data.storeOrder : null;   // 12-22 (31a)(31d)
@@ -4202,6 +4234,7 @@ function updateCheckoutTotalDisplay() {
   if (!gn) { gn = document.createElement('div'); gn.id = 'giftpick-notice'; el.parentNode.insertBefore(gn, el); }
   const gpp = giftPickPending_;
   const sh = spendActHint_();
+  const gl = document.getElementById('gg-line'); if (gl) gl.innerHTML = ggLineHtml_(d);   // 12-26 滿額送贈品：還差多少
   gn.innerHTML = (sh ? `<div style="margin:6px 0;padding:8px 10px;border:1px dashed #c94f1f;border-radius:8px;color:#a8401a;font-size:0.85rem;">${escapeHtml_(sh)}</div>` : '') + (gpp ? `<button type="button" class="btn-secondary" style="margin:6px 0;border-color:#e8632c;color:#e8632c;" onclick="openGiftPick_('${gpp.voucherId}')">🎁 還有 ${gpp.left} 份節氣贈品可以選（二選一）</button>` : '');
   if (inGroupOwnShare_()) refreshGroupCartUi_();   // 揪團點自己那份：「送出並付款（$X）」按鈕／活動優惠提示跟著券更新
   if (!d.discount && !d.perks.total && !d.needs && !d.groupAct) { el.textContent = ''; return; }
@@ -5868,7 +5901,7 @@ function submitOrder(e) {
   // voucherIds/phone先存著，等藍新付款成功那一步才由後端核銷，
   // 避免顧客填完折抵資訊卻棄單，兌換券卻已經被扣掉的情況
   const soX = STORE_MODE_ ? soPayload_(payAtPickupChosen) : null;   // 12-22 (31a)(31d) 門市點餐：內用外帶、取餐器、第二張櫃台單怎麼處理
-  pendingOrderContext = { orderNo, summary, total, backendOrderId: null, voucherIds: appliedVoucherIds, voucherPhone: phone, payAtPickup: payAtPickupChosen, linePay: linePayChosen, cartBackup: cartBackup, storeOrder: !!soX, pickYmd: gp ? '' : spgPickYmd_(STORE_MODE_ ? 0 : dateValue), groupPay: groupCheckoutMode && groupCtx ? 'host' : '',
+  pendingOrderContext = { orderNo, summary, total, backendOrderId: null, voucherIds: appliedVoucherIds, voucherPhone: phone, payAtPickup: payAtPickupChosen, linePay: linePayChosen, cartBackup: cartBackup, storeOrder: !!soX, pickYmd: gp ? '' : spgPickYmd_(STORE_MODE_ ? 0 : dateValue), giftSub: total + perks.spend + checkoutSelectedVouchers.filter(v => (VOUCHER_BEHAVIOR[v.type] || {}).mode === 'fixed').reduce((s, v) => s + v.discountAmount, 0), ggMember: !!verifiedMember, groupPay: groupCheckoutMode && groupCtx ? 'host' : '',
     needsBackup: { sel: otherNeedsSel.slice(), none: otherNeedsNone, note },   // 10-11：藍新沒付款就返回時，其他需求/備註跟品項一起放回
     voucherBackup: checkoutSelectedVouchers.filter(v => !v.auto).map(v => ({ voucherId: v.voucherId, type: v.type })) };   // 顧客手動選的兌換券(活動券/等級優惠會自動重套)
   cart = [];
@@ -5972,6 +6005,7 @@ function completeOrderConfirmation_(ctx, skipConfirmPayment) {
     cwCounter_ = !!(ctx.payAtPickup && ctx.storeOrder);
     if (msg && ctx.payAtPickup) msg.textContent = ctx.storeOrder ? '訂單已成立，請到櫃台付款（30 分鐘內沒付款會自動取消）。' : '訂單已成立，請於取餐時完成付款。';   // 12-22 (31a)   // 12-01 (19l) 老闆：拿掉「如需協助請來電客服…」，電話看下面「打電話給門市」
     spgConfirm_(ctx);   // 12-24 (D9) 滿額送券提示
+    ggConfirm_(ctx);   // 12-26 滿額送贈品
     document.getElementById('confirm-view').style.display = 'block';
     showFriendPromo_();
     ikkyuMount_('confirm-ikkyu', 'c', true);   // 12-06 一休和尚欄（每次完成頁都重新一張空白的）
@@ -6408,7 +6442,7 @@ function pollMpgOrderStatus_(orderId, ctx, attempt) {
         // localStorage剛好被清過或跨裝置導回，摘要內容還原不了，至少讓顧客知道訂單編號跟成功狀態
         document.getElementById('order-no').textContent = orderId;
         document.getElementById('order-summary').textContent = '付款已完成，取餐時請至現場出示此畫面。';
-        spgConfirm_(null);
+        spgConfirm_(null); ggConfirm_(null);
         document.getElementById('confirm-view').style.display = 'block';
         showFriendPromo_();
         ikkyuMount_('confirm-ikkyu', 'c', true);
@@ -6639,6 +6673,7 @@ function applySlotCapacity(dateValue, ids) {
 // 取餐時間只有一份：結帳頁的 pickup-date/pickup-time。首頁列顯示它、按下去開選擇視窗，確定後寫回結帳頁欄位
 const TOP_PICKUP_IDS_ = { date: 'top-pickup-date', grid: 'top-pickup-time-grid', time: 'top-pickup-time' };
 function updatePickupBar_() {
+  ggRender_();   // 12-26 換取餐日：贈品提示跟著變
   const el = document.getElementById('pickup-bar-text');
   if (!el) return;
   const sel = document.getElementById('pickup-date');

@@ -934,7 +934,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.58.0","b":121};
+const POS_VERSION_ = {"v":"1.59.0","b":122};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4341,12 +4341,13 @@ try { const c = JSON.parse(localStorage.getItem(CAT_HOURS_CACHE_KEY_) || 'null')
 //   只提示，真的送是取餐隔天凌晨後端做（退款、超過每天上限、限量送完就不會有）
 let SPG_ = [];
 function spgSet_(list) { SPG_ = Array.isArray(list) ? list.filter(g => g && g.voucherName && Number(g.minTotal) > 0) : []; }
-function spgHits_(total, ymd) { return SPG_.filter(g => Number(total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
+// 12-26 金額照活動設定：basis「餐點小計」看 sub（沒有就當實付），沒帶 basis＝實付（SQL 118 前的活動）
+function spgHits_(total, ymd, sub) { return SPG_.filter(g => Number(g.basis === '餐點小計' && sub !== undefined ? sub : total) >= Number(g.minTotal) && ymd && ymd >= g.from && ymd <= g.to); }
 function spgMd_(ymd) { return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
 function spgWhen_(g) { return g.validDays ? '拿到後 ' + g.validDays + ' 天內可用' : spgMd_(g.validFrom) + '～' + spgMd_(g.validTo) + ' 可用'; }
 function spgNotes_(p) {   // 結帳完成那一行：有會員才寫（非會員不送）
   if (!p || !p.memberPhone) return [];
-  return spgHits_(p.totalAmount, p.pickupDate || todayYmd_()).map(g => '🎁 滿 $' + Number(g.minTotal) + '：取餐隔天送「' + g.voucherName + '」到會員帳號（' + spgWhen_(g) + (Number(g.dailyCap) === 1 ? '、每人每天 1 張' : '') + '）');
+  return spgHits_(p.totalAmount, p.pickupDate || todayYmd_(), p.giftSubtotal).map(g => '🎁 滿 $' + Number(g.minTotal) + '：取餐隔天送「' + g.voucherName + '」到會員帳號（' + spgWhen_(g) + (Number(g.dailyCap) === 1 ? '、每人每天 1 張' : '') + '）');
 }
 // ---- 12-26 滿額送贈品（實體商品，例：會員餐點小計滿 $300 送紅包驚喜袋；後端 goodsgift.js、SQL 117）----
 //   夥伴在「優惠」按一下 → 訂單多一行贈品（$0）→ 結帳成功才記「已送」、扣數量；沒按但這張單可以送，按確認結帳時問一次
@@ -6357,6 +6358,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   };
   payload.clientKey = posCheckoutKeyFor_(payload);   // 10-13：卡頓重按/離線補傳時雲端認同一張
   const ggLater = !!ggPick_ && (!!pickupDate || paymentMethod === '取餐付款');   // 12-26 滿額送贈品：還沒拿餐，取餐時再送
+  payload.giftSubtotal = ggSubtotal_();   // 12-26 滿額送券提示用（後端不看）
   if (ggPick_ && !ggLater) payload.goodsGift = { ...ggPick_ };
   const restoreBtn = () => { btn.disabled = false; btn.textContent = btnOriginalText; };
   // 10-22 LINE Pay 掃碼(反掃)：開掃碼視窗，掃到付款碼才送(斷網不能用)

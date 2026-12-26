@@ -141,6 +141,9 @@
   .mc-item-price { color:var(--muted); white-space:nowrap; }
   /* 12-17 流程化（熊貓後台對照第 2 點）：菜單管理品項列看得到照片、說明、查看選項 */
   .mc-item-row.mc-item-rich { align-items:center; }
+  .cp-btn { flex:none; align-self:center; min-height:32px; padding:4px 9px; font-size:0.75rem; border:1px solid var(--border); border-radius:6px; background:#fff; color:#444; cursor:pointer; }   /* 12-26 每筆複製 */
+  .cp-btn:hover { border-color:var(--brand); color:var(--brand); }
+  .cp-note { background:#eef4fd; border:1px solid #b9d0ee; color:#1d3f6b; border-radius:8px; padding:8px 10px; font-size:0.82rem; line-height:1.6; margin:0 0 10px; }
   .mc-item-thumb { width:40px; height:40px; flex:0 0 40px; border-radius:6px; object-fit:cover; background:#f4f1ee; border:1px solid var(--border); display:inline-flex; align-items:center; justify-content:center; font-size:15px; opacity:1; }
   span.mc-item-thumb { opacity:.45; }
   .mc-item-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
@@ -1343,7 +1346,7 @@
     <div class="pmg-crumb"><a onclick="switchMemberSubview('home')">← 會員</a> ／ 滿額送券</div>
     <p style="font-size:0.8rem;color:var(--muted);">會員單筆消費滿額，<b>取餐隔天凌晨</b>自動送一張兌換券到會員帳號。全部門市共用，存了就生效。</p>
     <details class="bo-help"><summary>說明</summary><div><ul>
-      <li>只送會員；熊貓、581、日系的單不算。金額看折扣後實付，跟算點數同一個數字。</li>
+      <li>只送會員；熊貓、581、日系的單不算。滿額看「餐點小計」還是「實際付款」，在活動裡選。</li>
       <li>結帳後才補會員的，7 天內都會補送。活動開始後才打開，也會補送前 7 天內、活動期間裡的單。</li>
       <li>單子退款：券還沒用就自動收回；已經用掉的不追回，會列在下面給您看。</li>
       <li>不發 LINE、簡訊。結帳畫面會提示，會員在「兌換券」看得到。</li>
@@ -1718,7 +1721,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.58.0","b":121,"at":"2026-12-26","tablet":{"v":"1.58.0","b":121},"history":[{"v":"1.58.0","b":121,"at":"2026-12-26","notes":["新功能「滿額送贈品」：會員餐點小計滿額，夥伴在平板「優惠」按一下就送實體贈品（例：紅包驚喜袋），每間店數量分開算","線上單、預約單按「已取餐」時，會提醒要送贈品"]},{"v":"1.57.0","b":120,"at":"2026-12-25","notes":["加購功能沒有買的客戶，點餐頁和平板會自動收起對應的按鈕；A-Bao 直營店照舊，畫面不變","廠商開新客戶時自動建好「一般會員」等級，顧客才能註冊"]},{"v":"1.56.4","b":119,"at":"2026-12-25","notes":["平板：有取餐器的店，現場點的內用單改成先選取餐器號碼再出單，廚房單最上面會印「取餐器 N」（LINE Pay 掃碼、TWQR 還是收款後才選，單上沒有號碼）"]},{"v":"1.56.3","b":118,"at":"2026-12-25","notes":["平板：杯貼的冰塊、甜度、加料一行放不下時，整個選項移到下一行，不會把「Espresso」「茶珠」拆成兩行；品名一行時備註可以多印一行"]},{"v":"1.56.2","b":117,"at":"2026-12-25","notes":["點餐頁：線上付款回來後，訂單完成畫面會在店家確認接單時自動更新，餐點明細不會不見；已經是 LINE 好友的不再看到加好友按鈕","平板：門市點餐等付款的卡片只顯示顧客自己填的備註，不再出現訂單編號和電話"]},{"v":"1.56.1","b":116,"at":"2026-12-24","notes":["平板：右上角出單小框一打開就看到出單機、杯貼機、接單列印三行狀態，①②③ 按鈕緊接在下面；出單機斷線時紅色提醒變小、小框變粉紅，不再擋住 ①②③ 按鈕"]},{"v":"1.56.0","b":115,"at":"2026-12-24","notes":["後台：會員多一頁「滿額送券」——會員單筆消費滿額，取餐隔天凌晨自動送一張兌換券；設定滿多少、送哪張券、哪天可以用、哪幾間店，只有老闆能改，活動要打開才會送","點餐頁：有滿額送券活動時，訂單完成畫面會說明隔天送什麼券；平板結帳完成那一行也會提醒（有登入會員才出現）","後台：說明文字更新（線上LINEPay 揪團也能用、揪團朋友要完成會員驗證）"]},{"v":"1.55.0","b":114,"at":"2026-12-24","notes":["點餐頁：門市點餐照營業時間——打烊、公休時整頁說明「現在沒有營業」和今天的營業時間，可以改用線上點餐預約；選店畫面沒營業的店變灰色（門市點餐目前各店都還沒開放）"]},{"v":"1.54.0","b":113,"at":"2026-12-24","notes":["點餐頁：選線上付款（信用卡、Apple Pay）要填付款信箱，填一次之後付款自動帶入；要修改到「會員資料」。LINE Pay、到櫃台付款不用填","商店資訊頁：隱私權政策的電子信箱說明改成線上付款時需要填寫"]},{"v":"1.53.0","b":112,"at":"2026-12-24","notes":["點餐頁：會員資料可以留信箱（選填）、勾選願不願意收店休和活動通知；iPhone／iPad 選線上付款時可以先填付款信箱，付款頁會自動帶入","後台：會員清單上面看得到幾人留信箱、幾人同意收通知；老闆可以打開「顯示信箱」看名單，離開這頁自動關起來","商店資訊頁：隱私權政策補上電子信箱的用途和取消方式"]},{"v":"1.52.1","b":111,"at":"2026-12-23","notes":["點餐頁：門市點餐選「到櫃台付款」，還沒付款不再寫「店家已確認接單」，收款後才寫開始準備；按鈕改「滑動送出」；「我的訂單」沒付款寫「應付」、作廢寫「金額」"]},{"v":"1.52.0","b":110,"at":"2026-12-23","notes":["點餐頁：從 LINE 選單進「門市點餐」會先問「您現在在哪一間店？」，還沒開放的門市灰色不能選；進去後上面一直顯示店名，付款前再寫一次這張單送到哪間（門市點餐目前各店都還沒開放）"]},{"v":"1.51.1","b":109,"at":"2026-12-23","notes":["點餐頁：LINE 登入的檔案拿不到時，3 秒後改用自己網站那份；真的連不上會請顧客過幾分鐘再試，或打電話、到店裡點餐"]},{"v":"1.51.0","b":108,"at":"2026-12-23","notes":["「免費兌換一份」的券多兩個設定：點套餐時「整份免費」或「折單點價」（顧客補差價）、這張券最多折多少元；不設就跟以前一樣","優惠設定的舉例「公關費」改成「免單權」"]},{"v":"1.50.0","b":107,"at":"2026-12-23","notes":["兌換券可以設「點套餐只折單點價」和「最多折多少元」：點餐頁和平板先準備好，會寫顧客要補多少；後台還不能設，現在的券折法都不變"]},{"v":"1.49.2","b":106,"at":"2026-12-23","notes":["平板：線上單太久沒確認的紅色畫面，「先關掉」按鈕改清楚（不會退款、不會取消訂單）；按確認失敗時會寫接下來怎麼做"]},{"v":"1.49.1","b":105,"at":"2026-12-23","notes":["平板：左邊「優惠」「快速出單」選到時變白字（以前橘底橘字，看起來像沒有字）"]},{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]},{"v":"1.40.0","b":92,"at":"2026-12-21","notes":["修兌換券折 0 元卻被核銷：同款券找還有剩份數的那一份折（冰量、加料不同的兩杯兩張都折）；一份套兩張、或那份已有其他優惠套了不會比較省，就不套並說明；送出前自動取消折 0 元的券（後端也擋）","購物車「🎟 兌換券」下面提示「你點的『X』可以用兌換券［套用］」，不跳窗、不擋結帳","註冊歡迎畫面：只有限門市使用的券時寫「請到門市使用」、按鈕直接「繼續結帳」"]}]};
+const POS_VERSION_ = {"v":"1.59.0","b":122,"at":"2026-12-26","tablet":{"v":"1.59.0","b":122},"history":[{"v":"1.59.0","b":122,"at":"2026-12-26","notes":["點餐頁：滿額送贈品活動期間，差 $100 以內會提示「再 $○○ 就送」","後台「優惠設定」「新品／好康」可以整筆複製；品牌同步到門市時，列出因門市鎖定而跳過的項目","滿額送券改成跟滿額送贈品同一套算法，可選看「餐點小計」或「實際付款」"]},{"v":"1.58.0","b":121,"at":"2026-12-26","notes":["新功能「滿額送贈品」：會員餐點小計滿額，夥伴在平板「優惠」按一下就送實體贈品（例：紅包驚喜袋），每間店數量分開算","線上單、預約單按「已取餐」時，會提醒要送贈品"]},{"v":"1.57.0","b":120,"at":"2026-12-25","notes":["加購功能沒有買的客戶，點餐頁和平板會自動收起對應的按鈕；A-Bao 直營店照舊，畫面不變","廠商開新客戶時自動建好「一般會員」等級，顧客才能註冊"]},{"v":"1.56.4","b":119,"at":"2026-12-25","notes":["平板：有取餐器的店，現場點的內用單改成先選取餐器號碼再出單，廚房單最上面會印「取餐器 N」（LINE Pay 掃碼、TWQR 還是收款後才選，單上沒有號碼）"]},{"v":"1.56.3","b":118,"at":"2026-12-25","notes":["平板：杯貼的冰塊、甜度、加料一行放不下時，整個選項移到下一行，不會把「Espresso」「茶珠」拆成兩行；品名一行時備註可以多印一行"]},{"v":"1.56.2","b":117,"at":"2026-12-25","notes":["點餐頁：線上付款回來後，訂單完成畫面會在店家確認接單時自動更新，餐點明細不會不見；已經是 LINE 好友的不再看到加好友按鈕","平板：門市點餐等付款的卡片只顯示顧客自己填的備註，不再出現訂單編號和電話"]},{"v":"1.56.1","b":116,"at":"2026-12-24","notes":["平板：右上角出單小框一打開就看到出單機、杯貼機、接單列印三行狀態，①②③ 按鈕緊接在下面；出單機斷線時紅色提醒變小、小框變粉紅，不再擋住 ①②③ 按鈕"]},{"v":"1.56.0","b":115,"at":"2026-12-24","notes":["後台：會員多一頁「滿額送券」——會員單筆消費滿額，取餐隔天凌晨自動送一張兌換券；設定滿多少、送哪張券、哪天可以用、哪幾間店，只有老闆能改，活動要打開才會送","點餐頁：有滿額送券活動時，訂單完成畫面會說明隔天送什麼券；平板結帳完成那一行也會提醒（有登入會員才出現）","後台：說明文字更新（線上LINEPay 揪團也能用、揪團朋友要完成會員驗證）"]},{"v":"1.55.0","b":114,"at":"2026-12-24","notes":["點餐頁：門市點餐照營業時間——打烊、公休時整頁說明「現在沒有營業」和今天的營業時間，可以改用線上點餐預約；選店畫面沒營業的店變灰色（門市點餐目前各店都還沒開放）"]},{"v":"1.54.0","b":113,"at":"2026-12-24","notes":["點餐頁：選線上付款（信用卡、Apple Pay）要填付款信箱，填一次之後付款自動帶入；要修改到「會員資料」。LINE Pay、到櫃台付款不用填","商店資訊頁：隱私權政策的電子信箱說明改成線上付款時需要填寫"]},{"v":"1.53.0","b":112,"at":"2026-12-24","notes":["點餐頁：會員資料可以留信箱（選填）、勾選願不願意收店休和活動通知；iPhone／iPad 選線上付款時可以先填付款信箱，付款頁會自動帶入","後台：會員清單上面看得到幾人留信箱、幾人同意收通知；老闆可以打開「顯示信箱」看名單，離開這頁自動關起來","商店資訊頁：隱私權政策補上電子信箱的用途和取消方式"]},{"v":"1.52.1","b":111,"at":"2026-12-23","notes":["點餐頁：門市點餐選「到櫃台付款」，還沒付款不再寫「店家已確認接單」，收款後才寫開始準備；按鈕改「滑動送出」；「我的訂單」沒付款寫「應付」、作廢寫「金額」"]},{"v":"1.52.0","b":110,"at":"2026-12-23","notes":["點餐頁：從 LINE 選單進「門市點餐」會先問「您現在在哪一間店？」，還沒開放的門市灰色不能選；進去後上面一直顯示店名，付款前再寫一次這張單送到哪間（門市點餐目前各店都還沒開放）"]},{"v":"1.51.1","b":109,"at":"2026-12-23","notes":["點餐頁：LINE 登入的檔案拿不到時，3 秒後改用自己網站那份；真的連不上會請顧客過幾分鐘再試，或打電話、到店裡點餐"]},{"v":"1.51.0","b":108,"at":"2026-12-23","notes":["「免費兌換一份」的券多兩個設定：點套餐時「整份免費」或「折單點價」（顧客補差價）、這張券最多折多少元；不設就跟以前一樣","優惠設定的舉例「公關費」改成「免單權」"]},{"v":"1.50.0","b":107,"at":"2026-12-23","notes":["兌換券可以設「點套餐只折單點價」和「最多折多少元」：點餐頁和平板先準備好，會寫顧客要補多少；後台還不能設，現在的券折法都不變"]},{"v":"1.49.2","b":106,"at":"2026-12-23","notes":["平板：線上單太久沒確認的紅色畫面，「先關掉」按鈕改清楚（不會退款、不會取消訂單）；按確認失敗時會寫接下來怎麼做"]},{"v":"1.49.1","b":105,"at":"2026-12-23","notes":["平板：左邊「優惠」「快速出單」選到時變白字（以前橘底橘字，看起來像沒有字）"]},{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]},{"v":"1.43.1","b":98,"at":"2026-12-22","notes":["平板的取餐器從「上下架管理」搬到「POS管理」，跟後台同一個位置；還沒開取餐器的店顯示灰色「未開啟」","平板取餐器點進去會先重讀最新號碼；斷網或讀不到時直接寫出來，不留舊號碼"]},{"v":"1.43.0","b":97,"at":"2026-12-22","notes":["後台「POS管理 → 取餐器」新增號碼表：看哪幾號在用、空的、關閉的，可以關掉、打開、強制空出（跟平板同一份）；強制空出前會核對單號，換了顧客就停下","還沒開取餐器的店也看得到這一格，會告訴你去哪裡打開"]},{"v":"1.42.2","b":96,"at":"2026-12-22","notes":["「菜單管理 → 菜單時段」編輯特殊菜單時，時段圖改成一週七列、上下都有時間刻度，選好日期和時間馬上對得到；結束時間早於開始會馬上提醒"]},{"v":"1.42.1","b":95,"at":"2026-12-22","notes":["緊急修正平板收銀頁：已啟用的平板重新整理或重開機後，收銀頁只啟動一半，一直顯示「網路異常」、用舊菜單"]},{"v":"1.42.0","b":94,"at":"2026-12-22","notes":["營業時間設定改成條列＋整週圖：時間一樣的日子合成一列，一次可以改好幾天、設兩段；存之前列出改前改後，並提醒不在新時間內的預約單；別人剛改過會擋下來","新增「菜單管理 → 菜單時段」：品牌做特殊菜單（例如過年、晚餐），從基本菜單勾分類、每個分類各自加價、月曆選日期或照星期；各門市自己打開，沒打開＝跟現在一樣","點餐頁、平板照取餐時間換菜單和價錢；沒供應的品項會標出來","修平板「美式狂想乙套」兌換券：特殊菜單沒賣套餐時不會變成任何品項都能免費","後台小手機（320 寬）菜單管理不再被撐寬"]},{"v":"1.41.0","b":93,"at":"2026-12-22","notes":["門市點餐（顧客在店裡掃碼點餐）＋取餐器：後台「商家管理 → 付款方式設定 → 門市點餐／取餐器」每店開關，預設關＝跟現在一樣；平板藍色「門市點餐・等付款」、收款並出單、取餐器選號","快速發點：平板會員面板「＋ 快速發點」補登漏掉的單、補償點數（預設店長 PIN）；每店開關在後台「POS管理 → 平板功能 → 快速發點」，預設關；老闆後台會員清單「±點」、「手動補點紀錄」","門市點餐關著的店，平板 5 分鐘才問一次門市點餐清單（還有等付款的單照常 15 秒）；打開時提醒平板最多 5 分鐘跟上","後台門市點餐／取餐器頁：長說明收進「說明」；集點禮存檔／下架／刪除改跳「已儲存／已刪除」"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -7010,6 +7013,11 @@ function mcSwitchStoreEverywhere_(storeId) {
   mcSwitchStore(storeId);
 }
 function mcSwitchStore(storeId) {
+  if (storeId !== MC_STORE_ID) {   // 12-26 複製品還沒存
+    if (cpPending_() && !confirm('複製的這一筆還沒儲存，換門市會不見，要放棄嗎？')) { const back = document.getElementById('mc-store-select'); if (back) back.value = MC_STORE_ID; return; }
+    cpClear_();
+    if (pmEditorMode === 'addon') { pmEditorMode = 'promo'; adCurrentName = null; adPendingPhotoUrl = undefined; adEditingKey = null; }   // 加價購表單不帶到別間店
+  }
   if (storeId !== MC_STORE_ID && currentMcSubview === 'menuver' && boCurrentTab_ === 'menucms' && mvbDirty_() && !confirm('菜單時段剛剛改的還沒儲存，要放棄嗎？')) {   // 12-22 (31e)
     const back = document.getElementById('mc-store-select'); if (back) back.value = MC_STORE_ID;
     return;
@@ -7155,18 +7163,78 @@ function checkPublishRefs_(which) {
 
 // 「同步（且發布）」：品牌端主動把範本推送到勾選的分店草稿，可選是否連同發布成該店的正式版本
 // 2026-09-14加強警告文字+處理中鎖定按鈕，理由同上(publishMcStore的註解)
+// ---- 12-26 同步前後列出「因為鎖定、這次不會更新」的項目（老闆：培英金寶優惠鎖著沒跟到，黃條還在）----
+// 只比「門市草稿裡鎖定的」跟品牌範本草稿一不一樣；規則跟 SQL 106 promo_load／88 sync_brand_to_store_draft 一樣：
+// 優惠、加價購看名稱，卡片、活動看編號，菜單品項看分類＋名稱。讀不到就明講查不到，不能當成沒有
+const LK_WORD_ = { name: '名稱', title: '標題', desc: '說明', description: '說明', status: '狀態', startDate: '開始日', endDate: '到期日', amount: '金額', photoUrl: '照片', price: '價格', price_m: '中杯價', price_l: '大杯價', price_set: '套餐價', price_alt: '升級價',
+  note: '備註', channels: '通路', veg: '方便素', minTier: '等級', targetItem: '適用品項', targetItem2: '適用品項', targetCat: '適用分類', targetSize: '份量', showAsButton: 'POS 按鈕', memberOnly: '會員限定', promo: '綁的券', rule: '優惠日', perPerson: '每人限領', limit: '每天限量',
+  linkItem: '連結', linkCat: '連結', linkType: '連結', sets: '適用套餐', sauceGroups: '醬料', __opts: '客製化選項', __combo: '套餐限定選項' };
+function lkDiff_(a, b, fields) {
+  const v = x => x === undefined || x === null || x === false ? '' : x, out = [];
+  fields.forEach(k => { if (JSON.stringify(v(a[k])) !== JSON.stringify(v(b[k]))) { const w = LK_WORD_[k] || '其他設定'; if (out.indexOf(w) === -1) out.push(w); } });
+  return out;
+}
+function lkGet_(params) {   // 8 秒讀不到就放棄，不能卡住同步
+  return Promise.race([apiGet(params), new Promise((r, j) => setTimeout(() => j(new Error('逾時')), 8000))]).then(d => { if (!d || d.status !== 'ok') throw new Error((d && d.message) || '讀取失敗'); return d; });
+}
+function lkCompare_(brand, store, isMenu) {
+  const diff = [], own = [];
+  const one = (label, x, b, fields) => {
+    if (!b) { own.push(label); return; }
+    if (x.status === '停用' && b.status === '停用') return;   // 兩邊都停用：有沒有更新都不影響
+    const d = lkDiff_(x, b, fields); if (d.length) diff.push(label + '：' + d.join('、') + '不一樣');
+  };
+  if (isMenu) {
+    const links = (m, k) => ({ __opts: (m.itemGroups || {})[k] || [], __combo: (m.itemComboGroups || {})[k] || [] });
+    Object.keys(store.catalog || {}).forEach(c => store.catalog[c].filter(x => x.locked).forEach(x => {
+      const k = c + '||' + x.name, b = ((brand.catalog || {})[c] || []).find(y => y.name === x.name);
+      const A = Object.assign({}, x, links(store, k)), B = b && Object.assign({}, b, links(brand, k));
+      one('「' + x.name + '」', A, B, [...new Set(Object.keys(A).concat(B ? Object.keys(B) : []))].filter(z => z !== 'locked' && z !== 'name'));
+    }));
+    return { diff, own };
+  }
+  const skip = z => z !== 'locked' && z !== 'order';
+  (store.promos || []).filter(x => x.locked).forEach(x => one('優惠「' + x.name + '」', x, (brand.promos || []).find(y => y.name === x.name), PROMO_DIFF_FIELDS_.filter(skip)));
+  (store.addons || []).filter(x => x.locked).forEach(x => one('加價購「' + x.name + '」', x, (brand.addons || []).find(y => y.name === x.name), ADDON_DIFF_FIELDS_.filter(skip)));
+  (store.homeCards || []).filter(x => x.locked).forEach(x => one('新品卡片「' + x.title + '」', x, (brand.homeCards || []).find(y => y.id === x.id), HB_CARD_DIFF_FIELDS_.filter(skip)));
+  (store.homeActs || []).filter(x => x.locked).forEach(x => one('好康活動「' + x.title + '」', x, (brand.homeActs || []).find(y => y.id === x.id), HB_ACT_DIFF_FIELDS_.filter(skip)));
+  return { diff, own };
+}
+// 回 [{ id, diff, own }] 或 [{ id, err:true }]；不會丟錯
+function lkReport_(ids, isMenu) {
+  const get = id => lkGet_(isMenu ? { action: 'menuCmsData', storeId: id, status: 'draft' } : { action: 'promoSettings', storeId: id, version: 'draft' });
+  return get('__brand__').then(b => Promise.all(ids.map(id => get(id).then(d => Object.assign({ id }, lkCompare_(b, d, isMenu))).catch(() => ({ id, err: true })))))
+    .catch(() => ids.map(id => ({ id, err: true })));
+}
+function lkText_(rep, done) {
+  const cut = (l, n) => l.slice(0, n).join(done ? '\n　' : '\n　') + (l.length > n ? '\n　…共 ' + l.length + ' 項' : ''), out = [];
+  const hit = rep.filter(r => !r.err && r.diff.length), bad = rep.filter(r => r.err), own = rep.filter(r => !r.err && r.own.length);
+  if (hit.length) out.push('🔒 鎖定的、' + (done ? '沒有' : '不會') + '更新：\n' + hit.map(r => mcStoreNameOf_(r.id) + '\n　' + cut(r.diff, 6)).join('\n') + '\n要一起更新：到那間店把那一筆的「鎖定」拿掉，再同步一次。');
+  if (own.length && !done) out.push('（' + own.map(r => mcStoreNameOf_(r.id) + '有 ' + r.own.length + ' 項鎖定的，品牌範本沒有同名的，會照原樣留著').join('；') + '）');
+  if (bad.length) out.push('⚠ ' + bad.map(r => mcStoreNameOf_(r.id)).join('、') + '：這次查不到鎖定清單，有鎖定的項目不會更新。');
+  return out.length ? '\n\n' + out.join('\n\n') : '';
+}
+// 按同步：先查鎖定（按鈕變「比對中…」），再跳確認
+function lkAsk_(ids, isMenu, btns, btn, go) {
+  const old = btn ? btn.textContent : '';
+  btns.forEach(b => { b.disabled = true; }); if (btn) btn.textContent = '比對中…';
+  lkReport_(ids, isMenu).then(rep => { btns.forEach(b => { b.disabled = false; }); if (btn) { btn.textContent = old; boLastClick_ = { btn, at: Date.now() }; } go(rep); });
+}
 function syncBrandMenuToStores(alsoPublish, clickedBtn) {
   const checked = Array.from(document.querySelectorAll('.mc-sync-store-cb:checked')).map(cb => cb.value);
   if (!checked.length) { alert('請至少勾選一間分店'); return; }
+  lkAsk_(checked, true, document.querySelectorAll('#mc-sync-row button'), clickedBtn, rep => syncBrandMenuGo_(checked, alsoPublish, clickedBtn, rep));
+}
+function syncBrandMenuGo_(checked, alsoPublish, clickedBtn, rep) {
   const warnExtra = '\n\n・這是整批覆蓋分店目前的草稿內容，不是合併\n・鎖定的品項會跳過不被覆蓋\n・系統會自動存一份同步前的快照，之後可以在「📜版本回溯」復原\n\n請確認品牌範本內容都已經檢查過再繼續。';
-  if (!confirm('確定要把品牌範本同步到：' + checked.map(id => mcStoreNameOf_(id)).join('、') + (alsoPublish ? '（同步且發布，會立刻讓顧客/POS看到）' : '（只同步到草稿，不影響顧客/POS目前看到的版本）') + '？' + warnExtra)) return;
+  if (!confirm('確定要把品牌範本同步到：' + checked.map(id => mcStoreNameOf_(id)).join('、') + (alsoPublish ? '（同步且發布，會立刻讓顧客/POS看到）' : '（只同步到草稿，不影響顧客/POS目前看到的版本）') + '？' + lkText_(rep, false) + warnExtra)) return;
   const btns = document.querySelectorAll('#mc-sync-row button');
   btns.forEach(b => { b.disabled = true; });
   const originalText = clickedBtn ? clickedBtn.textContent : '';
   if (clickedBtn) clickedBtn.textContent = '處理中…（請勿重複點擊，請耐心等候)';
   apiPost({ action: 'syncBrandMenuToStores', storeIds: checked, alsoPublish: !!alsoPublish }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '同步失敗');
-    alert('同步完成' + (alsoPublish ? '（已一併發布）' : '（已寫入分店草稿，還沒發布）'));
+    alert('同步完成' + (alsoPublish ? '（已一併發布）' : '（已寫入分店草稿，還沒發布）') + lkText_(rep, true));
   }).catch(err => alert('同步失敗：' + err.message))
     .finally(() => {
       btns.forEach(b => { b.disabled = false; });
@@ -8830,9 +8898,12 @@ function publishPromoDomainGo_(btn) {
 function syncPromoDomainToStores(alsoPublish, btn) {
   const checked = Array.from(btn.closest('.promo-sync-row').querySelectorAll('.promo-sync-store-cb:checked')).map(cb => cb.value);
   if (!checked.length) { alert('請至少勾選一間要同步的分店'); return; }
+  lkAsk_(checked, false, btn.closest('.promo-sync-row').querySelectorAll('button'), btn, rep => syncPromoDomainGo_(checked, alsoPublish, btn, rep));
+}
+function syncPromoDomainGo_(checked, alsoPublish, btn, rep) {
   const label = alsoPublish ? '同步且發布' : '同步（只到草稿）';
   // 11-23 UX ③：原本只寫「集點禮/優惠券」、沒寫店名；其實加價購、新品推薦、好康活動也一起覆蓋
-  if (!confirm('確定要把品牌範本' + label + '到：' + checked.map(id => mcStoreNameOf_(id)).join('、') + '？\n\n'
+  if (!confirm('確定要把品牌範本' + label + '到：' + checked.map(id => mcStoreNameOf_(id)).join('、') + '？' + lkText_(rep, false) + '\n\n'
     + '・會整批覆蓋這些店的：優惠、加價購、新品推薦卡片、會員好康活動（新品／好康）（集點禮是品牌共用，不在裡面）\n'
     + '・不是合併：分店自己改的會被蓋掉（鎖定的除外）\n'
     + (alsoPublish ? '・同步且發布：顧客馬上就會看到新的內容\n' : '・只到草稿：各店要再按「發布到正式版」，顧客才會看到\n')
@@ -8840,7 +8911,7 @@ function syncPromoDomainToStores(alsoPublish, btn) {
   btn.disabled = true;
   apiPost({ action: 'syncBrandPromosToStores', storeIds: checked, alsoPublish }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '同步失敗');
-    alert('同步完成' + (alsoPublish ? '（已一併發布，顧客已經看得到）' : '（已寫入分店草稿，還沒發布）'));
+    alert('同步完成' + (alsoPublish ? '（已一併發布，顧客已經看得到）' : '（已寫入分店草稿，還沒發布）') + lkText_(rep, true));
   }).catch(err => alert('同步失敗：' + err.message))
     .finally(() => { btn.disabled = false; });
 }
@@ -8971,7 +9042,7 @@ function renderHbList() {
       const staff = (c.linkType === '品項' || c.linkType === '分類') && hbIsStaffCat_(c.linkCat);
       const tags = [link, missing && Object.keys(cat).length ? '⚠菜單已沒有' : null, staff ? '⚠線上看不到' : null, hbPeriodTag_(c), c.status === '停用' ? '停用' : null].filter(Boolean).join('・');
       return `<div class="mc-item-row sort-row${c.id === hbCurrentId ? ' active' : ''}" data-key="${escapeHtml(c.id)}" onclick="hbEditCard(${jsq_(c.id)})">
-          ${sortHandleHtml_('hbDragStart_(event, this)')}<div class="sort-body"><span>${c.tag ? `<b style="color:var(--brand);font-size:0.72rem;">${escapeHtml(c.tag)}</b> ` : ''}${escapeHtml(c.title)}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div>
+          ${sortHandleHtml_('hbDragStart_(event, this)')}<div class="sort-body"><span>${c.tag ? `<b style="color:var(--brand);font-size:0.72rem;">${escapeHtml(c.tag)}</b> ` : ''}${escapeHtml(c.title)}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div>${cpBtn_(`hbCopyCard_(${jsq_(c.id)})`)}
         </div>`;
     };
     el.innerHTML = ['新品上市', '店長推薦'].map(b => {
@@ -8996,7 +9067,7 @@ function renderHbList() {
     const when = next ? (next === today ? '今天' : '下次 ' + hbMd_(next)) : (a.ruleType === '指定日期' && !a.rule ? '⚠還沒排日期' : '60天內沒有活動日');
     const tags = [hbRuleSummary_(a), when, promoTag(a), hbActLinkSummary_(a), a.memberOnly ? '會員限定' : null, hbPeriodTag_(a), a.status === '停用' ? '停用' : null].filter(Boolean).join('・');
     return `<div class="mc-item-row sort-row${a.id === hbCurrentId ? ' active' : ''}" data-key="${escapeHtml(a.id)}" onclick="hbEditAct(${jsq_(a.id)})">
-        ${sortHandleHtml_('hbDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(a.icon || '🎁')} ${escapeHtml(a.title)}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div>
+        ${sortHandleHtml_('hbDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(a.icon || '🎁')} ${escapeHtml(a.title)}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div>${cpBtn_(`hbCopyAct_(${jsq_(a.id)})`)}
       </div>`;
   }).join('');
   // 11-14 系列＋檔期：同系列收成一組，裡面照優惠日排；不能拖曳（順序就是日期）
@@ -9010,7 +9081,7 @@ function renderHbList() {
         const st = hbEpisodeState_(a, today);
         const tags = [hbSpanLabel_(a, today), promoTag(a), hbActLinkSummary_(a), a.startDate ? '顯示 ' + hbShortYmd_(a.startDate, today) + ' 起' : null].filter(Boolean).join('・');
         return `<div class="mc-item-row hb-ep${a.id === hbCurrentId ? ' active' : ''}${st.key === 'done' || st.key === 'off' ? ' past' : ''}" onclick="hbEditAct(${jsq_(a.id)})">
-          <div class="sort-body"><span><span class="hb-ep-st ${st.key}">${st.label}</span> ${escapeHtml(hbEpisodeLabel_(a))}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div></div>`;
+          <div class="sort-body"><span><span class="hb-ep-st ${st.key}">${st.label}</span> ${escapeHtml(hbEpisodeLabel_(a))}</span><span class="mc-item-price" style="font-size:0.75rem;white-space:normal;">${escapeHtml(tags)}</span></div>${cpBtn_(`hbCopyAct_(${jsq_(a.id)})`)}</div>`;
       }).join('')}
       <button type="button" class="mc-add-btn" style="margin:4px 0 6px;" onclick="hbNewAct(${jsq_(name)})">+ 新增一檔（沿用上一檔的設定）</button>
     </details>`;
@@ -9084,6 +9155,7 @@ function hbCardItemPhoto_(d) {
   return it && it.photoUrl ? it.photoUrl : '';
 }
 
+function hbCopyNote_(d) { return d.copyOf && !hbCurrentId ? cpNoteHtml_(d.copyOf, d.kind === 'act' && d.series ? '<br>📅 優惠日和期間要重新選（同系列兩檔不能重疊）。' : d.kind === 'act' && d.promo ? '<br>🎟 綁的券跟原本一樣，兩個活動的優惠日不要重疊。' : '') : ''; }
 function renderHbCardEditor_(el) {
   const d = hbDraft, isNew = !hbCurrentId;
   const cat = hbCatalog_();
@@ -9095,7 +9167,7 @@ function renderHbCardEditor_(el) {
   const itemPhoto = d.linkType === '品項' ? hbCardItemPhoto_(d) : '';
   const photo = d.photoUrl || itemPhoto;
   el.innerHTML = `
-    <h3 style="margin-top:0;font-size:1rem;">${isNew ? '新增' : '編輯'}新品推薦卡片</h3>
+    ${hbCopyNote_(d)}<h3 style="margin-top:0;font-size:1rem;">${isNew ? '新增' : '編輯'}新品推薦卡片</h3>
     <label class="mc-field" style="max-width:220px;">區塊
       <select onchange="hbDraft.block=this.value">
         <option value="新品上市" ${d.block === '新品上市' ? 'selected' : ''}>🆕 新品上市（大圖輪播）</option>
@@ -9294,7 +9366,7 @@ function renderHbActEditor_(el) {
     ? arr.slice().sort().map(t => `<span class="mc-tag">${escapeHtml(hbTokenLabel_(t))}<button type="button" class="mc-tag-x" onclick="hbToggle_(hbDraft.${key}, ${jsq_(t)}, false);renderHbEditor();">×</button></span>`).join('')
     : '<span style="font-size:0.78rem;color:var(--muted);">還沒選</span>';
   el.innerHTML = `
-    <h3 style="margin-top:0;font-size:1rem;">${isNew ? '新增' : '編輯'}會員好康活動</h3>
+    ${hbCopyNote_(d)}<h3 style="margin-top:0;font-size:1rem;">${isNew ? '新增' : '編輯'}會員好康活動</h3>
     <div style="border-radius:14px;height:84px;position:relative;overflow:hidden;background:${d.photoUrl ? `url('${escapeHtml(d.photoUrl)}') center/cover` : `linear-gradient(135deg,${grad[0]},${grad[1]})`};display:flex;align-items:center;justify-content:flex-end;padding-right:16px;margin-bottom:12px;max-width:360px;">
       ${d.photoUrl ? '' : `<span style="font-size:2.6rem;">${escapeHtml(d.icon || '🎁')}</span>`}
       <div style="position:absolute;left:12px;bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.35);"><b style="font-size:1.05rem;">${escapeHtml(d.title || '活動標題')}</b><div style="font-size:0.75rem;">${escapeHtml(d.desc || '一行說明')}</div></div>
@@ -9815,6 +9887,59 @@ function pmPeriodTagRaw_(p) {
   return null;
 }
 
+// ---- 12-26 每一筆的「複製」（老闆：以後客戶好自己調整）----
+// 按了只打開新增畫面、帶好內容，按「儲存」才建立；抄的是已儲存的內容。預設停用、不鎖定
+let cpSrc_ = null;   // 優惠、加價購：{ kind:'promo'|'addon', from, data, seq }；卡片、活動放在 hbDraft.copyOf
+let cpSeq_ = 0;
+function cpName_(base, max, taken) {
+  for (let i = 1; ; i++) { const t = i === 1 ? '（複製）' : '（複製' + i + '）', n = [...String(base).replace(/（複製\d*）$/, '')].slice(0, max - t.length).join('') + t; if (taken.indexOf(n) === -1) return n; }
+}
+function cpPending_() {
+  if (hbDraft && hbDraft.copyOf && !hbCurrentId) return true;
+  return !!cpSrc_ && (cpSrc_.kind === 'promo' ? pmEditorMode === 'promo' && pmCurrentName === null : pmEditorMode === 'addon' && adCurrentName === null);
+}
+function cpClear_() { cpSrc_ = null; if (hbDraft && hbDraft.copyOf) { hbDraft = null; hbCurrentId = null; } }
+function cpBtn_(call) { return MC_STATUS === 'draft' ? `<button type="button" class="cp-btn" onclick="event.stopPropagation();${call}">複製</button>` : ''; }
+function cpNoteHtml_(from, extra) {
+  return `<div class="cp-note">📄 複製自「${escapeHtml(from)}」（已儲存的內容）。改好按「儲存」才會建立；先設成<b>停用</b>，要用再改啟用。${extra || ''}${MC_STORE_ID !== '__brand__' ? '<br>🔒 只有這間店要用，請勾「鎖定」，不然下次品牌同步會不見。' : ''}</div>`;
+}
+function cpNote_(kind) { return cpSrc_ && cpSrc_.kind === kind ? cpNoteHtml_(cpSrc_.from) : ''; }
+// 複製品還沒存就點別筆、點新增、換分頁：先問
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#pm-list .mc-item-row, #hb-list .mc-item-row, #pm-list .mc-add-btn, #hb-list .mc-add-btn, #mb-subview-promo .mc-add-btn, #hb-tab-cards, #hb-tab-acts');
+  if (!t) return;
+  if (cpPending_() && !confirm('複製的這一筆還沒儲存，要放棄嗎？')) { e.stopPropagation(); e.preventDefault(); return; }
+  cpClear_();
+}, true);
+function pmCopy_(name) {
+  const p = pmPromos.find(x => x.name === name); if (!p) return;
+  cpSrc_ = { kind: 'promo', from: name, seq: ++cpSeq_, data: Object.assign(JSON.parse(JSON.stringify(p)), { name: cpName_(name, 40, pmPromos.map(x => x.name)), status: '停用', locked: false }) };
+  pmEditorMode = 'promo'; pmCurrentName = null; renderPmList(); renderPmEditor(); pmScrollEditor_();
+}
+function adCopy_(name) {
+  const a = pmAddons.find(x => x.name === name); if (!a) return;
+  cpSrc_ = { kind: 'addon', from: name, seq: ++cpSeq_, data: Object.assign(JSON.parse(JSON.stringify(a)), { name: cpName_(name, 40, pmAddons.map(x => x.name)), status: '停用', locked: false, excludes: [] }) };   // 互斥不帶：兩邊要一起設
+  pmEditorMode = 'addon'; adCurrentName = null; adNewType = a.type; adPendingPhotoUrl = a.photoUrl || undefined;   // 新增只送「剛換過」的照片，所以當成剛換的
+  renderPmList(); renderPmEditor(); pmScrollEditor_();
+}
+function hbCopyCard_(id) {
+  const c = hbCards.find(x => x.id === id); if (!c) return;
+  hbEditCard(id, true); hbCurrentId = null;
+  Object.assign(hbDraft, { id: undefined, title: cpName_(c.title, 30, hbCards.map(x => x.title)), status: '停用', locked: false, copyOf: c.title });
+  renderHbList(); renderHbEditor(); scrollEditorIntoView_('hb-editor');
+}
+function hbCopyAct_(id) {
+  const a = hbActs.find(x => x.id === id); if (!a) return;
+  hbEditAct(id, true); hbCurrentId = null;
+  Object.assign(hbDraft, { id: undefined, title: cpName_(a.title, 20, hbActs.map(x => x.title)), status: '停用', locked: false, copyOf: a.series ? hbEpisodeLabel_(a) : a.title });
+  if (a.series) {   // 系列裡兩檔的優惠日不能重疊（停用的也算），日期留空自己選；標題照系列原本的，檔名加（複製）
+    Object.assign(hbDraft, { title: a.title, dateTokens: [], exTokens: [], startDate: '', endDate: '',
+      desc: String(a.desc || '').replace(/^【([^】]{1,8})】/, (m, x) => '【' + x + '（複製）】') });
+    if ([...hbDraft.desc].length > 60) hbDraft.desc = a.desc;
+  }
+  renderHbList(); renderHbEditor(); scrollEditorIntoView_('hb-editor');
+}
+
 // 優惠券清單分組收合(2026-09-27老闆選B)：POS按鈕／等級優惠／兌換券(只能靠贈送或集點取得)三組，
 // 預設收起，目前選中的那張所在的組自動展開；展開狀態記在pmGroupOpen_(重畫清單時維持)
 const pmGroupOpen_ = {};
@@ -9836,7 +9961,7 @@ function pmRowHtml_(p) {
   ]).filter(Boolean).join('・');
   // 標籤放名稱下一行(09-27：並排時標籤一長名稱會被擠成一字一行)；組名已經說明是按鈕/兌換券，列上不再重複標「按鈕」
   return `<div class="mc-item-row sort-row${pmEditorMode === 'promo' && p.name === pmCurrentName ? ' active' : ''}" data-key="${escapeHtml(p.name)}" onclick="pmEditorMode='promo';pmCurrentName=${jsq_(p.name)};renderPmList();renderPmEditor();pmScrollEditor_();">
-      ${sortHandleHtml_('pmDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(p.name)}</span>${tags ? `<span class="mc-item-price" style="font-size:0.75rem;">${escapeHtml(tags)}</span>` : ''}</div>
+      ${sortHandleHtml_('pmDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(p.name)}</span>${tags ? `<span class="mc-item-price" style="font-size:0.75rem;">${escapeHtml(tags)}</span>` : ''}</div>${cpBtn_(`pmCopy_(${jsq_(p.name)})`)}
     </div>`;
 }
 // 優惠券拖曳排序(10-02)：只在同一組(POS按鈕/等級優惠/兌換券)裡換位置；送出全部券的新順序(三組依畫面順序接起來)，
@@ -9927,15 +10052,16 @@ function pmMinTierChanged() {
 function renderPmEditor() {
   if (pmEditorMode === 'addon') { renderAdEditor(); return; }
   const isNew = pmCurrentName === null;
-  const p = isNew ? null : pmPromos.find(x => x.name === pmCurrentName);
+  const cp = isNew && cpSrc_ && cpSrc_.kind === 'promo' ? cpSrc_ : null;   // 12-26 複製
+  const p = isNew ? (cp ? cp.data : null) : pmPromos.find(x => x.name === pmCurrentName);
   if (!isNew && !p) { document.getElementById('pm-editor').innerHTML = '<div class="empty-hint">選一筆來編輯，或點「新增優惠」</div>'; return; }
   // 換了一張券、換了門市，或同一張券的資料重新讀回來不一樣了，才重新判斷類型(不然老闆正在選的類型會被洗掉)
-  const key = MC_STORE_ID + '|' + (isNew ? '\u0000new' : pmCurrentName), src = isNew ? '' : JSON.stringify(p);
+  const key = MC_STORE_ID + '|' + (isNew ? '\u0000new' + (cp ? cp.seq : '') : pmCurrentName), src = p ? JSON.stringify(p) : '';
   if (!pwState_ || pwState_.key !== key || pwState_.src !== src) {
-    const type = isNew ? null : pwDetect_(p);
+    const type = p ? pwDetect_(p) : null;
     const keepAdv = !!(pwState_ && pwState_.key === key && pwState_.advanced);   // 在進階框存檔後重新讀回來，留在進階框
-    pwState_ = { key, src, type, auto: !isNew && !type, advanced: keepAdv, name: isNew ? '' : p.name,
-      f: pwFieldsFrom_(isNew ? { mode: 'item' } : p), flags: pwFlagsFrom_(isNew ? {} : p) };
+    pwState_ = { key, src, type, auto: !!p && !type, advanced: keepAdv, name: p ? p.name : '',
+      f: pwFieldsFrom_(p || { mode: 'item' }), flags: pwFlagsFrom_(p || {}) };
   }
   if (pwState_.advanced || pwState_.auto) renderPmEditorAdvanced_(); else renderPwEditor_();
 }
@@ -9943,12 +10069,12 @@ function renderPmEditor() {
 function renderPmEditorAdvanced_() {
   const el = document.getElementById('pm-editor');
   const isNew = pmCurrentName === null;
-  const p = isNew ? {} : (pmPromos.find(x => x.name === pmCurrentName) || {});
+  const p = isNew ? (cpSrc_ && cpSrc_.kind === 'promo' ? cpSrc_.data : {}) : (pmPromos.find(x => x.name === pmCurrentName) || {});
   const mode = p.mode || 'fixed';
   el.innerHTML = `
     ${pwState_ && pwState_.auto ? '<div class="pw-note">這張券的設定組合比較特別，範本精靈認不出是哪一種，所以直接用全部欄位編輯（存檔方式跟以前一樣）。</div>'
       : '<div style="margin-bottom:6px;"><button type="button" class="pw-adv-link" onclick="pwState_.advanced=false;renderPmEditor();">← 回到範本精靈</button></div>'}
-    ${isNew ? '' : pwUsageHtml_(pmCurrentName)}
+    ${isNew ? cpNote_('promo') : pwUsageHtml_(pmCurrentName)}
     <h3 style="margin-top:0;font-size:1rem;">${isNew ? '新增優惠' : '編輯優惠'}（進階：全部欄位）</h3>
     <label class="mc-field">名稱<input id="pm-f-name" value="${escapeHtml(p.name || '')}"></label>
     <label class="mc-field">效果模式
@@ -10189,7 +10315,7 @@ function savePromo() {
   };
   apiPost({ action: 'upsertPromo', promo: payload }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '儲存失敗');
-    pmCurrentName = name;
+    pmCurrentName = name; cpSrc_ = null;
     return loadPromos();
   }).catch(err => alert('儲存失敗：' + err.message));
 }
@@ -10605,7 +10731,7 @@ function renderPwEditor_() {
       <h3 style="margin:0;font-size:1rem;">${isNew ? '新增優惠' : '編輯優惠'}</h3>
       <button type="button" class="pw-adv-link" onclick="pwGoAdvanced_()">進階：顯示所有欄位</button>
     </div>
-    ${isNew ? '' : pwUsageHtml_(pmCurrentName)}
+    ${isNew ? cpNote_('promo') : pwUsageHtml_(pmCurrentName)}
     <label class="mc-field" style="margin-top:8px;">名稱（POS 按鈕、顧客券夾上看到的）<input id="pw-name" value="${escapeHtml(s.name || '')}" oninput="pwRefreshPreview_()"></label>
     <div class="pw-step">① 選類型</div>
     <div class="pw-cards">${PW_TYPES_.map(t => `<button type="button" class="pw-card${s.type === t.key ? ' on' : ''}" onclick="pwPickType_('${t.key}')"><span class="pw-ic">${t.icon}</span><b>${t.title}</b><small>例：${escapeHtml(t.eg)}</small></button>`).join('')}</div>
@@ -10690,7 +10816,8 @@ function pwTypeDefaults_(key, f) {
 }
 function pwGoAdvanced_() {
   pwReadAll_();
-  if (pmCurrentName !== null || !pwState_.type || confirm('新增中的內容不會帶到進階編輯框，確定要切換嗎？')) { pwState_.advanced = true; renderPmEditor(); }
+  if (pmCurrentName === null && pwState_.type && cpSrc_ && cpSrc_.kind === 'promo') cpSrc_.data = pwCurrentPayload_();   // 複製品切進階：剛剛改的一起帶過去
+  if (pmCurrentName !== null || !pwState_.type || (cpSrc_ && cpSrc_.kind === 'promo') || confirm('新增中的內容不會帶到進階編輯框，確定要切換嗎？')) { pwState_.advanced = true; renderPmEditor(); }
 }
 function pwSave_() {
   const s = pwState_; if (!s || !s.type) return;
@@ -10699,7 +10826,7 @@ function pwSave_() {
   if (err) { alert(err); return; }
   apiPost({ action: 'upsertPromo', promo: P }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '儲存失敗');
-    pmCurrentName = P.name;
+    pmCurrentName = P.name; cpSrc_ = null;
     pwState_ = null;   // 存完照資料庫讀回來的重新判斷
     return loadPromos();
   }).catch(e => alert('儲存失敗：' + e.message));
@@ -10746,7 +10873,7 @@ function adRowHtml_(a) {
   ].filter(Boolean).join('・');
   const active = pmEditorMode === 'addon' && a.name === adCurrentName;
   return `<div class="mc-item-row sort-row${active ? ' active' : ''}" data-key="${escapeHtml(a.name)}" onclick="pmEditorMode='addon';adCurrentName=${jsq_(a.name)};adPendingPhotoUrl=undefined;renderPmList();renderPmEditor();pmScrollEditor_();">
-      ${sortHandleHtml_('adDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(a.name)}</span><span class="mc-item-price" style="font-size:0.75rem;">${escapeHtml(tags)}</span></div>
+      ${sortHandleHtml_('adDragStart_(event, this)')}<div class="sort-body"><span>${escapeHtml(a.name)}</span><span class="mc-item-price" style="font-size:0.75rem;">${escapeHtml(tags)}</span></div>${cpBtn_(`adCopy_(${jsq_(a.name)})`)}
     </div>`;
 }
 function adGroupHtml_() {
@@ -10772,8 +10899,9 @@ function renderAdEditor() {
   const el = document.getElementById('pm-editor');
   const isNew = adCurrentName === null;
   let a = isNew ? { type: adNewType, name: '', amount: '', photoUrl: '', sauces: [], sets: [], drinkOnly: false, excludes: [], startDate: '', endDate: '', status: '啟用', locked: false } : adCurrent_();
+  const cp = isNew && cpSrc_ && cpSrc_.kind === 'addon' ? cpSrc_ : null; if (cp) a = Object.assign({}, a, cp.data);   // 12-26 複製
   if (!a) { el.innerHTML = '<div class="empty-hint">選一筆來編輯</div>'; return; }
-  const key = isNew ? '__new__' + a.type : a.name;
+  const key = isNew ? '__new__' + a.type + (cp ? cp.seq : '') : a.name;
   // 同一筆重畫(加醬料、換照片)時保留已經打的字，不然名稱/金額/勾選會被清掉
   if (adEditingKey === key && document.getElementById('ad-f-name')) a = Object.assign({}, a, adReadForm_());
   else { adSauceDraft = JSON.parse(JSON.stringify(a.sauceGroups || [])); adEditingKey = key; }
@@ -10936,7 +11064,7 @@ function saveAddon(btn) {
   btn.disabled = true;
   apiPost({ action: 'upsertAddon', addon: payload }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '儲存失敗');
-    adCurrentName = name; adPendingPhotoUrl = undefined; adEditingKey = null;
+    adCurrentName = name; adPendingPhotoUrl = undefined; adEditingKey = null; cpSrc_ = null;
     return loadPromos();
   }).catch(err => alert('儲存失敗：' + err.message))
     .finally(() => { btn.disabled = false; });
@@ -11079,6 +11207,9 @@ function deletePointGift() {
 }
 
 // ---- 12-26 滿額送贈品（SQL 117；存檔只限老闆，後端也擋）----
+const GIFT_BASIS_HELP_ = '<details class="bo-help" style="margin:2px 0 0;"><summary>說明</summary><div><ul>'
+    + '<li><b>餐點小計</b>：每一份餐點顧客付的錢加起來。第二件五折算半價，免費送的算 $0。會員滿額折、金額券、整張打折是小計之後才扣的，不影響有沒有滿額。<br>例：滿 $300 送，餐點小計 $300，會員折 $10，付 $290 → 會送。</li>'
+    + '<li><b>實際付款</b>：顧客最後付多少就看多少。<br>例：滿 $300 送，餐點小計 $300，會員折 $10，付 $290 → 不會送。</li></ul></div></details>';   // 滿額送贈品、滿額送券共用
 let gdgData_ = null, gdgCur_ = null;   // gdgCur_：活動編號；null＝新增
 function loadGoodsGift_() {
   document.getElementById('gdg-list').innerHTML = '<div class="empty-hint">載入中...</div>';
@@ -11120,9 +11251,7 @@ function gdgRenderEditor_() {
     + '<div class="mc-field-row"><label class="mc-field">活動期間（看取餐日）從' + inp('gdg-from', 'date', v.from) + '</label><label class="mc-field">到' + inp('gdg-to', 'date', v.to) + '</label></div>'
     + '<div class="mc-field-row"><label class="mc-field">單筆滿多少元' + inp('gdg-min', 'number', v.minTotal, 'min="1" step="1"') + '</label><label class="mc-field">一張單送幾個' + inp('gdg-per', 'number', v.perOrder, 'min="1" max="10" step="1"') + '</label><label class="mc-field">每位會員每天最多幾次' + inp('gdg-cap', 'number', v.dailyCap, 'min="1" max="10" step="1"') + '</label></div>'
     + '<div class="mc-field">滿額看哪個金額<div style="color:#222;font-size:0.92rem;margin:4px 0;">' + radio('餐點小計', '餐點小計') + radio('實際付款', '實際付款') + '</div>'
-    + '<details class="bo-help" style="margin:2px 0 0;"><summary>說明</summary><div><ul>'
-    + '<li><b>餐點小計</b>：每一份餐點顧客付的錢加起來。第二件五折算半價，免費送的算 $0。會員滿額折、金額券、整張打折是小計之後才扣的，不影響有沒有滿額。<br>例：餐點小計 $300，會員折 $10，付 $290 → 會送。</li>'
-    + '<li><b>實際付款</b>：顧客最後付多少就看多少。<br>例：餐點小計 $300，會員折 $10，付 $290 → 不會送。</li></ul></div></details></div>'
+    + GIFT_BASIS_HELP_ + '</div>'
     + '<div class="mc-field">哪幾間店、各準備幾個（數量空白＝不限）<div style="color:#222;font-size:0.9rem;margin-top:4px;">'
     + known.map(x => { const on = Object.prototype.hasOwnProperty.call(v.stores, x.id), q = v.stores[x.id], n = v.given[x.id] || 0;
       return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap;"><label style="flex:1;min-width:150px;"><input type="checkbox" class="gdg-store" value="' + escapeHtml(x.id) + '"' + (on ? ' checked' : '') + dis + ' onchange="gdgSay_()"> ' + escapeHtml(x.label) + '</label>'
@@ -11206,7 +11335,7 @@ function spgRenderEditor_() {
   const el = document.getElementById('spg-editor'), own = isBoOwner_(), dis = own ? '' : ' disabled';
   const g = (spgData_.campaigns || []).find(x => x.id === spgCur_) || null;
   if (!g && !own) { el.innerHTML = '<div class="empty-hint">選一個活動來看。新增、修改只有老闆可以做。</div>'; return; }
-  const v = g || { name: '', orderFrom: '', orderTo: '', minTotal: 200, voucherName: '', validFrom: '', validTo: '', validDays: null, storeIds: [], dailyCap: 1, quota: null, enabled: false };
+  const v = g || { name: '', orderFrom: '', orderTo: '', minTotal: 200, basis: '餐點小計', voucherName: '', validFrom: '', validTo: '', validDays: null, storeIds: [], dailyCap: 1, quota: null, enabled: false };
   const names = pmPromos.map(p => p.name), gone = v.voucherName && !names.includes(v.voucherName);
   const all = !v.storeIds.length;
   const inp = (id, type, val, more) => '<input id="' + id + '" type="' + type + '" value="' + escapeHtml(val === null || val === undefined ? '' : String(val)) + '"' + dis + ' ' + (more || '') + ' oninput="spgSay_()">';
@@ -11216,6 +11345,7 @@ function spgRenderEditor_() {
     + '<div class="mc-field-row"><label class="mc-field">送券期間（看取餐日）從' + inp('spg-from', 'date', v.orderFrom) + '</label><label class="mc-field">到' + inp('spg-to', 'date', v.orderTo) + '</label></div>'
     + '<div class="mc-field-row"><label class="mc-field">單筆滿多少元' + inp('spg-min', 'number', v.minTotal, 'min="1" step="1"') + '</label>'
     + '<label class="mc-field">送哪張兌換券<select id="spg-voucher"' + dis + ' onchange="spgSay_()"><option value="">請選擇</option>' + (gone ? '<option selected value="' + escapeHtml(v.voucherName) + '">' + escapeHtml(v.voucherName) + '（找不到了）</option>' : '') + promoNameOptions_(v.voucherName) + '</select></label></div>'
+    + '<div class="mc-field">滿額看哪個金額<div style="color:#222;font-size:0.92rem;margin:4px 0;">' + ['餐點小計', '實際付款'].map(b => '<label style="margin-right:16px;"><input type="radio" name="spg-basis" value="' + b + '"' + ((v.basis || '實際付款') === b ? ' checked' : '') + dis + ' onchange="spgSay_()"> ' + b + '</label>').join('') + '</div>' + GIFT_BASIS_HELP_ + '</div>'
     + '<div class="mc-field">券什麼時候可以用<div style="display:flex;gap:14px;flex-wrap:wrap;margin:4px 0;color:#222;font-size:0.88rem;"><label><input type="radio" name="spg-mode" value="fixed"' + (v.validDays ? '' : ' checked') + dis + ' onchange="spgMode_()"> 指定日期</label><label><input type="radio" name="spg-mode" value="days"' + (v.validDays ? ' checked' : '') + dis + ' onchange="spgMode_()"> 拿到後幾天內</label></div></div>'
     + '<div class="mc-field-row" id="spg-fixed"><label class="mc-field">從' + inp('spg-vfrom', 'date', v.validFrom) + '</label><label class="mc-field">到' + inp('spg-vto', 'date', v.validTo) + '</label></div>'
     + '<label class="mc-field" id="spg-days" style="max-width:160px;">幾天（拿到那天算第 1 天）' + inp('spg-vdays', 'number', v.validDays || 30, 'min="1" max="365" step="1"') + '</label>'
@@ -11230,7 +11360,7 @@ function spgRenderEditor_() {
 }
 function spgRead_() {
   const val = id => document.getElementById(id).value.trim(), days = document.querySelector('input[name="spg-mode"]:checked').value === 'days', all = document.getElementById('spg-all').checked;
-  return { ...(spgCur_ !== null ? { id: spgCur_ } : {}), name: val('spg-name'), orderFrom: val('spg-from'), orderTo: val('spg-to'), minTotal: val('spg-min'), voucherName: val('spg-voucher'),
+  return { ...(spgCur_ !== null ? { id: spgCur_ } : {}), name: val('spg-name'), orderFrom: val('spg-from'), orderTo: val('spg-to'), minTotal: val('spg-min'), basis: (document.querySelector('input[name="spg-basis"]:checked') || {}).value || '', voucherName: val('spg-voucher'),
     validFrom: days ? '' : val('spg-vfrom'), validTo: days ? '' : val('spg-vto'), validDays: days ? val('spg-vdays') : '',
     storeIds: all ? [] : [...document.querySelectorAll('.spg-store:checked')].map(x => x.value), dailyCap: val('spg-cap'), quota: val('spg-quota'), enabled: document.getElementById('spg-on').checked, all };
 }
@@ -11245,7 +11375,7 @@ function spgSay_() {
   const p = spgRead_(), miss = spgCheck_(p), el = document.getElementById('spg-say');
   if (miss) { el.innerHTML = '<span style="color:var(--muted);">還差：' + escapeHtml(miss) + '</span>'; return; }
   const next = s => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return spgMd_(d.toISOString().slice(0, 10)); };
-  el.innerHTML = '會員在 <b>' + spgMd_(p.orderFrom) + '～' + spgMd_(p.orderTo) + '</b> 取餐、單筆滿 <b>$' + escapeHtml(p.minTotal) + '</b>，隔天凌晨送「<b>' + escapeHtml(p.voucherName) + '</b>」1 張，<b>'
+  el.innerHTML = '會員在 <b>' + spgMd_(p.orderFrom) + '～' + spgMd_(p.orderTo) + '</b> 取餐、單筆' + escapeHtml(p.basis) + '滿 <b>$' + escapeHtml(p.minTotal) + '</b>，隔天凌晨送「<b>' + escapeHtml(p.voucherName) + '</b>」1 張，<b>'
     + (p.validDays ? '拿到後 ' + escapeHtml(p.validDays) + ' 天內' : spgMd_(p.validFrom) + '～' + spgMd_(p.validTo)) + '</b> 可以用。每人每天最多 ' + escapeHtml(p.dailyCap) + ' 張' + (p.quota ? '，送滿 ' + escapeHtml(p.quota) + ' 張就停' : '') + '。<br><span style="color:var(--muted);font-size:0.82rem;">最早 ' + next(p.orderFrom) + ' 開始送，最後一批 ' + next(p.orderTo) + '。</span>';
 }
 function spgCheck_(p) {
