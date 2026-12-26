@@ -1719,7 +1719,7 @@ const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成
 //   { v:'1.0.0', b:12, at:'2026-12-01', tablet:{ v, b }（平板程式最後一次有改的版本）, history:[{ v, b, at, notes:[] }] }；本機預覽是 null（不顯示版本卡）
-const POS_VERSION_ = {"v":"1.64.1","b":128,"at":"2026-12-26","tablet":{"v":"1.64.1","b":128},"history":[{"v":"1.64.1","b":128,"at":"2026-12-26","notes":["平板：滿額送贈品結完帳後，不會再誤跳「贈品已經拿掉」"]},{"v":"1.64.0","b":127,"at":"2026-12-26","notes":["新客戶用 Excel 匯入的加購，點餐時也會主動問「選一項或無須加價購」；現有門市畫面不變"]},{"v":"1.63.0","b":126,"at":"2026-12-26","notes":["後台「買一送一」的範圍可以選「所有飲料」","平板：一張買一送一或第二件打折的券會用掉兩份，用過的不能再折第二次","會員好康「即將到來」照後台「開始顯示」的日期才出現"]},{"v":"1.62.0","b":125,"at":"2026-12-26","notes":["後台「優惠設定」：快到期、已過期還沒停用的券直接列在清單最上面，按一下就打開那張"]},{"v":"1.61.0","b":124,"at":"2026-12-26","notes":["會員滿額折（每滿 $250 折 $10）改看優惠折完後的餐點小計，跟滿額送券、滿額送贈品同一個數字；金額券、整張打折不影響","會員等級表多一行小字說明"]},{"v":"1.60.0","b":123,"at":"2026-12-26","notes":["廠商後台可以分開勾「進階會員」「桌邊掃碼」「顧客關心包」；沒買的客戶，門市後台那幾格會變灰。A-Bao 直營店畫面不變","改會員分級（倍率、滿額折、門檻）會留在「改設定紀錄」，看得到改之前和改之後"]},{"v":"1.59.0","b":122,"at":"2026-12-26","notes":["點餐頁：滿額送贈品活動期間，差 $100 以內會提示「再 $○○ 就送」","後台「優惠設定」「新品／好康」可以整筆複製；品牌同步到門市時，列出因門市鎖定而跳過的項目","滿額送券改成跟滿額送贈品同一套算法，可選看「餐點小計」或「實際付款」"]},{"v":"1.58.0","b":121,"at":"2026-12-26","notes":["新功能「滿額送贈品」：會員餐點小計滿額，夥伴在平板「優惠」按一下就送實體贈品（例：紅包驚喜袋），每間店數量分開算","線上單、預約單按「已取餐」時，會提醒要送贈品"]},{"v":"1.57.0","b":120,"at":"2026-12-25","notes":["加購功能沒有買的客戶，點餐頁和平板會自動收起對應的按鈕；A-Bao 直營店照舊，畫面不變","廠商開新客戶時自動建好「一般會員」等級，顧客才能註冊"]},{"v":"1.56.4","b":119,"at":"2026-12-25","notes":["平板：有取餐器的店，現場點的內用單改成先選取餐器號碼再出單，廚房單最上面會印「取餐器 N」（LINE Pay 掃碼、TWQR 還是收款後才選，單上沒有號碼）"]},{"v":"1.56.3","b":118,"at":"2026-12-25","notes":["平板：杯貼的冰塊、甜度、加料一行放不下時，整個選項移到下一行，不會把「Espresso」「茶珠」拆成兩行；品名一行時備註可以多印一行"]},{"v":"1.56.2","b":117,"at":"2026-12-25","notes":["點餐頁：線上付款回來後，訂單完成畫面會在店家確認接單時自動更新，餐點明細不會不見；已經是 LINE 好友的不再看到加好友按鈕","平板：門市點餐等付款的卡片只顯示顧客自己填的備註，不再出現訂單編號和電話"]},{"v":"1.56.1","b":116,"at":"2026-12-24","notes":["平板：右上角出單小框一打開就看到出單機、杯貼機、接單列印三行狀態，①②③ 按鈕緊接在下面；出單機斷線時紅色提醒變小、小框變粉紅，不再擋住 ①②③ 按鈕"]},{"v":"1.56.0","b":115,"at":"2026-12-24","notes":["後台：會員多一頁「滿額送券」——會員單筆消費滿額，取餐隔天凌晨自動送一張兌換券；設定滿多少、送哪張券、哪天可以用、哪幾間店，只有老闆能改，活動要打開才會送","點餐頁：有滿額送券活動時，訂單完成畫面會說明隔天送什麼券；平板結帳完成那一行也會提醒（有登入會員才出現）","後台：說明文字更新（線上LINEPay 揪團也能用、揪團朋友要完成會員驗證）"]},{"v":"1.55.0","b":114,"at":"2026-12-24","notes":["點餐頁：門市點餐照營業時間——打烊、公休時整頁說明「現在沒有營業」和今天的營業時間，可以改用線上點餐預約；選店畫面沒營業的店變灰色（門市點餐目前各店都還沒開放）"]},{"v":"1.54.0","b":113,"at":"2026-12-24","notes":["點餐頁：選線上付款（信用卡、Apple Pay）要填付款信箱，填一次之後付款自動帶入；要修改到「會員資料」。LINE Pay、到櫃台付款不用填","商店資訊頁：隱私權政策的電子信箱說明改成線上付款時需要填寫"]},{"v":"1.53.0","b":112,"at":"2026-12-24","notes":["點餐頁：會員資料可以留信箱（選填）、勾選願不願意收店休和活動通知；iPhone／iPad 選線上付款時可以先填付款信箱，付款頁會自動帶入","後台：會員清單上面看得到幾人留信箱、幾人同意收通知；老闆可以打開「顯示信箱」看名單，離開這頁自動關起來","商店資訊頁：隱私權政策補上電子信箱的用途和取消方式"]},{"v":"1.52.1","b":111,"at":"2026-12-23","notes":["點餐頁：門市點餐選「到櫃台付款」，還沒付款不再寫「店家已確認接單」，收款後才寫開始準備；按鈕改「滑動送出」；「我的訂單」沒付款寫「應付」、作廢寫「金額」"]},{"v":"1.52.0","b":110,"at":"2026-12-23","notes":["點餐頁：從 LINE 選單進「門市點餐」會先問「您現在在哪一間店？」，還沒開放的門市灰色不能選；進去後上面一直顯示店名，付款前再寫一次這張單送到哪間（門市點餐目前各店都還沒開放）"]},{"v":"1.51.1","b":109,"at":"2026-12-23","notes":["點餐頁：LINE 登入的檔案拿不到時，3 秒後改用自己網站那份；真的連不上會請顧客過幾分鐘再試，或打電話、到店裡點餐"]},{"v":"1.51.0","b":108,"at":"2026-12-23","notes":["「免費兌換一份」的券多兩個設定：點套餐時「整份免費」或「折單點價」（顧客補差價）、這張券最多折多少元；不設就跟以前一樣","優惠設定的舉例「公關費」改成「免單權」"]},{"v":"1.50.0","b":107,"at":"2026-12-23","notes":["兌換券可以設「點套餐只折單點價」和「最多折多少元」：點餐頁和平板先準備好，會寫顧客要補多少；後台還不能設，現在的券折法都不變"]},{"v":"1.49.2","b":106,"at":"2026-12-23","notes":["平板：線上單太久沒確認的紅色畫面，「先關掉」按鈕改清楚（不會退款、不會取消訂單）；按確認失敗時會寫接下來怎麼做"]},{"v":"1.49.1","b":105,"at":"2026-12-23","notes":["平板：左邊「優惠」「快速出單」選到時變白字（以前橘底橘字，看起來像沒有字）"]},{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]},{"v":"1.44.0","b":99,"at":"2026-12-22","notes":["「商店時段設定 → 顧客下單時間」改成跟營業時間設定一樣：同樣時間的日子排在一起、下面有整週圖，一次可以改好幾天、按一次儲存","每天三選一：不限制、只有這段時間、不收當天的單；說明改成實際的規則（只管今天取餐的單，訂明天以後的不受限制）","點餐頁當天不能訂時的提示改成「今天取餐的單目前不能訂，仍可預訂其他日期」"]}]};
+const POS_VERSION_ = {"v":"1.65.0","b":129,"at":"2026-12-26","tablet":{"v":"1.65.0","b":129},"history":[{"v":"1.65.0","b":129,"at":"2026-12-26","notes":["後台「買一送一」「第二件打折」每張券可以選兩份的客製化：可以不同，或要相同（冰塊、甜度、加料、大小都一樣）","平板：照後台設定檢查兩份要不要一樣；限冰飲的買一送一，熱飲不會再折","平板：加一元多一件按「－」剩 1 份時，折扣會自動拿掉"]},{"v":"1.64.1","b":128,"at":"2026-12-26","notes":["平板：滿額送贈品結完帳後，不會再誤跳「贈品已經拿掉」"]},{"v":"1.64.0","b":127,"at":"2026-12-26","notes":["新客戶用 Excel 匯入的加購，點餐時也會主動問「選一項或無須加價購」；現有門市畫面不變"]},{"v":"1.63.0","b":126,"at":"2026-12-26","notes":["後台「買一送一」的範圍可以選「所有飲料」","平板：一張買一送一或第二件打折的券會用掉兩份，用過的不能再折第二次","會員好康「即將到來」照後台「開始顯示」的日期才出現"]},{"v":"1.62.0","b":125,"at":"2026-12-26","notes":["後台「優惠設定」：快到期、已過期還沒停用的券直接列在清單最上面，按一下就打開那張"]},{"v":"1.61.0","b":124,"at":"2026-12-26","notes":["會員滿額折（每滿 $250 折 $10）改看優惠折完後的餐點小計，跟滿額送券、滿額送贈品同一個數字；金額券、整張打折不影響","會員等級表多一行小字說明"]},{"v":"1.60.0","b":123,"at":"2026-12-26","notes":["廠商後台可以分開勾「進階會員」「桌邊掃碼」「顧客關心包」；沒買的客戶，門市後台那幾格會變灰。A-Bao 直營店畫面不變","改會員分級（倍率、滿額折、門檻）會留在「改設定紀錄」，看得到改之前和改之後"]},{"v":"1.59.0","b":122,"at":"2026-12-26","notes":["點餐頁：滿額送贈品活動期間，差 $100 以內會提示「再 $○○ 就送」","後台「優惠設定」「新品／好康」可以整筆複製；品牌同步到門市時，列出因門市鎖定而跳過的項目","滿額送券改成跟滿額送贈品同一套算法，可選看「餐點小計」或「實際付款」"]},{"v":"1.58.0","b":121,"at":"2026-12-26","notes":["新功能「滿額送贈品」：會員餐點小計滿額，夥伴在平板「優惠」按一下就送實體贈品（例：紅包驚喜袋），每間店數量分開算","線上單、預約單按「已取餐」時，會提醒要送贈品"]},{"v":"1.57.0","b":120,"at":"2026-12-25","notes":["加購功能沒有買的客戶，點餐頁和平板會自動收起對應的按鈕；A-Bao 直營店照舊，畫面不變","廠商開新客戶時自動建好「一般會員」等級，顧客才能註冊"]},{"v":"1.56.4","b":119,"at":"2026-12-25","notes":["平板：有取餐器的店，現場點的內用單改成先選取餐器號碼再出單，廚房單最上面會印「取餐器 N」（LINE Pay 掃碼、TWQR 還是收款後才選，單上沒有號碼）"]},{"v":"1.56.3","b":118,"at":"2026-12-25","notes":["平板：杯貼的冰塊、甜度、加料一行放不下時，整個選項移到下一行，不會把「Espresso」「茶珠」拆成兩行；品名一行時備註可以多印一行"]},{"v":"1.56.2","b":117,"at":"2026-12-25","notes":["點餐頁：線上付款回來後，訂單完成畫面會在店家確認接單時自動更新，餐點明細不會不見；已經是 LINE 好友的不再看到加好友按鈕","平板：門市點餐等付款的卡片只顯示顧客自己填的備註，不再出現訂單編號和電話"]},{"v":"1.56.1","b":116,"at":"2026-12-24","notes":["平板：右上角出單小框一打開就看到出單機、杯貼機、接單列印三行狀態，①②③ 按鈕緊接在下面；出單機斷線時紅色提醒變小、小框變粉紅，不再擋住 ①②③ 按鈕"]},{"v":"1.56.0","b":115,"at":"2026-12-24","notes":["後台：會員多一頁「滿額送券」——會員單筆消費滿額，取餐隔天凌晨自動送一張兌換券；設定滿多少、送哪張券、哪天可以用、哪幾間店，只有老闆能改，活動要打開才會送","點餐頁：有滿額送券活動時，訂單完成畫面會說明隔天送什麼券；平板結帳完成那一行也會提醒（有登入會員才出現）","後台：說明文字更新（線上LINEPay 揪團也能用、揪團朋友要完成會員驗證）"]},{"v":"1.55.0","b":114,"at":"2026-12-24","notes":["點餐頁：門市點餐照營業時間——打烊、公休時整頁說明「現在沒有營業」和今天的營業時間，可以改用線上點餐預約；選店畫面沒營業的店變灰色（門市點餐目前各店都還沒開放）"]},{"v":"1.54.0","b":113,"at":"2026-12-24","notes":["點餐頁：選線上付款（信用卡、Apple Pay）要填付款信箱，填一次之後付款自動帶入；要修改到「會員資料」。LINE Pay、到櫃台付款不用填","商店資訊頁：隱私權政策的電子信箱說明改成線上付款時需要填寫"]},{"v":"1.53.0","b":112,"at":"2026-12-24","notes":["點餐頁：會員資料可以留信箱（選填）、勾選願不願意收店休和活動通知；iPhone／iPad 選線上付款時可以先填付款信箱，付款頁會自動帶入","後台：會員清單上面看得到幾人留信箱、幾人同意收通知；老闆可以打開「顯示信箱」看名單，離開這頁自動關起來","商店資訊頁：隱私權政策補上電子信箱的用途和取消方式"]},{"v":"1.52.1","b":111,"at":"2026-12-23","notes":["點餐頁：門市點餐選「到櫃台付款」，還沒付款不再寫「店家已確認接單」，收款後才寫開始準備；按鈕改「滑動送出」；「我的訂單」沒付款寫「應付」、作廢寫「金額」"]},{"v":"1.52.0","b":110,"at":"2026-12-23","notes":["點餐頁：從 LINE 選單進「門市點餐」會先問「您現在在哪一間店？」，還沒開放的門市灰色不能選；進去後上面一直顯示店名，付款前再寫一次這張單送到哪間（門市點餐目前各店都還沒開放）"]},{"v":"1.51.1","b":109,"at":"2026-12-23","notes":["點餐頁：LINE 登入的檔案拿不到時，3 秒後改用自己網站那份；真的連不上會請顧客過幾分鐘再試，或打電話、到店裡點餐"]},{"v":"1.51.0","b":108,"at":"2026-12-23","notes":["「免費兌換一份」的券多兩個設定：點套餐時「整份免費」或「折單點價」（顧客補差價）、這張券最多折多少元；不設就跟以前一樣","優惠設定的舉例「公關費」改成「免單權」"]},{"v":"1.50.0","b":107,"at":"2026-12-23","notes":["兌換券可以設「點套餐只折單點價」和「最多折多少元」：點餐頁和平板先準備好，會寫顧客要補多少；後台還不能設，現在的券折法都不變"]},{"v":"1.49.2","b":106,"at":"2026-12-23","notes":["平板：線上單太久沒確認的紅色畫面，「先關掉」按鈕改清楚（不會退款、不會取消訂單）；按確認失敗時會寫接下來怎麼做"]},{"v":"1.49.1","b":105,"at":"2026-12-23","notes":["平板：左邊「優惠」「快速出單」選到時變白字（以前橘底橘字，看起來像沒有字）"]},{"v":"1.49.0","b":104,"at":"2026-12-23","notes":["「營業時間設定」「顧客下單時間」：有哪天不一樣，把那天點掉就會多一組讓您另外設；要自己選「公休」或「當天不收」才會生效，不會點掉就變公休","「顧客下單時間」改成三選一：整天都收／只收這段時間／當天不收，只收提早預訂的","存之前的確認視窗改成白話，直接講顧客會怎樣"]},{"v":"1.48.0","b":103,"at":"2026-12-23","notes":["平板：收銀頁沒有開好時，整頁變紅色提醒「先不要用這台結帳」，並寫下一步怎麼做（以前看起來正常，按了才一直說網路異常）"]},{"v":"1.47.0","b":102,"at":"2026-12-23","notes":["「商店時段設定 → 營業時間設定」改成跟菜單時段一樣的操作：整週圖在上面，直接點星期、改時間；沒選到的星期＝公休，存之前會再提醒一次","「顧客下單時間」一起換成同樣操作：沒選到的星期＝不收當天的單，「不限制」改成打勾","修好「菜單管理 → 菜單時段」選門市時顯示「讀取失敗」"]},{"v":"1.46.0","b":101,"at":"2026-12-23","notes":["後台「POS管理」重新分組：快速發點移到「帳號與權限」、取餐器移到「系統」（跟平板同一組），「平板功能」那組拿掉；點進去的內容都沒變","「上下架管理」的當日營收，後台和平板都有「📊 看報表」按鈕；平板要店長 PIN，打開的是您選的那一天，看完按 ← 直接回來","平板當日營收註明「不含外送平台」（報表有含，所以數字會不一樣）"]},{"v":"1.45.0","b":100,"at":"2026-12-22","notes":["平板讀不到最新菜單時會跳黃條，寫現在用的是幾點存的；空檔時自動補讀，也可以按黃條馬上再試（照樣可以點餐、結帳）","平板存的菜單和優惠改成每間店分開，換過店的平板不會再拿到別間店的菜單和價錢","完全讀不到菜單時會直接寫出來並有重試鈕；斷網的紅條多寫菜單是幾點存的","「資料版本」沒讀到最新時不再顯示「已是最新版」"]}]};
 const boVerLabel_ = (v, b) => 'v' + escapeHtml(v || '?') + '（Build ' + (Number(b) || 0) + '）';
 const boVerDate_ = at => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(at || '')); return m ? Number(m[2]) + '/' + Number(m[3]) : ''; };
 function boVerCard_() {
@@ -9637,6 +9637,7 @@ function hbPwRerender_() { hbPwRead_(); renderHbEditor(); }
 function hbPwPickType_(key) {
   hbPwRead_();
   const s = hbDraft.newPromo;
+  if (s.type !== key) s.f.pairMode = '';
   s.type = key; pwTypeDefaults_(key, s.f);
   renderHbEditor();
 }
@@ -9712,7 +9713,7 @@ function saveHbAct(btn) {
   if (d.ruleType !== '指定日期' && !rule) { alert(d.ruleType === '每週' ? '請至少勾一個星期幾' : '請至少勾一個農曆日'); return; }
   if (!d.channels.length) { alert('通路至少要選一個'); return; }
   const dp_ = d.newPromo ? (d.newPromo.type ? hbPwPayload_(d) : null) : pmPromos.find(x => x.name === d.promo);   // 12-26
-  if (dp_ && dp_.targetCat === PM_ALL_DRINKS_ && d.channels.includes('線上')) { alert('「' + (dp_.name || '這張券') + '」是「所有飲料」買一送一，只能在門市 POS 用。\n\n請把通路的「線上」取消勾選，只留「門市」。'); return; }
+  if (dp_ && pwStoreOnly_(dp_) && d.channels.includes('線上')) { alert('「' + (dp_.name || '這張券') + '」是' + pwStoreOnly_(dp_) + '，只能在門市 POS 用。\n\n請把通路的「線上」取消勾選，只留「門市」。'); return; }
   if (d.startDate && d.endDate && d.startDate > d.endDate) { alert('活動開始不能晚於活動結束'); return; }
   // 11-14 系列的檔期：開始顯示空白＝第一個優惠日前 3 週（不然顧客會同時看到好幾檔）
   if (d.series && !d.startDate && d.ruleType === '指定日期' && d.dateTokens.length) {
@@ -10218,7 +10219,7 @@ function renderPmEditorAdvanced_() {
         <tr><th>分類任兩件</th><td>例：週二茶拿鐵第二杯半價｜打5折＋適用分類，不配對</td></tr>
         <tr><th>搭配送</th><td>例：週四定食送雞塊｜全額免費＋適用品項（送什麼）＋需搭配分類</td></tr>
         <tr><th>同款</th><td>例：節氣第二件折扣｜適用品項或適用分類＋配對「同款」：同一款兩件一組，客製化可不同，折第二件基本價（加料照收）</td></tr>
-        <tr><th>同款同客製化</th><td>例：買一送一、加一元多一件｜品名、客製化、份量都一樣才算一組；加一元多一件線上會自動多加一份、第二份基本價 $1</td></tr>
+        <tr><th>同款同客製化</th><td>例：買一送一、第二件打折、加一元多一件｜品名、客製化、份量都一樣才算一組；加一元多一件線上會自動多加一份、第二份基本價 $1</td></tr>
         <tr><th>每份送一份</th><td>例：雞塊日｜適用品項＝送什麼、需搭配品項＝點什麼；生效日～到期日設當期，沒改到下一期就不會送</td></tr>
         <tr><th>每滿額折一份</th><td>例：2026 冬至玉米濃湯｜效果「折 $N」每份折 20＋配對「每滿額折一份」＋每滿 100＋適用品項玉米濃湯：玉米濃湯以外(其他需求不算)的點餐原價每滿 $100 折一杯，不管其他折扣。綁一個自己的活動(不要動八大節氣)；門市用「20元兌換券」按鈕手動</td></tr>
         <tr><th>節氣升級加碼</th><td>例：立春｜全額免費＋配對「每份送一份」＋需搭配品項＝當月美X＋限定選項按「豪華升級」＋適用品項、適用品項2＝贈品二選一（飲料選適用份量 M）；線上顧客自己選、另印一行節氣贈品。門市照舊用 POS 按鈕手動</td></tr>
@@ -10269,6 +10270,11 @@ function renderPmEditorAdvanced_() {
 // 菜單分類下拉(適用分類/需搭配分類，2026-09-30 第二波)：存完整分類名稱，畫面顯示短名稱
 // 12-26 買一送一可以選「所有飲料」（紙本券「任一飲品」）：存在適用分類欄，平板 POS_ALL_DRINKS_ 認同一個字；只有門市平板會算
 const PM_ALL_DRINKS_ = '所有飲料';
+// 只有門市平板會算的券：所有飲料、沒指定分類或品項的第二件打折（夥伴在 POS 自己選）；線上永遠折 0，不能綁有勾「線上」的活動
+function pwStoreOnly_(p) {
+  if (p.targetCat === PM_ALL_DRINKS_) return '「所有飲料」買一送一';
+  return p.mode === 'item' && /^discount/.test(p.effect || '') && Number(p.minQty) >= 2 && !p.targetCat && !p.targetItem && !p.targetItem2 ? '「不指定範圍」的第二件打折' : '';
+}
 function pmCatOptions_(selected) {
   if (selected === PM_ALL_DRINKS_) return pmCatOptions_('') + `<option value="${PM_ALL_DRINKS_}" selected>所有飲料（只在門市 POS 用）</option>`;
   const cats = Object.keys(Object.keys(mcCatalog).length ? mcCatalog : (adCatalog_ || {}));
@@ -10424,14 +10430,14 @@ function pwDetect_(p) {
     return ['free', 'discount60', 'discount50'].indexOf(E) !== -1 && c.minQty >= 1 && only(['minQty', 'targetItem', 'targetSize']) ? 'tier' : null;
   if (c.pairMode === '每滿額折一份')
     return (E === 'amountOff' || E === 'free') && c.minQty === 1 && c.targetItem && c.spendStep && only(['amount', 'targetItem', 'targetSize', 'pairMode', 'spendStep']) ? 'spend' : null;
-  if (c.pairMode === '同款同客製化') {
-    const items = c.targetItem || c.targetItem2;
-    return ((E === 'free' && c.minQty === 2) || (E === 'addOne' && c.minQty === 1)) && (items ? !c.targetCat : c.targetCat)
+  // 12-26 買一送一、第二件打折都可以選「可以不同（同款）／要相同（同款同客製化）」；加一元多一件固定要相同
+  if (c.pairMode === '同款同客製化' || (c.pairMode === '同款' && E === 'free')) {
+    if (E === 'free' || E === 'addOne') return c.minQty === (E === 'free' ? 2 : 1) && (c.targetItem || c.targetItem2 ? !c.targetCat : c.targetCat)
       && only(['minQty', 'targetItem', 'targetItem2', 'targetCat', 'targetSize', 'requireOpts', 'pairMode']) ? 'bogo' : null;
   }
   if (c.pairMode === '每份送一份')
     return E === 'free' && c.minQty === 1 && c.targetItem && c.requireItem && only(['targetItem', 'targetItem2', 'targetSize', 'requireItem', 'requireOpts', 'pairMode']) ? 'gift' : null;
-  if (c.pairMode === '同款' || c.pairMode === '') {
+  if (c.pairMode === '同款' || c.pairMode === '同款同客製化' || c.pairMode === '') {
     if ((E === 'discount50' || E === 'discount60') && c.minQty === 2 && !(c.targetItem && c.targetCat) && !(c.targetItem && c.pairMode === '')
       && only(['minQty', 'targetItem', 'targetCat', 'targetSize', 'pairMode']) && (c.targetItem || c.targetCat || !c.targetSize)) return 'second';
     if (c.pairMode !== '') return null;
@@ -10455,6 +10461,7 @@ function pwFlagsFrom_(p) {
     startDate: p.startDate || '', endDate: p.endDate || '', minTier: p.minTier || '', allowNonMember: p.allowNonMember !== false, locked: !!p.locked };
 }
 // 依類型組出規則欄位：只寫這類型用得到的，其他一律空白
+const pwPair_ = v => v === '同款' || v === '同款同客製化' ? v : '';   // 12-26 兩份的客製化：可以不同／要相同；空白＝還沒選（第二件選分類／不指定時＝任兩件）
 function pwBuildRule_(type, f) {
   const r = { mode: type === 'cash' ? 'fixed' : (type === 'orderPct' ? 'order' : 'item'), effect: '', amount: '', minQty: '', autoAddItem: '', targetItem: '', targetSize: '', targetCat: '', requireCat: '', targetItem2: '', requireItem: '', pairMode: '', requireOpts: '', spendStep: '', setRule: '', maxOff: '' };
   const v = k => f[k] == null ? '' : f[k];
@@ -10463,11 +10470,11 @@ function pwBuildRule_(type, f) {
   if (type === 'freeItem') { r.effect = 'free'; r.targetItem = v('targetItem'); r.targetSize = r.targetItem ? v('targetSize') : ''; r.setRule = f.setRule === 'single' && (pwSetPrices_(r.targetItem) || !Object.keys(pwCat_()).length) ? 'single' : ''; r.maxOff = v('maxOff'); }
   else if (type === 'second') {
     r.effect = f.effect === 'discount60' ? 'discount60' : 'discount50'; r.minQty = 2;
-    if (f._scope === 'cat') { r.targetCat = v('targetCat'); r.pairMode = f.pairMode === '同款' ? '同款' : ''; r.targetSize = v('targetSize'); }
-    else if (f._scope === 'item') { r.targetItem = v('targetItem'); r.pairMode = '同款'; r.targetSize = v('targetSize'); }
-    else r.pairMode = f.pairMode === '同款' ? '同款' : '';
+    if (f._scope === 'cat') { r.targetCat = v('targetCat'); r.pairMode = pwPair_(f.pairMode); r.targetSize = v('targetSize'); }
+    else if (f._scope === 'item') { r.targetItem = v('targetItem'); r.pairMode = pwPair_(f.pairMode); r.targetSize = v('targetSize'); }
+    else r.pairMode = pwPair_(f.pairMode);
   } else if (type === 'bogo') {
-    r.effect = f.effect === 'addOne' ? 'addOne' : 'free'; r.minQty = r.effect === 'addOne' ? 1 : 2; r.pairMode = '同款同客製化';
+    r.effect = f.effect === 'addOne' ? 'addOne' : 'free'; r.minQty = r.effect === 'addOne' ? 1 : 2; r.pairMode = r.effect === 'addOne' ? '同款同客製化' : pwPair_(f.pairMode);
     if (f._scope === 'drink') r.targetCat = PM_ALL_DRINKS_; else if (f._scope === 'cat') r.targetCat = v('targetCat') === PM_ALL_DRINKS_ ? '' : v('targetCat'); else { r.targetItem = v('targetItem'); r.targetItem2 = v('targetItem2'); }
     r.targetSize = v('targetSize'); r.requireOpts = v('requireOpts');
   } else if (type === 'gift') {
@@ -10504,6 +10511,7 @@ function pwValidate_(type, P, f) {
   if (type === 'second' && f._scope === 'cat' && !P.targetCat) return '請選哪一個分類';
   if (type === 'second' && f._scope === 'item' && !P.targetItem) return '請選哪一個品項';
   if (type === 'bogo' && !P.targetItem && !P.targetItem2 && !P.targetCat) return f._scope === 'cat' ? '請選哪一個分類' : '請選哪一個品項';
+  if (((type === 'bogo' && P.effect === 'free') || (type === 'second' && f._scope === 'item')) && !P.pairMode) return '請選兩份的客製化「可以不同」還是「要相同」';
   if (type === 'gift' && !P.targetItem) return '請選送什麼';
   if (type === 'gift' && f._by === 'item' && !P.requireItem) return '請選點什麼才送';
   if (type === 'gift' && f._by === 'cat' && !P.requireCat) return '請選點哪一個分類才送';
@@ -10522,18 +10530,19 @@ function pwSentence_(type, P, shortCat) {
   const sz = s => s ? '（' + s + '）' : '';
   const cat = c => '「' + shortCat(c) + '」';
   const opts = P.requireOpts ? '，客製化要含：' + P.requireOpts.split('、').join('／') : '';
+  const pair = P.pairMode === '同款' ? '（同一款就算，客製化可以不同）' : P.pairMode === '同款同客製化' ? '（兩件要同款同客製化）' : '';
   if (type === 'cash') return '結帳時折抵 $' + (P.amount || '?');
   if (type === 'orderPct') return '整張訂單打' + (P.amount ? pmPctLabel_(Number(P.amount)) : '?折') + '（只在 POS 用）';
   if (type === 'freeItem') return P.targetItem ? '免費兌換一份 ' + P.targetItem + sz(P.targetSize) + (P.setRule === 'single' ? '，點套餐只折單點價、補差價' : '') + (P.maxOff ? '，最多折 $' + P.maxOff : '') : '夥伴在 POS 點選的那一項免費' + (P.maxOff ? '，最多折 $' + P.maxOff : '');
   if (type === 'second') {
     const eff = P.effect === 'discount60' ? '6折' : '5折';
-    if (P.targetCat) return cat(P.targetCat) + sz(P.targetSize) + (P.pairMode === '同款' ? '同一款買兩件' : '任兩件') + '，第二件打' + eff;
-    if (P.targetItem) return P.targetItem + sz(P.targetSize) + ' 買兩件，第二件打' + eff;
-    return '夥伴在 POS 選兩件，第二件打' + eff;
+    if (P.targetCat) return cat(P.targetCat) + sz(P.targetSize) + (P.pairMode ? '同一款買兩件' : '任兩件') + '，第二件打' + eff + pair;
+    if (P.targetItem) return P.targetItem + sz(P.targetSize) + ' 買兩件，第二件打' + eff + pair;
+    return '夥伴在 POS 選兩件，第二件打' + eff + pair;
   }
   if (type === 'bogo') {
     const t = P.targetCat === PM_ALL_DRINKS_ ? '任一飲料' : P.targetCat ? cat(P.targetCat) + '的飲品／餐點' : [P.targetItem, P.targetItem2].filter(Boolean).join(' 或 ');
-    return t + sz(P.targetSize) + (P.effect === 'addOne' ? ' 加一元多一件' : ' 買一送一') + '（兩件要同款同客製化）' + opts;
+    return t + sz(P.targetSize) + (P.effect === 'addOne' ? ' 加一元多一件' : ' 買一送一') + (pair || '（客製化還沒選）') + opts;
   }
   if (type === 'gift') {
     const give = (P.targetItem || '?') + sz(P.targetSize) + (P.targetItem2 ? ' 或 ' + P.targetItem2 + '（二選一）' : '');
@@ -10545,6 +10554,7 @@ function pwSentence_(type, P, shortCat) {
   return '';
 }
 // 試算(用菜單價格舉一個例子)；priceOf(品名, 份量) 回 {u, sz}，找不到回 null；firstOf(分類) 回分類裡第一個有價格的品名
+const PW_STRICT_TXT_ = '冰塊、甜度、加料、大小都要相同才成一組（套餐附的飲料也要一樣），有一樣不同就不折';
 function pwTrial_(type, P, priceOf, firstOf, shortCat) {
   const out = [], money = n => '$' + n;
   const itemTxt = (name, pr) => name + (pr && pr.sz ? ' ' + pr.sz : '') + (pr ? '（' + money(pr.u) + '）' : '');
@@ -10563,11 +10573,15 @@ function pwTrial_(type, P, priceOf, firstOf, shortCat) {
     const x = P.targetItem || (P.targetCat ? firstOf(P.targetCat) : '');
     if (!x) out.push('夥伴在 POS 自己選要折哪兩件');
     else { const pr = priceOf(x, P.targetSize); if (!pr) noPrice(x); else out.push('例：點 2 份 ' + itemTxt(x, pr).replace('（', '（各 ') + ' → 第二件' + (P.effect === 'discount60' ? '打6折' : '打5折') + '，折 ' + money(off(P.effect, pr.u))); }
-    if (P.targetCat && P.pairMode !== '同款') out.push('不同款也可以：同分類由貴到便宜兩兩一組，每組較便宜那件打折');
+    if (P.targetCat && !P.pairMode) out.push('不同款也可以：同分類由貴到便宜兩兩一組，每組較便宜那件打折');
     if (P.pairMode === '同款') out.push('要同一款才成一組（客製化可以不同），加料照收');
+    if (P.pairMode === '同款同客製化') out.push(PW_STRICT_TXT_);
+    if (pwStoreOnly_(P)) out.push('沒有指定分類或品項：只能在門市 POS 用，線上點餐不會折');
   } else if (type === 'bogo') {
     const x = P.targetItem || P.targetItem2 || (P.targetCat ? firstOf(P.targetCat) : '');
-    if (x) { const pr = priceOf(x, P.targetSize); if (!pr) noPrice(x); else out.push('例：點 2 份一模一樣的 ' + itemTxt(x, pr).replace('（', '（各 ') + ' → 第二份' + (P.effect === 'addOne' ? '只收 $1' : '免費') + '，折 ' + money(off(P.effect, pr.u))); }
+    if (x) { const pr = priceOf(x, P.targetSize); if (!pr) noPrice(x); else out.push('例：點 2 份' + (P.pairMode === '同款' ? '' : '一模一樣的') + ' ' + itemTxt(x, pr).replace('（', '（各 ') + ' → 第二份' + (P.effect === 'addOne' ? '只收 $1' : '免費') + '，折 ' + money(off(P.effect, pr.u))); }
+    if (P.pairMode === '同款') out.push('同一款、同大小就算一組，冰塊、甜度、加料可以不同；只折基本價，加料照收');
+    if (P.pairMode === '同款同客製化' && P.effect === 'free') out.push(PW_STRICT_TXT_);
     if (P.requireOpts) out.push('客製化沒有含「' + P.requireOpts.split('、').join('／') + '」其中一個的不算');
     if (P.effect === 'addOne') out.push('線上點一份會自動多加一份');
   } else if (type === 'gift') {
@@ -10694,6 +10708,10 @@ function pwSetOpts_(kind, root, after) {
   (after || pwRefreshPreview_)();
 }
 // ② 規則：每種類型一句話，空格就是下拉／數字
+// 12-26 老闆：買一送一、第二件打折每張券自己選兩份的客製化要不要一樣；新券不先選好，沒選不給存
+function pwPairHtml_(f) {
+  return `<div class="pw-line">兩份的客製化 ${pwSel_('pairMode', pwPair_(f.pairMode), [['', '請選擇'], ['同款', '可以不同（同一款、同大小就算）'], ['同款同客製化', '要相同（冰塊、甜度、加料、大小都一樣）']])}</div>`;
+}
 function pwRuleHtml_(type, f) {
   const L = s => `<div class="pw-line">${s}</div>`;
   if (type === 'cash') return L(`結帳時折抵 $ ${pwNum_('amount', f.amount, 'min="1"')} 元`);
@@ -10703,11 +10721,14 @@ function pwRuleHtml_(type, f) {
       ${f._scope === 'cat' ? pwCatSel_('targetCat', f.targetCat) : f._scope === 'item' ? pwItemSel_('targetItem', f.targetItem, '請選品項') : ''}
       ${f._scope !== 'none' ? pwSizeSel_(f.targetSize) : ''}`)
     + L(`買兩件，第二件 ${pwSel_('effect', f.effect, [['discount50', '打5折'], ['discount60', '打6折']])}
-      ${f._scope === 'item' ? '（同一款兩件一組，客製化可以不同）' : pwSel_('pairMode', f.pairMode === '同款' ? '同款' : '', [['', '任兩件都算（不同款也可以）'], ['同款', '要同一款（客製化可以不同）']])}`);
+      ${f._scope === 'item' ? '' : pwSel_('pairMode', pwPair_(f.pairMode), [['', '任兩件都算（不同款也可以）'], ['同款', '要同一款（客製化可以不同）'], ['同款同客製化', '要同一款，客製化也要相同']])}`)
+    + (f._scope === 'item' ? pwPairHtml_(f) : '')
+    + (f._scope === 'none' ? '<div class="pm-tip">不指定範圍只在門市 POS 用，線上點餐不會折</div>' : '');
   if (type === 'bogo') return L(`範圍 ${pwSel_('_scope', f._scope === 'cat' || f._scope === 'drink' ? f._scope : 'item', [['item', '指定品項'], ['cat', '同一個分類'], ['drink', '所有飲料']], true)}
       ${f._scope === 'drink' ? '' : f._scope === 'cat' ? pwCatSel_('targetCat', f.targetCat === PM_ALL_DRINKS_ ? '' : f.targetCat) : pwItemSel_('targetItem', f.targetItem, '請選品項') + ' 或 ' + pwItemSel_('targetItem2', f.targetItem2, '（不用第二個品項）')}
       ${pwSizeSel_(f.targetSize)}`)
-    + L(`${pwSel_('effect', f.effect === 'addOne' ? 'addOne' : 'free', [['free', '買一送一（第二份免費）'], ['addOne', '加一元多一件（第二份 $1）']])}，兩件要同款同客製化`)
+    + L(`${pwSel_('effect', f.effect === 'addOne' ? 'addOne' : 'free', [['free', '買一送一（第二份免費）'], ['addOne', '加一元多一件（第二份 $1）']], true)}${f.effect === 'addOne' ? '，自動加一份一模一樣的' : ''}`)
+    + (f.effect === 'addOne' ? '' : pwPairHtml_(f))
     + (f._scope === 'drink' ? '<div class="pm-tip">所有飲料＝菜單管理有勾「飲料」的分類（套餐附的飲料不算）。只在門市 POS 用，線上點餐不會折</div>' : '')
     + pwOptsInput_(f.requireOpts, false);
   if (type === 'gift') {
@@ -10834,6 +10855,7 @@ function pwRefreshPreview_() {
 function pwRerender_() { pwReadAll_(); renderPwEditor_(); }
 function pwPickType_(key) {
   pwReadAll_();
+  if (pwState_.type !== key) pwState_.f.pairMode = '';
   pwState_.type = key;
   pwTypeDefaults_(key, pwState_.f);
   renderPwEditor_();
@@ -10860,9 +10882,9 @@ function pwSave_() {
   pwReadAll_();
   const P = pwCurrentPayload_(), err = pwValidate_(s.type, P, s.f);
   if (err) { alert(err); return; }
-  if (P.targetCat === PM_ALL_DRINKS_) {   // 12-26 已經綁在有勾「線上」的好康上：先去改活動
+  if (pwStoreOnly_(P)) {   // 12-26 已經綁在有勾「線上」的好康上：先去改活動
     const a = pmActs_.find(x => x.status !== '停用' && x.promo === (pmCurrentName || P.name) && (x.channels || []).includes('線上'));
-    if (a) { alert('這張券綁在會員好康「' + a.title + '」，那個活動有勾「線上」。\n\n「所有飲料」只能在門市 POS 用，請先到「新品／好康」把那個活動的「線上」取消。'); return; }
+    if (a) { alert('這張券綁在會員好康「' + a.title + '」，那個活動有勾「線上」。\n\n' + pwStoreOnly_(P) + '只能在門市 POS 用，請先到「新品／好康」把那個活動的「線上」取消。'); return; }
   }
   apiPost({ action: 'upsertPromo', promo: P }).then(data => {
     if (data.status !== 'ok') throw new Error(data.message || '儲存失敗');
