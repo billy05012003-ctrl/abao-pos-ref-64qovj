@@ -81,6 +81,10 @@
   .pos-cp-tag { font-size:0.72rem; margin-top:4px; border-radius:6px; padding:1px 6px; align-self:center; }
   .pos-cp-tag.pick { background:#e6f1fb; color:#0c447c; }
   .pos-cp-tag.need { background:#f1efe8; color:#5f5e5a; }
+  .pos-grid-card.pos-discount-card.gg-card { background:#fdeceb; border-color:#d9534f; }   /* 12-26 滿額送贈品 */
+  .pos-grid-card.pos-discount-card.gg-card.pos-cp-off { background:#fff; border-color:#ddd; color:#888; }
+  .pos-grid-card.pos-discount-card.gg-card.gg-on { background:#e7f5ea; border-color:#1e7e34; }
+  .pos-cp-tag.gg-ok { background:#fff; color:#1e7e34; font-weight:700; }
   .pos-grid-card.active { border-color:var(--brand); box-shadow:0 0 0 2px rgba(232,99,44,0.3); }
   .pos-grid-card .name { font-size:0.82rem; line-height:1.3; }
   .pos-grid-card .price { font-size:0.76rem; color:var(--muted); margin-top:4px; }
@@ -514,6 +518,7 @@
       <div style="font-size:1.2rem;font-weight:bold;color:var(--brand);margin:10px 0;" id="pos-confirm-order-no"></div>
       <div id="pos-confirm-change" style="display:none;font-size:1.8rem;font-weight:800;color:var(--brand);margin:6px 0 10px;"></div>
       <p id="pos-confirm-points" style="color:#666;font-size:0.85rem;"></p>
+      <div id="pos-confirm-gift" style="display:none;"></div><!-- 12-26 滿額送贈品 -->
       <button class="btn btn-secondary" id="pos-offline-reprint-btn" style="display:none;width:100%;padding:10px;margin-bottom:6px;">🖨 重印這張離線單</button>
       <button class="btn btn-primary" style="width:100%;padding:10px;" onclick="closePosCartAll()">開始新訂單</button>
     </div>
@@ -927,7 +932,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.56.4","b":119};
+const POS_VERSION_ = {"v":"1.58.0","b":121};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1571,7 +1576,8 @@ function confirmManualPay_() {
   });
 }
 
-function markReady(orderId) {
+function markReady(orderId) { ggAskDue_(orderId, () => markReadyGo_(orderId)); }   // 12-26 滿額送贈品：線上單、預約單取餐時先問
+function markReadyGo_(orderId) {
   withPosPerm_('pickupReady', '標記可以取餐', (staffName, staffPin) => {
     apiPost({ action: 'markPickupReady', orderId: orderId, staffName, staffPin }).then(data => {
       if (data.status !== 'ok') { alert(data.message || '標記失敗'); return; }
@@ -3022,6 +3028,7 @@ function mvVoucherNote_(type) {
 let memberVouchers = []; // 目前查到的會員兌換券清單(getMemberVouchers回傳)
 let appliedVouchers = []; // 本次結帳已套用的兌換券(有backend voucherId的持久記錄)，可複選多張：[{voucherId, type, mode, discountAmount, targetLineKey?}, ...]
 let pendingVoucherForItemPick = null; // item模式兌換券選好後、等待店員點選購物車品項時的暫存
+let GG_ = [], ggPhone_ = '', ggPick_ = null, ggNo_ = '', ggSeq_ = 0;   // 12-26 滿額送贈品：活動／上次查的會員／這張單要送的／這張單問過說不送
 let directDiscounts = []; // 門市活動直接折抵(POS按鈕)，不對應任何backend voucherId、不留兌換券記錄：[{type, discountAmount, targetLineKey?, act?, actDate?}, ...](act＝今天的門市活動，4-2 限量計數用)
 let pendingDirectDiscount = null; // item模式折抵選好後、等待店員點選購物車品項時的暫存
 
@@ -4339,6 +4346,161 @@ function spgNotes_(p) {   // 結帳完成那一行：有會員才寫（非會員
   if (!p || !p.memberPhone) return [];
   return spgHits_(p.totalAmount, p.pickupDate || todayYmd_()).map(g => '🎁 滿 $' + Number(g.minTotal) + '：取餐隔天送「' + g.voucherName + '」到會員帳號（' + spgWhen_(g) + (Number(g.dailyCap) === 1 ? '、每人每天 1 張' : '') + '）');
 }
+// ---- 12-26 滿額送贈品（實體商品，例：會員餐點小計滿 $300 送紅包驚喜袋；後端 goodsgift.js、SQL 117）----
+//   夥伴在「優惠」按一下 → 訂單多一行贈品（$0）→ 結帳成功才記「已送」、扣數量；沒按但這張單可以送，按確認結帳時問一次
+//   金額、會員、數量、今天拿過沒，後端都會再檢查；記不到只提醒，不影響已經結好的單
+//   電話預約、取餐付款：現在不記，取餐按「已取餐」時才問。斷網不能送
+//   線上單：按「已取餐」時問（ggAskDue_）
+function ggLoad_() {
+  if (posOffline_()) return Promise.resolve();
+  const phone = selectedMember && !selectedMember.offline ? selectedMember.phone : '', seq = ++ggSeq_;
+  ggPhone_ = phone;
+  return apiGet({ action: 'goodsGift', storeId: STORE_ID, phone }).then(d => {
+    if (seq !== ggSeq_ || !d || d.status !== 'ok') return;   // 舊後端／讀不到：維持現況
+    const had = GG_.length;
+    GG_ = Array.isArray(d.gifts) ? d.gifts.filter(g => g && g.id && g.goodsName && Number(g.minTotal) > 0) : [];
+    if (had !== GG_.length && document.querySelector('.pos-discount-card[data-type]')) goToPosDiscountCategory();   // 正開著「優惠」：按鈕補上／拿掉
+    ggSync_();
+  }).catch(() => {});
+}
+// 餐點小計（老闆 12-26 定）：每一份餐點顧客付的錢加總；會員滿額折、金額券、整張打折是小計之後才扣的，不算進來。跟 SQL 117 goods_gift_amount_ 同一套
+function ggSubtotal_() {
+  refreshOrderPctDiscounts_();
+  const after = t => { const m = (VOUCHER_BEHAVIOR[t] || {}).mode; return m === 'fixed' || m === 'order'; };
+  const perks = currentTierPerks_();
+  return Math.max(0, posCart.reduce((a, c) => a + c.qty * c.price, 0)
+    - appliedVouchers.concat(directDiscounts).filter(d => !after(d.type)).reduce((a, d) => a + d.discountAmount, 0) - (perks.total - perks.spend));
+}
+function ggAmount_(g) { return g.basis === '實際付款' ? getPosCartFinalTotal() : ggSubtotal_(); }
+// 不能送的原因：short＝按鈕小字、msg＝按了跳的說明；可以送回 null
+function ggWhy_(g) {
+  const name = '「' + g.goodsName + '」', short = Number(g.minTotal) - ggAmount_(g);
+  if (posOffline_()) return { short: '斷網不能送', msg: '斷網時沒辦法記數量，' + name + '先不要送' };
+  if (g.left !== null && g.left !== undefined && g.left < g.perOrder) return { short: '送完了', msg: name + '這間店已經送完了' };
+  if (short > 0) return { short: '還差 $' + short, msg: name + '要' + g.basis + '滿 $' + g.minTotal + '，還差 $' + short };
+  if (!selectedMember || selectedMember.offline) return { short: '請先查會員', msg: name + '限會員，請先在上方查詢會員' };
+  if (ggPhone_ === selectedMember.phone && g.takenToday >= g.dailyCap) return { short: '今天拿過了', msg: '這位會員今天已經拿過' + name };
+  return null;
+}
+function ggCards_() {
+  return GG_.map(g => {
+    const card = document.createElement('div');
+    card.className = 'pos-grid-card pos-discount-card gg-card';
+    card.dataset.gg = g.id;
+    card.innerHTML = `<div class="name">🎁 ${escapeHtml_(g.goodsName)}</div><div class="pos-cp-tag"></div>`;
+    card.onclick = () => { posAutoNewOrder_(); ggToggle_(g.id); };
+    return card;
+  });
+}
+function ggToggle_(id) {
+  const g = GG_.find(x => x.id === id);
+  if (!g) return;
+  if (ggPick_ && ggPick_.id === id) { ggPick_ = null; renderPosCart(); return; }
+  const why = ggWhy_(g);
+  if (why) { alert(why.msg); return; }
+  ggPick_ = { id: g.id, name: g.goodsName, qty: g.perOrder };
+  renderPosCart();
+}
+// 購物車或會員變了：按鈕小字、訂單裡那一行跟著更新；已經不符合就拿掉並提醒
+function ggSync_() {
+  const phone = selectedMember && !selectedMember.offline ? selectedMember.phone : '';
+  if (GG_.length && phone !== ggPhone_) ggLoad_();
+  if (ggPick_) {
+    const g = GG_.find(x => x.id === ggPick_.id), why = g ? ggWhy_(g) : { msg: '「' + ggPick_.name + '」活動沒有開' };
+    if (why) { ggPick_ = null; if (posCart.length) setTimeout(() => alert('贈品已經拿掉：' + why.msg), 0); }
+  }
+  document.querySelectorAll('.gg-card').forEach(card => {
+    const g = GG_.find(x => String(x.id) === card.dataset.gg), el = card.querySelector('.pos-cp-tag');
+    if (!g || !el) return;
+    const on = !!ggPick_ && ggPick_.id === g.id, why = on ? null : ggWhy_(g);
+    el.textContent = on ? '✓ 已加入，再按取消' : why ? why.short : '可以送' + (g.left === null || g.left === undefined ? '' : '，剩 ' + g.left);
+    el.className = 'pos-cp-tag ' + (why ? 'need' : 'gg-ok');
+    card.classList.toggle('pos-cp-off', !!why); card.classList.toggle('gg-on', on);
+  });
+  const el = document.getElementById('pos-cart-direct-discount'), old = document.getElementById('gg-line');
+  if (old) old.remove();
+  if (el && ggPick_) el.insertAdjacentHTML('beforeend', `<div id="gg-line" style="display:flex;align-items:center;justify-content:space-between;font-size:0.85rem;font-weight:700;color:#a32d2d;padding:4px 0;">
+      <span>🎁 送 ${escapeHtml_(ggPick_.name)} ×${Number(ggPick_.qty)}　$0</span><button class="btn" style="padding:2px 7px;font-size:0.72rem;" onclick="ggToggle_(${Number(ggPick_.id)})">取消</button></div>`);
+}
+// 按確認結帳：可以送但沒按 → 問一次（同一張單只問一次）
+function ggRemind_(scheduled, method) {
+  if (scheduled || method === '取餐付款' || ggPick_ || posOffline_()) return;
+  const g = GG_.find(x => !ggWhy_(x)), key = JSON.stringify(posCart.map(c => [c.lineKey, c.qty])) + (selectedMember ? selectedMember.phone : '');
+  if (!g || ggNo_ === key) return;
+  if (confirm('🎁 這張單可以送「' + g.goodsName + '」' + g.perOrder + ' 個，要送嗎？\n\n「確定」＝送，「取消」＝這次不送')) { ggPick_ = { id: g.id, name: g.goodsName, qty: g.perOrder }; renderPosCart(); }
+  else ggNo_ = key;
+}
+const ggStaff_ = () => (posPermSession_ && Date.now() < posPermSession_.until && posPermSession_.name) || '';
+// 記「已送」：網路不穩自動再試 2 次。回 { ok, left } 或 { ok:false, message }
+function ggTake_(orderId, g, tries) {
+  return apiPost({ action: 'goodsGiftTake', orderId, giftId: g.id, staffName: ggStaff_(), storeId: STORE_ID })
+    .then(d => d && d.status === 'ok' ? { ok: true, left: d.left } : { ok: false, message: (d && d.message) || '沒有記到' })
+    .catch(() => (tries || 0) < 2 ? new Promise(r => setTimeout(r, 1500)).then(() => ggTake_(orderId, g, (tries || 0) + 1)) : { ok: false, net: true, message: '網路不穩，贈品沒有記到' });
+}
+// 結帳成功後記到那張單上，結果寫在完成畫面
+function ggAfterCheckout_(orderId, g) {
+  const box = document.getElementById('pos-confirm-gift');
+  if (!g) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const show = (html, bad) => { box.style.cssText = 'margin:8px 0;padding:10px;border-radius:10px;font-weight:700;' + (bad ? 'background:#fdecea;color:#a32d2d;' : 'background:#e7f5ea;color:#1e7e34;'); box.innerHTML = html; };
+  show('🎁 ' + escapeHtml_(g.name) + '：記錄中…');
+  ggTake_(orderId, g).then(r => {
+    const here = posConfirmShown_() && document.getElementById('pos-confirm-order-no').textContent === orderId;   // 已經開下一張：改用提示
+    if (r.ok) {
+      const left = r.left === null || r.left === undefined ? '' : '（剩 ' + r.left + ' 個）';
+      if (here) show('🎁 請把「' + escapeHtml_(g.name) + '」' + Number(g.qty) + ' 個給顧客' + left + `<div style="margin-top:6px;"><button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:0.8rem;" onclick="ggUndo_('${escapeHtml_(orderId)}',${Number(g.id)},this)">按錯了，沒有送</button></div>`);
+      else posToast_('🎁 ' + orderId.slice(-4) + ' 送「' + g.name + '」已記錄' + left, 6000);
+    } else {
+      if (here) show('⚠️ ' + escapeHtml_(r.message) + (r.net ? '。如果已經送出，請先手寫單號 ' + escapeHtml_(orderId) : '，請先不要送'), true);
+      else alert('🎁 ' + orderId + '：' + r.message + (r.net ? '\n如果已經送出，請先手寫單號' : '\n這張沒有記送出'));
+    }
+    ggLoad_();
+  });
+}
+function ggUndo_(orderId, id, btn) {
+  if (!confirm('這張單沒有送贈品嗎？\n按「確定」會把數量加回去')) return;
+  btn.disabled = true;
+  apiPost({ action: 'goodsGiftCancel', orderId, giftId: id, staffName: ggStaff_(), storeId: STORE_ID }).then(d => {
+    if (!d || d.status !== 'ok') { btn.disabled = false; alert((d && d.message) || '取消失敗，請再按一次'); return; }
+    const box = document.getElementById('pos-confirm-gift');
+    box.style.cssText = 'margin:8px 0;padding:10px;border-radius:10px;background:#f1efe8;color:#5f5e5a;'; box.textContent = '🎁 已取消，數量加回去了';
+    ggLoad_();
+  }).catch(() => { btn.disabled = false; alert('網路不穩，請再按一次'); });
+}
+// 取餐時（線上單、電話預約、取餐付款）：這張該送、還沒送 → 先問再結案。沒活動、讀不到、超過 3 秒＝直接結案，不擋
+function ggAskDue_(orderId, done) {
+  if (!GG_.length || posOffline_()) { done(); return; }
+  let over = false;
+  const go = () => { if (!over) { over = true; done(); } };
+  const tm = setTimeout(go, 3000);
+  apiGet({ action: 'goodsGiftDue', orderId, storeId: STORE_ID }).then(d => {
+    clearTimeout(tm);
+    if (over) return;
+    const list = d && d.status === 'ok' && Array.isArray(d.gifts) ? d.gifts : [];
+    if (!list.length) { go(); return; }
+    over = true;
+    const next = i => {
+      if (i >= list.length) { done(); return; }
+      const g = list[i], ov = document.createElement('div');
+      ov.className = 'gg-ask';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      ov.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px 16px;max-width:360px;width:100%;">
+        <div style="font-weight:700;margin-bottom:6px;">${escapeHtml_(orderId)}</div>
+        <div style="font-size:1.15rem;font-weight:700;color:#a32d2d;margin-bottom:14px;">🎁 這張要送「${escapeHtml_(g.goodsName)}」${Number(g.qty)} 個</div>
+        <button type="button" class="btn btn-primary gg-yes" style="width:100%;padding:14px;font-size:1.05rem;">已經給顧客了</button>
+        <button type="button" class="btn btn-secondary gg-no" style="width:100%;margin-top:8px;padding:12px;">這次不送</button></div>`;
+      ov.querySelector('.gg-no').onclick = () => { ov.remove(); next(i + 1); };
+      ov.querySelector('.gg-yes').onclick = () => {
+        ov.remove();
+        ggTake_(orderId, { id: g.id }).then(r => { if (r.ok) posToast_('🎁 已記錄' + (r.left === null || r.left === undefined ? '' : '，剩 ' + r.left + ' 個'), 5000); else alert('🎁 ' + r.message + (r.net ? '\n請先手寫單號 ' + orderId : '')); ggLoad_(); });
+        next(i + 1);
+      };
+      document.body.appendChild(ov);
+    };
+    next(0);
+  }).catch(() => { clearTimeout(tm); go(); });
+}
+setTimeout(ggLoad_, 1500);
+setInterval(ggLoad_, 10 * 60000);
 function loadCatHours_() {
   try {
     return apiGet({ action: 'storeScheduleSettings', storeId: STORE_ID }).then(d => {
@@ -4629,6 +4791,7 @@ function goToPosDiscountCategory() {
 
   const grid = document.createElement('div');
   grid.className = 'pos-item-grid';
+  ggCards_().forEach(card => grid.appendChild(card));   // 12-26 滿額送贈品
   [...posDiscountTypesNow_(), '活動飲品升級'].forEach(type => {
     const card = document.createElement('div');
     card.className = 'pos-grid-card pos-discount-card';
@@ -4639,6 +4802,7 @@ function goToPosDiscountCategory() {
   });
   itemsCol.appendChild(grid);
   posRefreshCouponTags_();
+  ggSync_();
   // 11-24 老闆定：今天不能用的活動鍵不要整個藏起來——60 天內有活動日的放下面灰色顯示「下次 M/D（週）」，按了只提示、不套用
   const upcoming = posUpcomingActButtons_();
   if (upcoming.length) {
@@ -5828,6 +5992,7 @@ function renderPosCart() {
   updateMobileCartBar();
   refreshPosCheckoutInfo_();
   posRefreshCouponTags_();   // 12-04 (4l)
+  ggSync_();   // 12-26 滿額送贈品
 }
 
 // 自訂折數(2026-09-25新增)：打N折＝折掉(100-N)%，四捨五入到元
@@ -5861,7 +6026,7 @@ function getPosCartFinalTotal() {
 // 11-22 (19r)：清空整單（品項、兌換券、門市活動折抵；查到的會員留著）
 function clearPosCart_() {
   if (!posCart.length || !confirm('清空這張單的全部品項？')) return;
-  posCart = []; appliedVouchers = []; directDiscounts = [];
+  posCart = []; appliedVouchers = []; directDiscounts = []; ggPick_ = null;
   renderPosCart();
   if (typeof renderMemberVoucherPanel === 'function') renderMemberVoucherPanel();
 }
@@ -5923,6 +6088,7 @@ function closePosCartAll() {
   posVoucherStaff_ = null;
   pendingVoucherForItemPick = null;
   directDiscounts = [];
+  ggPick_ = null; ggNo_ = ''; ggAfterCheckout_('', null);   // 12-26 滿額送贈品
   pendingDirectDiscount = null;
   catHoursResetPassed_();   // 12-17 分類供應時段：上一張單 PIN 放行過的不帶到下一張
   renderPosCart();
@@ -6141,6 +6307,7 @@ function submitPosOrder() {
   if (posRegRemind_()) return;   // 11-17 (2q) 今天還沒開帳：提醒不擋
   const einvErr = posEinvCheck_();   // 11-20 (3e) 發票：載具／統編／捐贈碼格式
   if (einvErr) { alert(einvErr); document.getElementById('pos-einv-value').focus(); return; }
+  ggRemind_(scheduled, paymentMethod);   // 12-26 滿額送贈品：可以送但沒按
   const goCheckout = () => withPosPerm_('checkout', '結帳', (staffName, staffPin) => submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, pickupTime, staffName, staffPin));
   const mvOff = scheduled ? [...new Set(posCart.map(c => c.baseName).filter(mvMissing_))] : [];   // 12-22 (31e)
   if (mvOff.length) {
@@ -6187,6 +6354,8 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     ...posEinvPayload_()   // 11-20 (3e) 發票選擇（電子發票關著＝不帶，跟以前一樣）
   };
   payload.clientKey = posCheckoutKeyFor_(payload);   // 10-13：卡頓重按/離線補傳時雲端認同一張
+  const ggLater = !!ggPick_ && (!!pickupDate || paymentMethod === '取餐付款');   // 12-26 滿額送贈品：還沒拿餐，取餐時再送
+  if (ggPick_ && !ggLater) payload.goodsGift = { ...ggPick_ };
   const restoreBtn = () => { btn.disabled = false; btn.textContent = btnOriginalText; };
   // 10-22 LINE Pay 掃碼(反掃)：開掃碼視窗，掃到付款碼才送(斷網不能用)
   if (paymentMethod === LP_POS_METHOD_) {
@@ -6242,6 +6411,8 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     if (paymentMethod === '取餐付款') notes.push('⚠️顧客尚未付款，取餐前請先在「待取餐訂單」標記已收款');
     if (data.invoice) notes.push(posEinvNote_(data.invoice));   // 11-20 (3e)
     notes.push(...spgNotes_(payload));   // 12-24 (D9)
+    if (ggLater) notes.push('🎁 贈品取餐時再給，按「已取餐」會提醒');   // 12-26
+    ggAfterCheckout_(data.orderId, payload.goodsGift);
     document.getElementById('pos-confirm-points').textContent = notes.join('　');
     posConfirmChangeShow_(paymentMethod);   // 11-22 (19q)
     posFail_ = { key: '', n: 0 };
@@ -7124,13 +7295,14 @@ function lpHandleResult_(d) {
   ocLoad_();
 }
 function lpSuccess_(d) {
-  const fromCart = !!(lpCtx_ && lpCtx_.payload), spg = spgNotes_(lpCtx_ && lpCtx_.payload);   // 12-24 (D9)
+  const fromCart = !!(lpCtx_ && lpCtx_.payload), spg = spgNotes_(lpCtx_ && lpCtx_.payload), gg = lpCtx_ && lpCtx_.payload && lpCtx_.payload.goodsGift;   // 12-24 (D9)；12-26 贈品
   document.getElementById('lp-scan-overlay').classList.remove('open');
   lpCtx_ = null;
   ocLoad_();
   loadRevenue();
-  if (!fromCart) { alert('✅ LINE Pay 收款成功，已出單（' + d.orderId + '）'); return; }
+  if (!fromCart) { alert('✅ LINE Pay 收款成功，已出單（' + d.orderId + '）'); ggAskDue_(d.orderId, () => {}); return; }
   document.getElementById('pos-confirm-order-no').textContent = d.orderId;
+  ggAfterCheckout_(d.orderId, gg);
   soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d) 內用給取餐器號碼（已結案的單後端會改回未取餐）
   const notes = ['LINE Pay 收款成功'];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
@@ -7332,7 +7504,7 @@ function tqPoll_(final) {
     .finally(() => { if (tqCtx_) tqCtx_.polling = false; });
 }
 function tqSuccess_(d) {
-  const fromCart = !!(tqCtx_ && tqCtx_.payload), total = tqCtx_ ? tqCtx_.total : 0, spg = spgNotes_(tqCtx_ && tqCtx_.payload);   // 12-24 (D9)
+  const fromCart = !!(tqCtx_ && tqCtx_.payload), total = tqCtx_ ? tqCtx_.total : 0, spg = spgNotes_(tqCtx_ && tqCtx_.payload), gg = tqCtx_ && tqCtx_.payload && tqCtx_.payload.goodsGift;   // 12-24 (D9)；12-26 贈品
   tqStopTimers_();
   document.getElementById('tq-overlay').classList.remove('open');
   tqCtx_ = null;
@@ -7340,8 +7512,9 @@ function tqSuccess_(d) {
   loadRevenue();
   const how = d.paidByTwqr ? 'TWQR 收款成功（顧客其實已經付了，不用收現金）'
     : d.asCash ? `已改收現金，請跟顧客收 $${total}` : 'TWQR 收款成功' + (d.bankName ? '（' + d.bankName + '）' : '');
-  if (!fromCart) { alert('✅ ' + how + '，已出單（' + d.orderId + '）'); return; }
+  if (!fromCart) { alert('✅ ' + how + '，已出單（' + d.orderId + '）'); ggAskDue_(d.orderId, () => {}); return; }
   document.getElementById('pos-confirm-order-no').textContent = d.orderId;
+  ggAfterCheckout_(d.orderId, gg);
   soAfterPosCheckout_(d.orderId, '');   // 12-22 (31d)
   const notes = [how];
   if (d.pointsEarned) notes.push(`本次消費獲得 ${d.pointsEarned} 點`);
@@ -7922,6 +8095,7 @@ async function offlineCheckout_(p, clientKey) {
   const q2 = offlineLoad_(), it = q2.find(x => x.clientKey === clientKey);
   if (it) { it.printed = o.printed; offlineSaveAll_(q2); }
   offlineShowDone_(o);
+  if (p.goodsGift) document.getElementById('pos-confirm-points').textContent += '　🎁 斷網中，贈品沒有記到：有送的話請手寫單號';   // 12-26
 }
 function offlineShowDone_(o) {
   document.getElementById('pos-confirm-order-no').textContent = o.orderId;
