@@ -932,7 +932,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.59.0","b":122};
+const POS_VERSION_ = {"v":"1.61.0","b":124};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2949,7 +2949,7 @@ function loadMemberTiers() { return posLoad_('tiers'); }
 const memberTiersReady = loadMemberTiers();
 
 // 會員等級權益：跟後端computeTierPerks_同一套算法(改一邊要改另一邊)——
-// ①滿額折(會員分級)＝點餐原價(單價含客製化加價×數量，扣任何折扣前)每滿spendEvery折spendOff；
+// ①滿額折(會員分級)＝餐點小計每滿spendEvery折spendOff(12-26老闆定，原本看點餐原價)：小計＝原價－品項優惠－等級優惠，金額券、整張打折不扣；跟 ggSubtotal_ 同一個數字；
 // ②等級優惠(優惠券：按鈕＋不可贈送＋最低適用等級＋適用品項，例如「金寶限定：本月檸檬紅茶買一送一」)＝
 //   適用品項同份量數量達最低件數，對其中1件本體價(basePrice，加料照收)套用效果，每張單每種限一次；不同份量都符合套在價格低的
 // 優惠券期間(2026-09-26)：今天在生效日～到期日之間(含頭尾，沒填的那端不限)；期間外視同停用(不顯示按鈕/不自動套用/不能兌換)，
@@ -2965,12 +2965,11 @@ function tierPromoUnitDiscount_(effect, unit) {
   if (effect === 'discount50') return Math.round(unit * 0.5);
   return 0;
 }
-function tierPerksFor_(tierName, lines) {
+function tierPerksFor_(tierName, lines, itemOff) {   // itemOff＝posItemOff_()
   const res = { spend: 0, promos: [], total: 0 };
   const tier = MEMBER_TIERS.find(t => t.name === tierName);
   if (!tier || !lines.length) return res;
   const raw = lines.reduce((s, c) => s + c.price * c.qty, 0);
-  if (tier.spendEvery > 0 && tier.spendOff > 0) res.spend = Math.floor(raw / tier.spendEvery) * tier.spendOff;
   const orderOf = name => { const t = MEMBER_TIERS.find(x => x.name === name); return t ? t.order : Infinity; };
   POS_ALL_PROMOS.filter(p => isTierPerkPromo_(p) && orderOf(p.minTier) <= tier.order).forEach(p => {
     const need = Math.max(1, Number(p.minQty) || 1);
@@ -2993,11 +2992,17 @@ function tierPerksFor_(tierName, lines) {
     const amount = tierPromoUnitDiscount_(p.effect, best.unit);
     if (amount > 0) res.promos.push({ name: p.name, item: p.targetItem + (best.size ? ' ' + best.size : ''), amount });
   });
-  res.total = res.spend + res.promos.reduce((s, x) => s + x.amount, 0);
+  const promoOff = res.promos.reduce((s, x) => s + x.amount, 0);
+  if (tier.spendEvery > 0 && tier.spendOff > 0) res.spend = Math.floor(Math.max(0, raw - (itemOff || 0) - promoOff) / tier.spendEvery) * tier.spendOff;
+  res.total = res.spend + promoOff;
   return res;
 }
+// 折在品項上的優惠合計（金額券、整張打折是小計之後才扣的，不算）；滿額折和 ggSubtotal_ 共用。這裡不可以再叫 currentTierPerks_，會繞圈
+function posItemOff_() {
+  return appliedVouchers.concat(directDiscounts).reduce((a, d) => { const m = (VOUCHER_BEHAVIOR[d.type] || {}).mode; return a + (m === 'fixed' || m === 'order' ? 0 : d.discountAmount || 0); }, 0);
+}
 function currentTierPerks_() {
-  return selectedMember ? tierPerksFor_(selectedMember.tier, posCart) : { spend: 0, promos: [], total: 0 };
+  return selectedMember ? tierPerksFor_(selectedMember.tier, posCart, posItemOff_()) : { spend: 0, promos: [], total: 0 };
 }
 
 // 依品項名稱查CATALOG目前的基本售價(單一定價品項用，飲料M/L這種不適用)，
@@ -4367,10 +4372,9 @@ function ggLoad_() {
 // 餐點小計（老闆 12-26 定）：每一份餐點顧客付的錢加總；會員滿額折、金額券、整張打折是小計之後才扣的，不算進來。跟 SQL 117 goods_gift_amount_ 同一套
 function ggSubtotal_() {
   refreshOrderPctDiscounts_();
-  const after = t => { const m = (VOUCHER_BEHAVIOR[t] || {}).mode; return m === 'fixed' || m === 'order'; };
   const perks = currentTierPerks_();
   return Math.max(0, posCart.reduce((a, c) => a + c.qty * c.price, 0)
-    - appliedVouchers.concat(directDiscounts).filter(d => !after(d.type)).reduce((a, d) => a + d.discountAmount, 0) - (perks.total - perks.spend));
+    - posItemOff_() - (perks.total - perks.spend));
 }
 function ggAmount_(g) { return g.basis === '實際付款' ? getPosCartFinalTotal() : ggSubtotal_(); }
 // 不能送的原因：short＝按鈕小字、msg＝按了跳的說明；可以送回 null

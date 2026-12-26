@@ -3385,7 +3385,7 @@ function voucherTrial_(extra) {
   const run = list => {
     checkoutSelectedVouchers = list.map(v => Object.assign({}, v));
     recalcVoucherDiscounts_(true);
-    const total = checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0) + myTierPerks_(cart).total;
+    const total = checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0) + myTierPerks_(cart, voucherItemOff_(), otherNeedsSum_()).total;
     return { total, v: checkoutSelectedVouchers.find(v => v.voucherId === extra.voucherId) };
   };
   try {
@@ -3644,7 +3644,7 @@ const money_ = n => '$' + Number(n).toLocaleString('en-US');
 function tierPerkLines_(t, idx, tiers, registerGifts) {
   const lines = [];
   if (idx === 0) registerGifts.forEach(g => lines.push(escapeHtml_(g.voucherType)));
-  if (t.spendEvery > 0 && t.spendOff > 0) lines.push(`<span style="white-space:nowrap;">結帳每滿 ${t.spendEvery}</span> <span style="white-space:nowrap;">折 ${t.spendOff} 元</span>`);
+  if (t.spendEvery > 0 && t.spendOff > 0) lines.push(`<span style="white-space:nowrap;">結帳每滿 ${t.spendEvery}</span> <span style="white-space:nowrap;">折 ${t.spendOff} 元</span><br><span style="font-size:0.8em;opacity:0.8;">看優惠後的餐點小計</span>`);
   const orderOf = name => { const x = tiers.find(y => y.name === name); return x ? x.order : Infinity; };
   ALL_PROMOS.filter(p => isTierPerkPromo_(p) && orderOf(p.minTier) <= t.order).forEach(p => lines.push(`<span class="tier-strong">${escapeHtml_(p.name)}</span>`));
   return lines;
@@ -4007,7 +4007,8 @@ function toggleCheckoutVoucher(voucherId, type, quiet) {
 
 // ---------------------------------------------------------------
 // 會員等級權益(2026-09-25老闆定案，自動套用)：跟後端computeTierPerks_、POS功能tierPerksFor_同一套算法(改一邊要改另一邊)——
-// ①滿額折(會員分級)＝點餐原價(單價含客製化加價×數量，扣任何折扣前)每滿spendEvery折spendOff；
+// ①滿額折(會員分級)＝餐點小計每滿spendEvery折spendOff(12-26老闆定，原本看點餐原價)：小計＝原價＋其他需求－品項優惠(第二件五折、買一送一、免費送、等級優惠、揪團活動券)，
+//   金額券、整張打折不扣；跟滿額送贈品 ggSub_、SQL 117 同一個數字；
 // ②等級優惠(優惠券：按鈕＋不可贈送＋最低適用等級＋適用品項，例如「金寶限定：本月檸檬紅茶買一送一」)＝
 //   適用品項同份量數量達最低件數，對其中1件本體價(加料照收)套用效果，每張單每種限一次；不同份量都符合套在價格低的。
 // 揪團看實際付錢的人：請客＝團主結帳時套團主等級、各付各的＝各自付自己那份時套自己等級；請客團的朋友不付錢，不套
@@ -4034,12 +4035,12 @@ function tierPromoUnitDiscount_(effect, unit) {
   return 0;
 }
 const NO_PERKS_ = () => ({ spend: 0, promos: [], total: 0 });
-function tierPerksFor_(tierName, lines, promoLines) {
+// itemOff＝這次帶的品項優惠合計(不含金額券、不含等級優惠)；needs＝其他需求合計(已經放在 lines 裡的就不用再帶)
+function tierPerksFor_(tierName, lines, promoLines, itemOff, needs) {
   const res = NO_PERKS_();
   const tier = SHOP_MEMBER_TIERS.find(t => t.name === tierName);
   if (!tier || !lines.length) return res;
   const raw = lines.reduce((s, c) => s + c.price * c.qty, 0);
-  if (tier.spendEvery > 0 && tier.spendOff > 0) res.spend = Math.floor(raw / tier.spendEvery) * tier.spendOff;
   const orderOf = name => { const t = SHOP_MEMBER_TIERS.find(x => x.name === name); return t ? t.order : Infinity; };
   ALL_PROMOS.filter(p => isTierPerkPromo_(p) && orderOf(p.minTier) <= tier.order).forEach(p => {
     const need = Math.max(1, Number(p.minQty) || 1);
@@ -4063,17 +4064,21 @@ function tierPerksFor_(tierName, lines, promoLines) {
     const amount = tierPromoUnitDiscount_(p.effect, best.unit);
     if (amount > 0) res.promos.push({ name: p.name, item: p.targetItem + (best.size ? ' ' + best.size : ''), amount, target: p.targetItem, size: best.size });
   });
-  res.total = res.spend + res.promos.reduce((s, x) => s + x.amount, 0);
+  const promoOff = res.promos.reduce((s, x) => s + x.amount, 0);
+  if (tier.spendEvery > 0 && tier.spendOff > 0) res.spend = Math.floor(Math.max(0, raw + (needs || 0) - (itemOff || 0) - promoOff) / tier.spendEvery) * tier.spendOff;
+  res.total = res.spend + promoOff;
   return res;
 }
+// 已套用的兌換券裡，折在品項上的合計(金額券不算)；要在 recalcVoucherDiscounts_ 之後叫
+function voucherItemOff_() { return checkoutSelectedVouchers.reduce((s, v) => s + ((VOUCHER_BEHAVIOR[v.type] || {}).mode === 'fixed' ? 0 : v.discountAmount || 0), 0); }
 // 這張單(lines)由已驗證的會員付錢時的等級權益；請客團的朋友(只送餐點不付錢)不套
-function myTierPerks_(lines) {
+function myTierPerks_(lines, itemOff, needs) {
   if (!verifiedMember) return NO_PERKS_();
   if (groupCtx && groupView && !groupCheckoutMode && !isGroupEach_() && !isGroupFinished_()) return NO_PERKS_();
   // 購物車本身：扣掉被品項兌換券用掉的件數再算等級優惠(同一件只被一種優惠折，2026-09-30)
   const promoLines = lines === cart && Object.keys(voucherUsedUnits_).length
     ? cart.map(c => Object.assign({}, c, { qty: c.qty - (voucherUsedUnits_[c.lineKey] || 0) })).filter(c => c.qty > 0) : null;
-  return tierPerksFor_(verifiedMember.tier, lines, promoLines);
+  return tierPerksFor_(verifiedMember.tier, lines, promoLines, itemOff, needs);
 }
 function tierPerkText_(p) {
   const parts = [];
@@ -4156,9 +4161,9 @@ function groupActDiscount_() { return groupCheckoutMode && groupView ? (Number(g
 function cartDue_() {
   const raw = cart.reduce((s, c) => s + c.qty * c.price, 0);
   const discount = voucherDiscountTotal_();   // 先分配兌換券(同一件只被一種優惠折)，再算等級優惠
-  const perks = myTierPerks_(cart);
   const needs = otherNeedsSum_();
   const groupAct = groupActDiscount_();
+  const perks = myTierPerks_(cart, voucherItemOff_() + groupAct, needs);
   return { raw, perks, discount, needs, groupAct, due: Math.max(0, Math.max(0, raw - discount - groupAct - perks.total) + needs) };
 }
 // 購物車總計(2026-09-25老闆要求)：有折扣時顯示「原價(劃掉) → 應付」，避免總計跟應付金額對不起來；
@@ -4946,7 +4951,7 @@ function calcModalUnitPrice() {
   });
   price += currentModal.comboDrinkPrice || 0;
   const x1 = currentModal.x1 && shopX1For_(currentModal.cat).find(a => a.name === currentModal.x1);
-  if (x1) price += x1.amount;   // 套餐加購價(×1)：不參加任何折扣(兌換券只折基準價)，但算進滿額折的原價
+  if (x1) price += x1.amount;   // 套餐加購價(×1)：不參加任何折扣(兌換券只折基準價)，但算進滿額折的小計
   return price;
 }
 
@@ -5861,10 +5866,10 @@ function submitOrder(e) {
   const rawTotal = cart.reduce((s, c) => s + c.qty * c.price, 0);
   dropZeroManualVouchers_();   // 12-21 (31c)：折 0 元的手動品項券先取消，不讓券白白被核銷
   const voucherDiscount = voucherDiscountTotal_();
-  const perks = myTierPerks_(cart);   // 會員等級權益(後端會用同一套規則驗證)
   const otherNeeds = otherNeedsChosen_();   // 加價購×2其他需求(不打折，直接加在應付金額上)
   const otherNeedsSum = otherNeeds.reduce((s, a) => s + a.amount, 0);
   const groupAct = groupActDiscount_();   // 請客：大家自己的活動券(送出餐點時存好的)
+  const perks = myTierPerks_(cart, voucherItemOff_() + groupAct, otherNeedsSum);   // 會員等級權益(後端會用同一套規則驗證)
   const total = Math.max(0, Math.max(0, rawTotal - voucherDiscount - groupAct - perks.total) + otherNeedsSum);
   const appliedVoucherIds = checkoutSelectedVouchers.map(v => v.voucherId);
   const orderNo = 'MB' + Date.now().toString().slice(-8);
@@ -7285,7 +7290,7 @@ function payMyGroupShare_(myCart, phone, name, myNeeds) {
   const rawTotal = allLines.reduce((s, c) => s + c.qty * c.price, 0);
   dropZeroManualVouchers_();   // 12-21 (31c)
   const voucherDiscount = checkoutSelectedVouchers.reduce((s, v) => s + v.discountAmount, 0);
-  const perks = myTierPerks_(allLines);   // 各付各的：套自己的等級
+  const perks = myTierPerks_(allLines, voucherItemOff_());   // 各付各的：套自己的等級(其他需求已經在 allLines 裡)
   const total = Math.max(0, rawTotal - voucherDiscount - perks.total);
   const voucherIds = checkoutSelectedVouchers.map(v => v.voucherId);
   const orderNo = 'MB' + Date.now().toString().slice(-8);
@@ -7552,7 +7557,7 @@ function switchGroupPayment_(method) {
   const linePay = method === 'linepay';
   const lines = me.items || [];
   const rawTotal = lines.reduce((s, c) => s + c.qty * c.price, 0);
-  const perks = myTierPerks_(lines);
+  const perks = myTierPerks_(lines);   // 這條路不帶兌換券，不能讀畫面上剩下的券
   const total = Math.max(0, rawTotal - perks.total);
   const orderNo = 'MB' + Date.now().toString().slice(-8);
   const name = me.name || groupCtx.name || '';
