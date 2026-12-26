@@ -74,6 +74,9 @@
   .st-acts button { padding: 6px 10px; font-size: 13px; margin: 2px 4px 2px 0; }
   #st-list th.c-store { width: 34%; } #st-list th.c-st { width: 20%; } #st-list .badge { white-space: normal; }
   @media (max-width: 640px) { td, th { padding: 8px 10px; } .hide-sm { display: none; } th.c-store { width: 40%; } header.bar .who#left { width: 100%; order: 9; } }
+  button.badge { border: 0; cursor: pointer; font-weight: 600; } button.badge:hover { text-decoration: underline; }
+  #err-list table { table-layout: auto; } #err-list td .sub { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; } #err-list td.n { text-align: right; white-space: nowrap; }
+  #err-list h3 { font-size: 15px; margin: 14px 0 6px; } #err-list td, #err-list th { padding: 8px 10px; }
 </style>
 </head>
 <body>
@@ -138,6 +141,7 @@
     <div class="row">
       <input id="q" class="grow" placeholder="搜尋客戶、品牌、門市名稱或代號" style="max-width:420px">
       <button id="b-reload">重新整理</button>
+      <button id="b-err" title="客戶打電話報「錯誤代號」時，用這裡找">🔎 查錯誤</button>
       <button class="pri" id="b-new">➕ 開新客戶</button>
     </div>
     <div class="note">按「🍽 進入品牌範本」幫客戶建菜單；「➕ 開新客戶」一次建好客戶、第一間店、老闆帳號、授權；「🏪 門市」新增、開通、正式開放門市；「🔑 授權」改品牌、各店授權，暫停／恢復客戶。授權、門市資料改完最多 5 分鐘後生效。<span id="at"></span></div>
@@ -224,6 +228,17 @@
   </div>
 </div>
 
+<!-- 12-26 (20-A12) 第 1 段：客戶出錯明細（SQL 119） -->
+<div id="v-err" class="modal hide">
+  <div class="card" style="max-width:820px;max-height:92vh;overflow:auto">
+    <div class="row"><h1 id="err-title" style="font-size:18px;margin:0" class="grow">🔎 查錯誤</h1><button id="b-err-close">關閉</button></div>
+    <div class="row" style="margin-top:10px"><input id="err-ref" class="grow" maxlength="12" autocapitalize="off" spellcheck="false" placeholder="貼上錯誤代號（8 個字）"><button class="pri" id="b-err-find">查代號</button></div>
+    <div class="note" style="margin:8px 0">畫面寫「系統忙碌中」的沒有代號，請客戶說哪間店、大概幾點、在做什麼，再從下面找。同一種錯誤 10 分鐘大多只記一筆，所以筆數不等於發生幾次。</div>
+    <div id="m-err" class="msg hide"></div>
+    <div id="err-list"></div>
+  </div>
+</div>
+
 <!-- 12-05 第 3b 段：門市（新增／開通／正式開放；SQL 77） -->
 <div id="v-st" class="modal hide">
   <div class="card" style="max-width:760px;max-height:92vh;overflow:auto">
@@ -266,7 +281,7 @@ const BRAND_PAGE_ = 'backoffice.html';   // 12-05 第 2 段：廠商模式的後
 const MOD_ = { pos: 'POS', ordering: '線上點餐', hr: '人資', office: '行政', brand: '品牌' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-let sess = null, tenants = [], timer = null, setupCtx = null;
+let sess = null, tenants = [], timer = null, setupCtx = null, errs = null;   // errs：12-26 (20-A12) 出錯明細
 
 function api(payload) {
   return fetch(BACKEND_URL_, { method: 'POST', body: JSON.stringify({ ...payload, appKey: APP_KEY_ }) })
@@ -344,18 +359,22 @@ function tick() {
   $('left').textContent = (m >= 60 ? Math.floor(m / 60) + ' 小時 ' : '') + (m % 60) + ' 分後自動登出';
 }
 function expired(text) {
-  clearInterval(timer); sess = null; tenants = [];
+  clearInterval(timer); sess = null; tenants = []; errs = null; $('v-err').classList.add('hide');
   sessionStorage.removeItem(TOKEN_KEY_);
   $('list').innerHTML = ''; $('stats').innerHTML = '';
   show('v-login'); say('m-login', text || '請重新登入');
 }
 async function load() {
   $('list').innerHTML = '<div class="empty">讀取中…</div>';
-  const d = await api({ action: 'vendorTenants', vendorToken: sess.token });
+  const tok = sess.token, ep = api({ action: 'vendorErrors', vendorToken: tok });   // 12-26 (20-A12) 出錯明細一起讀；讀不到就照舊只顯示系統錯誤筆數
+  const d = await api({ action: 'vendorTenants', vendorToken: tok });
   if (d.code === 'vendor_auth') return expired(d.message);
   if (d.status !== 'ok') { $('list').innerHTML = '<div class="empty">' + esc(d.message || '讀不到客戶清單') + '</div>'; return; }
   tenants = d.tenants || [];
   $('at').textContent = '（' + new Date(d.at || Date.now()).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) + ' 讀的）';
+  const e = await ep;
+  if (!sess || sess.token !== tok) return;
+  errs = e && e.status === 'ok' ? e : null;
   render();
 }
 const todayStr = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台北日期
@@ -376,13 +395,13 @@ function render() {
   const stores = tenants.flatMap(t => t.stores || []);
   const lics = stores.flatMap(s => s.licenses || []);
   const soon = lics.filter(l => licState(l) === 'warn').length, bad = lics.filter(l => licState(l) === 'bad').length;
-  const errT = tenants.filter(t => t.errors7d > 0).length;
+  const errT = tenants.filter(t => errs ? errSum(t.id).bad > 0 : t.errors7d > 0).length;
   $('stats').innerHTML =
     '<div class="stat"><div class="n">' + tenants.length + '</div><div class="t">客戶（含 A-Bao 直營、示範）</div></div>' +
     '<div class="stat"><div class="n">' + stores.length + '</div><div class="t">門市</div></div>' +
     '<div class="stat' + (soon ? ' warn' : '') + '"><div class="n">' + soon + '</div><div class="t">授權 30 天內到期</div></div>' +
     '<div class="stat' + (bad ? ' bad' : '') + '"><div class="n">' + bad + '</div><div class="t">授權已到期／暫停</div></div>' +
-    '<div class="stat' + (errT ? ' bad' : '') + '"><div class="n">' + errT + '</div><div class="t">最近 7 天有系統錯誤的客戶</div></div>';
+    '<div class="stat' + (errT ? ' bad' : '') + '"><div class="n">' + errT + '</div><div class="t">最近 7 天系統出錯的客戶</div></div>' + (errs ? errQuota() : '');
   const hit = t => !q || [t.id, t.name, t.brandName].concat((t.stores || []).flatMap(s => [s.id, s.name, s.shortName, s.urlPath]))
     .some(x => String(x || '').toLowerCase().includes(q));
   const shown = tenants.filter(hit);
@@ -390,7 +409,7 @@ function render() {
   $('list').innerHTML = shown.map(t => {
     const st = t.status === 'active' ? '<span class="badge ok">使用中</span>' : t.status === 'suspended' ? '<span class="badge red">暫停</span>' : '<span class="badge">' + esc(t.status) + '</span>';
     const kind = t.kind === 'direct' ? '<span class="badge v">直營</span>' : '<span class="badge">客戶</span>';
-    const err = t.errors7d > 0 ? '<span class="badge red" title="最近一次：' + esc(t.lastErrorAt ? new Date(t.lastErrorAt).toLocaleString('zh-TW') : '') + '">最近 7 天系統錯誤 ' + t.errors7d + ' 筆</span>' : '';
+    const err = errs ? errChips(t) : t.errors7d > 0 ? '<span class="badge red" title="最近一次：' + esc(t.lastErrorAt ? new Date(t.lastErrorAt).toLocaleString('zh-TW') : '') + '">最近 7 天系統錯誤 ' + t.errors7d + ' 筆</span>' : '';
     const rows = (t.stores || []).map(s => '<tr><td><div><b>' + esc(s.name) + '</b></div><div class="id" style="color:var(--mute);font-size:12px">' + esc(s.id) + (s.urlPath ? '・/' + esc(s.urlPath) : '') + '</div></td>' +
       '<td class="hide-sm">' + (s.status === '啟用' ? '<span class="badge ok">啟用</span>' : '<span class="badge amb">' + esc(s.status) + '</span>') + '</td>' +
       '<td><div class="lic">' + ((s.licenses || []).length ? s.licenses.map(licChip).join('') : '<span class="badge amb">沒有授權資料</span>') + '</div></td></tr>').join('');
@@ -415,6 +434,52 @@ $('list').addEventListener('click', e => {
   if (!b || !sess) return;
   location.href = BRAND_PAGE_ + (BRAND_PAGE_.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(b.getAttribute('data-enter'));
 });
+// ---------- 12-26 (20-A12) 第 1 段：客戶出錯明細（SQL 119；後端 vendor.js vendorErrors 分好類） ----------
+const ERR_LV_ = { bad: ['red', '系統出錯'], blocked: ['amb', '被擋下、畫面沒說清楚'], vendor: ['v', '廠商自己操作時出錯'] };
+const ERR_KIND_ = { system: '程式出錯', db: '資料庫', cron: '排程', license: '授權表讀不到' };
+function errSum(tid) { const o = { bad: 0, blocked: 0, vendor: 0 }; for (const r of (errs && errs.rows) || []) if (r.tenant === tid && r.level in o) o[r.level] += r.n; return o; }
+function errQuota() {   // 排程太滿是整個系統的事，不算在哪個客戶頭上
+  const n = ((errs && errs.rows) || []).filter(r => r.level === 'quota').reduce((a, r) => a + r.n, 0);
+  return n ? '<div class="stat warn"><div class="n">' + n + '</div><div class="t">最近 7 天排程太滿、有工作延後（整個系統）</div></div>' : '';
+}
+const errTime = s => { const x = new Date(s); return isNaN(x) ? '' : x.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
+function errChips(t) {
+  const s = errSum(t.id), b = (lv, n) => n ? '<button class="badge ' + ERR_LV_[lv][0] + '" data-err="' + esc(t.id) + '" title="按一下看明細">' + ERR_LV_[lv][1] + ' ' + n + ' 筆 ›</button>' : '';
+  const at = errs.beats && errs.beats[t.id], late = at && Date.now() - Date.parse(at) > 20 * 60000;
+  return b('bad', s.bad) + b('blocked', s.blocked) + b('vendor', s.vendor) + (at ? '<span class="badge' + (late ? ' red' : '') + '" title="排程每 2 分鐘跑一次，打烊後約 10 分鐘一次；超過 20 分鐘沒跑會變紅">排程' + (late ? '停了？最後 ' : ' ') + esc(errTime(at)) + '</span>' : '');
+}
+function errTable(rows, withTenant) {
+  const nm = r => { const t = tenants.find(x => x.id === r.tenant), s = t && (t.stores || []).find(x => x.id === r.store); return (withTenant ? esc((t && (t.brandName || t.name)) || r.tenant) + '・' : '') + (r.store ? esc((s && s.name) || r.store) : '沒有分門市'); };
+  return '<table><thead><tr><th>最後一次</th><th>門市</th><th>在做什麼</th><th style="text-align:right">筆數</th></tr></thead><tbody>' + rows.map(r =>
+    '<tr><td>' + esc(errTime(r.lastAt)) + (r.n > 1 ? '<div class="sub">從 ' + esc(errTime(r.firstAt)) + '</div>' : '') + '</td><td>' + nm(r) + '</td><td><b>' + esc(r.what) + '</b><div class="sub">' + esc([ERR_KIND_[r.kind] || r.kind, r.act, r.fn, r.code].filter(Boolean).join('・')) +
+    (r.refs.length ? '<br>錯誤代號 ' + esc(r.refs.join('、')) + (r.n > r.refs.length ? '…' : '') : '') + '</div></td><td class="n">' + r.n + '</td></tr>').join('') + '</tbody></table>';
+}
+function errShow(rows, withTenant, none) {
+  $('err-list').innerHTML = ['bad', 'blocked', 'vendor'].map(lv => { const x = rows.filter(r => r.level === lv); return x.length ? '<h3><span class="badge ' + ERR_LV_[lv][0] + '">' + ERR_LV_[lv][1] + '</span></h3>' + errTable(x, withTenant) : ''; }).join('') || '<div class="empty">' + esc(none) + '</div>';
+}
+function errOpen(tid) {
+  const t = tenants.find(x => x.id === tid);
+  $('err-title').textContent = '🔎 ' + (t ? (t.brandName || t.name) + '：最近 7 天出錯明細' : '查錯誤（全部客戶，最近 7 天）');
+  $('err-ref').value = ''; $('v-err').classList.remove('hide'); $('v-err').querySelector('.card').scrollTop = 0;
+  if (!errs) { say('m-err', '讀不到出錯明細，請按「重新整理」再試；還是不行就請 Claude 查'); $('err-list').innerHTML = ''; return; }
+  say('m-err', errs.more ? '種類太多，只列最近的 500 種' : '');
+  errShow(errs.rows.filter(r => !t || r.tenant === tid), !t, '最近 7 天沒有出錯紀錄');
+}
+$('list').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-err]'); if (b && sess) errOpen(b.getAttribute('data-err')); });
+$('b-err').onclick = () => errOpen(null);
+$('b-err-close').onclick = () => $('v-err').classList.add('hide');
+$('err-ref').addEventListener('keydown', e => { if (e.key === 'Enter') $('b-err-find').click(); });
+$('b-err-find').onclick = async () => {
+  const btn = $('b-err-find'), ref = $('err-ref').value.trim().toLowerCase(); if (btn.disabled || !sess) return;
+  if (!/^[0-9a-f]{8}$/.test(ref)) return say('m-err', '錯誤代號是 8 個字（數字 0～9、英文 a～f），請再對一次');
+  say('m-err', ''); busy(btn, true, '查代號');
+  const d = await api({ action: 'vendorErrors', vendorToken: sess.token, ref });
+  busy(btn, false, '查代號');
+  if (d.code === 'vendor_auth') return expired(d.message);
+  if (d.status !== 'ok') return say('m-err', d.message || '查不到，請再試一次');
+  $('err-title').textContent = '🔎 錯誤代號 ' + ref;
+  errShow(d.rows || [], true, '90 天內沒有這個代號，請再對一次每個字');
+};
 $('b-reload').onclick = load;
 $('b-out').onclick = async () => { if (sess) await api({ action: 'vendorLogout', vendorToken: sess.token }); expired('已登出'); };
 $('b-outall').onclick = async () => {
