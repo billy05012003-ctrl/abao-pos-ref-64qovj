@@ -8287,11 +8287,12 @@ function renderHomePerkPane_() {
   }
   if (!homeDataReady_) { document.getElementById('home-acts').innerHTML = '<div class="hp-empty">活動載入中…</div>'; return; }
   const t = todayYmd_();
-  // 活動開始/結束已經算進後端給的 dates(期間外不算活動日)，還沒開始的活動 60 天內有日子就先出現在「即將到來」
+  // 活動開始/結束已經算進後端給的 dates(期間外不算活動日)；12-26 後台填了「開始顯示」就到那天才出現（沒填＝60 天內有日子就先列在「即將到來」）
+  //   例外：明天就是活動日的照樣列，前一天要能領券（例：開始顯示跟第一個優惠日同一天）
   const acts = HOME_ACTS.filter(a => a.status !== '停用').map(a => {
     const dates = (a.dates || []).filter(d => d >= t);
     return { a, dates, today: dates[0] === t, next: dates[0] };
-  }).filter(x => x.next);
+  }).filter(x => x.next && (!x.a.startDate || x.a.startDate <= t || x.next === homeAddDays_(t, 1)));
   const todays = acts.filter(x => x.today);
   const soon = acts.filter(x => !x.today).sort((x, y) => x.next < y.next ? -1 : 1);
   const bg = a => a.photoUrl ? 'background-image:' + homeCssUrl_(a.photoUrl) : `background-image:linear-gradient(135deg,${(HOME_ACT_GRADS_[a.color] || HOME_ACT_GRADS_['橘']).join(',')})`;

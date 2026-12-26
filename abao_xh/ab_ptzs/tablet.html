@@ -932,7 +932,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.61.0","b":124};
+const POS_VERSION_ = {"v":"1.63.0","b":126};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -2965,7 +2965,7 @@ function tierPromoUnitDiscount_(effect, unit) {
   if (effect === 'discount50') return Math.round(unit * 0.5);
   return 0;
 }
-function tierPerksFor_(tierName, lines, itemOff) {   // itemOff＝posItemOff_()
+function tierPerksFor_(tierName, lines, itemOff, promoLines) {   // itemOff＝posItemOff_()；promoLines＝扣掉已經被券折掉的份數（算買一送一用）
   const res = { spend: 0, promos: [], total: 0 };
   const tier = MEMBER_TIERS.find(t => t.name === tierName);
   if (!tier || !lines.length) return res;
@@ -2974,7 +2974,7 @@ function tierPerksFor_(tierName, lines, itemOff) {   // itemOff＝posItemOff_()
   POS_ALL_PROMOS.filter(p => isTierPerkPromo_(p) && orderOf(p.minTier) <= tier.order).forEach(p => {
     const need = Math.max(1, Number(p.minQty) || 1);
     const groups = {};
-    lines.forEach(c => {
+    (promoLines || lines).forEach(c => {
       if (c.baseName !== p.targetItem) return;
       const size = String(c.size || '').toUpperCase();
       const g = groups[size] || (groups[size] = { size, qty: 0, unit: Infinity, minPrice: Infinity });
@@ -3001,8 +3001,13 @@ function tierPerksFor_(tierName, lines, itemOff) {   // itemOff＝posItemOff_()
 function posItemOff_() {
   return appliedVouchers.concat(directDiscounts).reduce((a, d) => { const m = (VOUCHER_BEHAVIOR[d.type] || {}).mode; return a + (m === 'fixed' || m === 'order' ? 0 : d.discountAmount || 0); }, 0);
 }
+function posPerkLines_() {   // 12-26 沒用券就照原本整張單算
+  if (!appliedVouchers.concat(directDiscounts).some(d => d.targetLineKey)) return null;
+  const left = posUnitPlan_().left;
+  return posCart.map(c => Object.assign({}, c, { qty: left[c.lineKey] })).filter(c => c.qty > 0);
+}
 function currentTierPerks_() {
-  return selectedMember ? tierPerksFor_(selectedMember.tier, posCart, posItemOff_()) : { spend: 0, promos: [], total: 0 };
+  return selectedMember ? tierPerksFor_(selectedMember.tier, posCart, posItemOff_(), posPerkLines_()) : { spend: 0, promos: [], total: 0 };
 }
 
 // 依品項名稱查CATALOG目前的基本售價(單一定價品項用，飲料M/L這種不適用)，
@@ -3503,6 +3508,7 @@ function applyVoucherToLine(lineKey) {
     alert(isDiscount50 ? `購物車需要有${v.minQty}件以上品項才能套用「${v.type}」` : sameItemQtyAlert_(line, v.minQty, v.type));
     return;
   }
+  if (posPairNeed_(VOUCHER_BEHAVIOR[v.type]) && !posPairOk_(v.type, lineKey)) { alert(posPairMoreMsg_(v.type)); return; }   // 12-26
 
   // 折抵只算基準價(顧客選單點/升級套餐當下的整組價)，客製化加價一律不打折
   const base = posVoucherUnit_(v.type, line);
@@ -3702,7 +3708,39 @@ function posSetGapText_(d) {
 function posLineDiscountCount_(lineKey) {
   return appliedVouchers.filter(v => v.targetLineKey === lineKey).length + directDiscounts.filter(d => d.targetLineKey === lineKey).length;
 }
-function posLineLeft_(line) { return line.qty - posLineDiscountCount_(line.lineKey); }
+// ---------- 12-26 買一送一、第二件打折：一張券用掉 2 份（折的那份＋一起買的那份），用過的不能再折 ----------
+// 原本只看單上有沒有 2 份：2 杯配 2 張買一送一券會兩杯都免費。加一元多一件自己會多加一份，不在這裡算
+const POS_ALL_DRINKS_ = '所有飲料';   // 優惠的適用分類選「所有飲料」＝菜單管理有勾「飲料」的分類（後台 PM_ALL_DRINKS_ 同一個字）
+function posCatHit_(cat, c) { return cat === POS_ALL_DRINKS_ ? DRINK_FAMILY.includes(c.cat) : c.cat === cat; }
+function posPairNeed_(b) { return b && b.mode === 'item' && b.effect !== 'addOne' && Number(b.minQty) >= 2 ? Number(b.minQty) - 1 : 0; }   // 另外要用掉幾份
+// 一起買的那份要不要同一款：第二件五折選了分類、沒選「同款」＝同分類任兩件（週二茶拿鐵）；其他都要同品名同份量（跟 getPosCartQtyForBaseName 一樣，客製化不同可以湊）
+function posPairAny_(b) { return b.effect === 'discount50' && !!b.targetCat && !b.targetItem && !b.pairMode; }
+const posSizeOf_ = c => String(c.size || '').toUpperCase();
+// 照目前套用的優惠分配每一份；extra＝試著再加一筆。left＝每一列還沒用到的份數、short＝湊不到一起買那份的優惠
+function posUnitPlan_(extra) {
+  const left = {}; posCart.forEach(c => { left[c.lineKey] = c.qty; });
+  const ds = appliedVouchers.concat(directDiscounts, extra ? [extra] : []).filter(d => d.targetLineKey && d.targetLineKey in left);
+  ds.forEach(d => { left[d.targetLineKey]--; });
+  const pairs = ds.map(d => ({ d, b: VOUCHER_BEHAVIOR[d.type], line: posCart.find(c => c.lineKey === d.targetLineKey) })).filter(x => posPairNeed_(x.b)), short = [];
+  pairs.filter(x => !posPairAny_(x.b)).concat(pairs.filter(x => posPairAny_(x.b))).forEach(x => {   // 要同一款的先配，任兩件的後配
+    const ok = c => left[c.lineKey] > 0 && (posPairAny_(x.b) ? posCatHit_(x.b.targetCat, c) : c.baseName === x.line.baseName && posSizeOf_(c) === posSizeOf_(x.line));
+    for (let i = posPairNeed_(x.b); i > 0; i--) {
+      const c = ok(x.line) ? x.line : posCart.filter(ok).sort((a, b) => b.price - a.price)[0];
+      if (!c) { short.push(x.d); break; }
+      left[c.lineKey]--;
+    }
+  });
+  return { left, short };
+}
+// 這一列還能不能再折：先扣掉折過的，再看「一起買的那份」讓不讓得出來
+function posLineLeft_(line) {
+  const n = line.qty - posLineDiscountCount_(line.lineKey);
+  if (n <= 0) return n;
+  return posUnitPlan_({ type: '', targetLineKey: line.lineKey }).short.length > posUnitPlan_().short.length ? 0 : n;
+}
+// 這一列加上這張買一送一／第二件打折後，湊不湊得到一起買的那份
+function posPairOk_(type, lineKey) { return posUnitPlan_({ type, targetLineKey: lineKey }).short.length <= posUnitPlan_().short.length; }
+function posPairMoreMsg_(type) { return `「${type}」一張要配 ${Number(VOUCHER_BEHAVIOR[type].minQty)} 份，前面已經用掉的不能再算，請再點${(posCouponState_(type).tag.match(/ \d+ .$/) || [' ' + VOUCHER_BEHAVIOR[type].minQty + ' 份'])[0]}`; }
 // 12-03 老闆：雞塊日也像週四一樣自動加——券上有「送哪一樣」＋「要搭配什麼」(品項或分類)、免費送、只有一種贈品、
 // 沒有指定份量，就算後台沒勾「自動加購品項」也當成自動加(節氣二選一、飲料指定份量、同款配對的不算)
 function posImplicitAutoAdd_(p) {
@@ -3797,18 +3835,26 @@ function posCouponState_(type) {
   const free = !targets.length && !b.targetCat;
   const min = b.effect === 'addOne' ? 1 : (Number(b.minQty) || 1);
   const sizeOk = c => !b.targetSize || !c.size || String(c.size).toUpperCase() === b.targetSize;
-  const hit = c => (targets.length ? targets.includes(c.baseName) : (b.targetCat ? c.cat === b.targetCat : true));
+  const hit = c => (targets.length ? targets.includes(c.baseName) : (b.targetCat ? posCatHit_(b.targetCat, c) : true));
   let lines = posCart.filter(c => hit(c) && sizeOk(c) && (b.effect === 'addOne' || posLineLeft_(c) > 0));
   if (min >= 2) {
-    if (b.targetCat && !targets.length) { if (lines.reduce((t, c) => t + c.qty, 0) < min) lines = []; }
-    else lines = lines.filter(c => getPosCartQtyForBaseName(c.baseName, c.size) >= min);
+    if (b.targetCat && !targets.length && posPairAny_(b)) { if (lines.reduce((t, c) => t + c.qty, 0) < min) lines = []; }
+    else if (!posPairAny_(b)) lines = lines.filter(c => getPosCartQtyForBaseName(c.baseName, c.size) >= min);
+    if (b.effect !== 'addOne') lines = lines.filter(c => posPairOk_(type, c.lineKey));   // 12-26 已經配掉的份數不能再用
   }
   if (!lines.length) {
     if (free && !posCart.length) return { tag: '', lines: [] };
     const what = targets.length ? (b.targetSize === 'M' ? '中杯' : b.targetSize === 'L' ? '大杯' : '') + targets.map(posShortName_).join('或')
-      : b.targetCat ? posCatShort_(b.targetCat) : '同款';
+      : b.targetCat === POS_ALL_DRINKS_ ? '飲料' : b.targetCat ? posCatShort_(b.targetCat) : '同款';
     const unit = (b.targetSize || /拿鐵|茶|咖啡|奶|豆漿|飲/.test(what)) ? '杯' : '份';
-    return { tag: '先點' + (min >= 2 ? ` ${min} ${unit}` : '') + what, cls: 'need', lines: [] };
+    // 12-26 已經用過這類券、份數不夠再配：寫還要再點幾杯（同一款的）
+    const pool = posCart.filter(c => hit(c) && sizeOk(c)), usedPair = min >= 2 && appliedVouchers.concat(directDiscounts).some(d => d.targetLineKey && pool.some(c => c.lineKey === d.targetLineKey));
+    if (usedPair) {
+      const left = posUnitPlan_().left, g = {};
+      pool.forEach(c => { const k = posPairAny_(b) ? '' : c.baseName + '|' + posSizeOf_(c); g[k] = (g[k] || 0) + Math.max(0, left[c.lineKey]); });
+      return { tag: `再點 ${Math.max(1, min - Math.max(0, ...Object.values(g)))} ${unit}`, cls: 'need', lines: [] };
+    }
+    return { tag: '先點' + (min >= 2 ? ` ${min} ${unit}${posPairAny_(b) || targets.length ? '' : '同款'}` : '') + (what === '同款' && min >= 2 ? '' : what), cls: 'need', lines: [] };
   }
   if (free || lines.length > 1) return { tag: '選一份折', cls: 'pick', lines };
   return { tag: '', lines, auto: true };
@@ -3856,6 +3902,12 @@ function posTrimDiscounts_() {
     const extra = directDiscounts.filter(d => d.type === type).length - posSpendCap_(b);
     if (extra > 0) take(directDiscounts, d => d.type === type, extra);
   });
+  // ④ 12-26 買一送一、第二件打折：減到湊不滿 2 份就拿掉（從最後套用的開始）
+  for (let sh = posUnitPlan_().short; sh.length; sh = posUnitPlan_().short) {
+    const d = sh[sh.length - 1], arr = directDiscounts.includes(d) ? directDiscounts : appliedVouchers;
+    if (arr === appliedVouchers) voucherDropped = true;
+    dropped.push(d.type); arr.splice(arr.indexOf(d), 1);
+  }
   if (voucherDropped) renderMemberVoucherPanel();
   return dropped;
 }
@@ -4003,6 +4055,7 @@ function applyDirectDiscountEffect_(type, effect, lineKey) {
       return;
     }
   }
+  if (posPairNeed_(behavior) && !posPairOk_(type, lineKey)) { alert(posPairMoreMsg_(type)); return; }   // 12-26
 
   // 折抵只算基準價(顧客選單點/升級套餐當下的整組價)，客製化加價一律不打折
   const base = posVoucherUnit_(type, line);
