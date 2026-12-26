@@ -2620,6 +2620,8 @@ let ITEM_GROUPS_MAP = {};
 let COMBO_DRINK_PRICES = {}; // 12-08 改成 群組代號 -> 飲料名 -> {m: delta|null, l: delta|null, single: delta|null}（套餐飲料一整類：combo_drink＋複製出來的 combo_drink_…）
 // 12-08 套餐飲料一整類：原本的 combo_drink（$25飲品）＋後台「複製群組」複製出來的 combo_drink_…（例 $20飲品）；跟後端 menu.js isComboDrink 同一條規則
 function isComboDrink_(gk) { return gk === 'combo_drink' || /^combo_drink_/.test(String(gk || '')); }
+// 12-26 (12h-27) 套餐專屬加購：A-Bao 原本兩組看代號；別的客戶 Excel 匯入的看後端帶的 upsell（性質⑨加購升級）。平板、點餐頁同一條規則
+function isUpsellGroup_(gk) { return gk === 'deluxe_upgrade' || gk === 'dine_set_addon' || !!(OPTION_GROUPS[gk] || {}).upsell; }
 function comboDrinkPrices_(gk, name) { const t = COMBO_DRINK_PRICES[gk || 'combo_drink']; return t ? t[name] : undefined; }
 function isWizDrink_(gk) { return isComboDrink_(gk) || gk === 'small_drink'; }   // 套餐分步驟裡「飲料那一步」（套餐飲料一整類＋小飲料）
 let DRINK_ITEM_CATEGORY = {}; // name -> 所屬飲品分類，用於套餐內選定飲料後帶出該分類專屬的冰量/甜度
@@ -4666,7 +4668,7 @@ function renderOptionGroup(container, gKey) {
     bread_addon: 1, noodle_addon: 1, dine_set_addon: 1, omelet_addon: 1, jam_bread_choice: 1,
     omelet_choice: 1, drink_topping: 1, small_drink: 1, deluxe_upgrade: 1
   };
-  const cols = OPTION_GROUP_COLUMNS[gKey] || 2;
+  const cols = OPTION_GROUP_COLUMNS[gKey] || (g.upsell ? 1 : 2);
   // minmax(0,1fr)而非單純1fr：避免nowrap選項的內容最小寬度把某欄擠得比平分寬度還大，導致整個grid溢出容器
   optWrap.style.cssText = cols === 1
     ? 'display:block;'
@@ -4969,7 +4971,7 @@ function updateItemModalTotal() {
 // 升級才進步驟；②本身就是套餐的(掛了套餐飲料combo_drink：美式狂想/定食)。其他品項維持原本一頁選完。
 // 只改畫面(每一步顯示哪些群組)，選項、價格計算、送出、購物車都沿用原本的renderOptionGroup/calcModalUnitPrice/confirmAddToCart
 const WIZ_DRINK_GROUPS = ['combo_drink', 'small_drink'];   // 12-08 起程式改用 isWizDrink_（套餐飲料一整類），這行留著當說明
-const WIZ_EXCLUSIVE_GROUPS = ['deluxe_upgrade', 'dine_set_addon'];   // 套餐專屬加購：要選一項或勾「無須加價購」
+// 套餐專屬加購（isUpsellGroup_）：要選一項或勾「無須加價購」
 function wizGroupTitle_(gk) { return String((OPTION_GROUPS[gk] || {}).label || gk).replace('*必選', '').replace(/[（(].*$/, '').trim(); }
 function wizEl_(id) { return document.getElementById(id); }
 
@@ -5063,9 +5065,9 @@ function setupSetWizard_() {
   if (m.item.price_set && comboOnlyGroupsFor(m.cat, m.item.name).length) {
     m.wiz = { mode: 'upgrade', steps: [{ key: 'single', title: '餐點特製', gkeys: gAll.slice(), size: true }], idx: 0, none: {}, fromConfirm: false };
   } else if (gAll.some(isWizDrink_)) {
-    const steps = [{ key: 'main', title: '餐點特製', gkeys: gAll.filter(gk => !isWizDrink_(gk) && !WIZ_EXCLUSIVE_GROUPS.includes(gk)), size: true }];
+    const steps = [{ key: 'main', title: '餐點特製', gkeys: gAll.filter(gk => !isWizDrink_(gk) && !isUpsellGroup_(gk)), size: true }];
     gAll.filter(isWizDrink_).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk] }));
-    gAll.filter(gk => WIZ_EXCLUSIVE_GROUPS.includes(gk)).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], exclusive: true }));
+    gAll.filter(isUpsellGroup_).forEach(gk => steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], exclusive: true }));
     wizPushX1Step_(steps);
     steps.push({ key: 'confirm', title: '確認您的餐點' });
     m.wiz = { mode: 'set', steps, idx: 0, none: {}, fromConfirm: false };
@@ -5079,8 +5081,13 @@ function wizBuildUpgradeSteps_() {
   const m = currentModal;
   const extra = comboOnlyGroupsFor(m.cat, m.item.name);
   m.wiz.steps = [m.wiz.steps[0]];
-  extra.filter(gk => !isWizDrink_(gk)).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
+  extra.filter(gk => !isWizDrink_(gk) && !isUpsellGroup_(gk)).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
   extra.filter(isWizDrink_).forEach(gk => m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], required: true }));
+  extra.filter(isUpsellGroup_).forEach(gk => {   // 12-26 (12h-27) 可加套餐也能掛專屬加購：飲料後面問，可以勾「無須加價購」
+    m.wiz.steps.push({ key: gk, title: wizGroupTitle_(gk), gkeys: [gk], exclusive: true });
+    delete m.wiz.none[gk];
+    if (!wizEl_('wiz-none-' + gk)) wizAddNoneOption_(gk);
+  });
   wizPushX1Step_(m.wiz.steps);
   m.wiz.steps.push({ key: 'confirm', title: '確認您的餐點' });
   wizSyncX1Steps_();
@@ -5369,13 +5376,13 @@ function comboOptionParts_(m) {
   const isDrinkPart = gk => gk === drinkKey || (drinkKey && extras.includes(gk));
   const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : m.groups[gk].join('/');
   const keys = Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk));
-  const parts = keys.filter(gk => !WIZ_EXCLUSIVE_GROUPS.includes(gk)).map(plain);
+  const parts = keys.filter(gk => !isUpsellGroup_(gk)).map(plain);
   if (drinkKey && has(drinkKey)) {
     const drink = m.groups[drinkKey][0] + (isComboDrink_(drinkKey) && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '');
     const ex = extras.filter(has).map(gk => m.groups[gk].join('/'));
     parts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
-  return parts.concat(keys.filter(gk => WIZ_EXCLUSIVE_GROUPS.includes(gk)).map(plain));
+  return parts.concat(keys.filter(isUpsellGroup_).map(plain));
 }
 
 // 11-22 (19c)：單頁品項必選漏選，alert 之後捲到那一題、標紅框（比照其他需求 otherNeedsReady_）；點了裡面的選項紅框就拿掉
@@ -5417,6 +5424,7 @@ function confirmAddToCart() {
   const comboExtraGroupsForConfirm = comboOnlyGroupsFor(currentModal.cat, currentModal.item.name);
   if (currentModal.item.price_set && comboExtraGroupsForConfirm.length && currentModal.basePrice === currentModal.item.price_set) {
     for (const gk of comboExtraGroupsForConfirm) {
+      if (isUpsellGroup_(gk)) continue;   // 專屬加購可以不選（分步驟那頁已經問過）
       if (!currentModal.groups[gk] || !currentModal.groups[gk].length) {
         alert('請選擇「' + OPTION_GROUPS[gk].label + '」');
         flagMissingGroup_(gk);

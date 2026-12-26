@@ -932,7 +932,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.63.0","b":126};
+const POS_VERSION_ = {"v":"1.64.0","b":127};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -4268,6 +4268,8 @@ let COMBO_DRINK_PRICES = {};   // 12-08 改成 群組代號 -> 飲料名 -> {m, 
 let DRINK_ITEM_CATEGORY = {};
 // 12-08 套餐飲料一整類：原本的 combo_drink（$25飲品）＋後台「複製群組」複製出來的 combo_drink_…（例 $20飲品）；跟後端 menu.js isComboDrink、點餐頁同一條規則
 function isComboDrink_(gk) { return gk === 'combo_drink' || /^combo_drink_/.test(String(gk || '')); }
+// 12-26 (12h-27) 套餐專屬加購：A-Bao 原本兩組看代號；別的客戶 Excel 匯入的看後端帶的 upsell（性質⑨加購升級）。平板、點餐頁同一條規則
+function isUpsellGroup_(gk) { return gk === 'deluxe_upgrade' || gk === 'dine_set_addon' || !!(OPTION_GROUPS[gk] || {}).upsell; }
 function comboDrinkPrices_(gk, name) { const t = COMBO_DRINK_PRICES[gk || 'combo_drink']; return t ? t[name] : undefined; }
 
 function rebuildDrinkComboDerivedData_() {
@@ -5516,7 +5518,7 @@ function renderPosOptionGroup(container, gKey) {
     bread_addon: 1, noodle_addon: 1, dine_set_addon: 1, omelet_addon: 1, jam_bread_choice: 1,
     omelet_choice: 1, drink_topping: 1, small_drink: 1, deluxe_upgrade: 1
   };
-  const cols = OPTION_GROUP_COLUMNS[gKey] || 2;
+  const cols = OPTION_GROUP_COLUMNS[gKey] || (g.upsell ? 1 : 2);
   // minmax(0,1fr)而非單純1fr：避免nowrap選項的內容最小寬度把某欄擠得比平分寬度還大，導致整個grid溢出容器
   optWrap.style.cssText = cols === 1 ? 'display:block;' : `display:grid;grid-template-columns:repeat(${cols}, minmax(0, 1fr));gap:4px 10px;`;
   wrap.appendChild(optWrap);
@@ -5874,6 +5876,7 @@ function confirmAddToPosCart() {
   const comboExtraGroupsForConfirm = comboOnlyGroupsFor(currentPosModal.cat, currentPosModal.item.name);
   if (currentPosModal.item.price_set && comboExtraGroupsForConfirm.length && currentPosModal.basePrice === currentPosModal.item.price_set) {
     for (const gk of comboExtraGroupsForConfirm) {
+      if (isUpsellGroup_(gk)) continue;   // 12-26 (12h-27) 專屬加購可以不選
       if (!currentPosModal.groups[gk] || !currentPosModal.groups[gk].length) {
         alert('請選擇「' + OPTION_GROUPS[gk].label + '」');
         posFlagMissingGroup_(gk);
@@ -5905,17 +5908,16 @@ function confirmAddToPosCart() {
   // 2026-09-29 老闆定案出單配料順序(同線上點餐 comboOptionParts_)：餐點選項 → 飲料(冰塊甜度併進同一段) → 嚴選限定/豪華升級
   const posDrinkKey = currentPosModal.activeDrinkGroupKey;
   const posDrinkExtras = currentPosModal.comboDrinkExtraGroups || [];
-  const POS_EXCLUSIVE_GROUPS = ['deluxe_upgrade', 'dine_set_addon'];
   const posHas = gk => currentPosModal.groups[gk] && currentPosModal.groups[gk].length;
   const posPlain = gk => (isComboDrink_(gk) && currentPosModal.comboDrinkSize) ? currentPosModal.groups[gk][0] + ' ' + currentPosModal.comboDrinkSize.toUpperCase() : currentPosModal.groups[gk].join('/');
   const posKeys = Object.keys(currentPosModal.groups).filter(gk => posHas(gk) && gk !== posDrinkKey && !(posDrinkKey && posDrinkExtras.includes(gk)));
-  const optionParts = posKeys.filter(gk => !POS_EXCLUSIVE_GROUPS.includes(gk)).map(posPlain);
+  const optionParts = posKeys.filter(gk => !isUpsellGroup_(gk)).map(posPlain);
   if (posDrinkKey && posHas(posDrinkKey)) {
     const drink = currentPosModal.groups[posDrinkKey][0] + (isComboDrink_(posDrinkKey) && currentPosModal.comboDrinkSize ? ' ' + currentPosModal.comboDrinkSize.toUpperCase() : '');
     const ex = posDrinkExtras.filter(posHas).map(gk => currentPosModal.groups[gk].join('/'));
     optionParts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
-  optionParts.push(...posKeys.filter(gk => POS_EXCLUSIVE_GROUPS.includes(gk)).map(posPlain));
+  optionParts.push(...posKeys.filter(isUpsellGroup_).map(posPlain));
   const lineKey = currentPosModal.key + (currentPosModal.size || '') + '|' + optionParts.join(',') + '|' + note;
   const displayName = currentPosModal.item.name + (optionParts.length ? '（' + optionParts.join('、') + '）' : '');
 
