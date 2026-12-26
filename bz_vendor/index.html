@@ -182,17 +182,23 @@
       <div class="row"><div class="grow"><label for="n-oname">老闆姓名</label><input id="n-oname" maxlength="20"></div>
         <div class="grow"><label for="n-opin">4 碼 PIN</label><input id="n-opin" inputmode="numeric" maxlength="4" placeholder="不要 1111、1234"></div></div>
       <h3 style="font-size:15px;margin:16px 0 0">授權</h3>
+      <div class="row" style="margin:6px 0 0"><button type="button" class="grow" data-n-preset="pos">① 只收銀</button><button type="button" class="grow" data-n-preset="ord">② 收銀＋線上點餐</button></div>
+      <div class="note" style="margin:4px 0 6px">按一下照報價單的方案勾好，加購再自己勾</div>
       <div class="lic-pick" style="font-size:14px;line-height:2">
         <label style="display:inline;color:var(--ink)"><input type="checkbox" checked disabled style="width:auto"> POS（一定有）</label>：
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="pos" value="store_linepay" style="width:auto"> 門市 LINE Pay</label>
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="pos" value="cup_label" style="width:auto"> 飲料杯貼</label><br>
         <label style="display:inline;color:var(--ink)"><input type="checkbox" id="n-ord" checked style="width:auto"> 線上點餐</label>：
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="online_pay" style="width:auto"> 線上付款</label>
-        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="group_order" style="width:auto"> 揪團</label><br>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="group_order" style="width:auto"> 揪團＋兌換券互送</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="table_order" style="width:auto"> 桌邊掃碼</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="ord" value="care" style="width:auto"> 顧客關心包</label><br>
         品牌：
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="member" style="width:auto"> 會員</label>
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="promo" style="width:auto"> 優惠活動</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="member_plus" style="width:auto"> 進階會員</label>
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="n-add" data-m="brand" value="multistore" style="width:auto"> 多店</label>
+        <div class="note hide" id="n-plus-hint" style="margin:0;color:var(--amb)"></div>
       </div>
       <div class="row"><div class="grow"><label for="n-plan">方案名稱（選填）</label><input id="n-plan" maxlength="20" placeholder="例：標準"></div>
         <div class="grow"><label for="n-exp">到期日（空白＝不限）</label><input id="n-exp" type="date"></div></div>
@@ -241,7 +247,9 @@
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="pos" value="cup_label" style="width:auto"> 飲料杯貼</label><br>
         <label style="display:inline;color:var(--ink)"><input type="checkbox" id="a-ord" checked style="width:auto"> 線上點餐</label>：
         <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="ord" value="online_pay" style="width:auto"> 線上付款</label>
-        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="ord" value="group_order" style="width:auto"> 揪團</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="ord" value="group_order" style="width:auto"> 揪團＋兌換券互送</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="ord" value="table_order" style="width:auto"> 桌邊掃碼</label>
+        <label style="display:inline;color:var(--ink)"><input type="checkbox" class="a-add" data-m="ord" value="care" style="width:auto"> 顧客關心包</label>
       </div>
       <div class="row"><div class="grow"><label for="a-plan">方案名稱（選填）</label><input id="a-plan" maxlength="20" placeholder="例：標準"></div>
         <div class="grow"><label for="a-exp">到期日（空白＝不限）</label><input id="a-exp" type="date"></div></div>
@@ -419,7 +427,8 @@ $('b-outall').onclick = async () => {
 const N_IDS_ = ['n-name', 'n-brand', 'n-tid', 'n-turl', 'n-cname', 'n-cphone', 'n-sname', 'n-sid', 'n-surl', 'n-saddr', 'n-sphone', 'n-oname', 'n-opin', 'n-plan', 'n-exp'];
 $('b-new').onclick = () => {
   N_IDS_.forEach(id => { $(id).value = ''; });
-  document.querySelectorAll('.n-add').forEach(cb => { cb.checked = false; });
+  document.querySelectorAll('.n-add').forEach(cb => { cb.checked = false; cb.disabled = false; });
+  nPlusHint();
   $('n-ord').checked = true;
   $('n-form').classList.remove('hide'); $('n-done').classList.add('hide'); say('m-new', '');
   $('v-new').classList.remove('hide'); $('n-name').focus();
@@ -428,6 +437,18 @@ $('b-new').onclick = () => {
 $('n-tid').addEventListener('input', () => { const v = $('n-tid').value.trim().toLowerCase(); if (!$('n-turl').dataset.touched) $('n-turl').value = v; if (!$('n-sid').dataset.touched) $('n-sid').value = v ? v + '_01' : ''; });
 ['n-turl', 'n-sid'].forEach(id => $(id).addEventListener('input', () => { $(id).dataset.touched = $(id).value ? '1' : ''; }));
 $('n-ord').addEventListener('change', () => document.querySelectorAll('.n-add[data-m="ord"]').forEach(cb => { cb.disabled = !$('n-ord').checked; if (cb.disabled) cb.checked = false; }));
+// 12-25 (12h-36) 照報價單的兩個方案一次勾好（① 也有優惠活動，12-25 老闆定）；加購不動，自己勾
+const N_PRESET_ = { pos: { name: '① 只收銀', ord: false, on: ['store_linepay', 'cup_label', 'promo'] }, ord: { name: '② 收銀＋線上點餐', ord: true, on: ['store_linepay', 'cup_label', 'promo', 'online_pay', 'member'] } };
+const N_BASE_ = ['store_linepay', 'cup_label', 'promo', 'online_pay', 'member'];   // 方案裡的；其他（加購）按方案鈕不會動
+function nPlusHint() { plusHint($('n-plus-hint'), v => document.querySelector('.n-add[value="' + v + '"]').checked); }
+document.querySelectorAll('[data-n-preset]').forEach(b => { b.onclick = () => {
+  const s = N_PRESET_[b.getAttribute('data-n-preset')], plan = $('n-plan');
+  $('n-ord').checked = s.ord; $('n-ord').dispatchEvent(new Event('change'));
+  document.querySelectorAll('.n-add').forEach(cb => { if (N_BASE_.includes(cb.value)) cb.checked = s.on.includes(cb.value); });
+  if (!plan.value.trim() || Object.values(N_PRESET_).some(x => x.name === plan.value.trim())) plan.value = s.name;
+  nPlusHint();
+}; });
+document.querySelectorAll('.n-add').forEach(cb => cb.addEventListener('change', nPlusHint));
 $('b-new-cancel').onclick = () => $('v-new').classList.add('hide');
 $('b-new-close').onclick = () => { $('v-new').classList.add('hide'); $('n-done-text').textContent = ''; load(); };
 $('b-new-ok').onclick = async () => {
@@ -652,8 +673,15 @@ $('b-st-close').onclick = () => { $('v-st').classList.add('hide'); load(); };
 $('b-st-reload').onclick = () => stLoad();
 
 // ---------- 12-05 第 4 段：授權管理（品牌、各店 POS／線上點餐、整個客戶暫停） ----------
-const LIC_ADD_ = { pos: [['store_linepay', '門市 LINE Pay'], ['cup_label', '飲料杯貼']], ordering: [['online_pay', '線上付款'], ['group_order', '揪團']],
-  brand: [['member', '會員'], ['promo', '優惠活動'], ['multistore', '多店']] };
+const LIC_ADD_ = { pos: [['store_linepay', '門市 LINE Pay'], ['cup_label', '飲料杯貼']], ordering: [['online_pay', '線上付款'], ['group_order', '揪團＋兌換券互送'], ['table_order', '桌邊掃碼'], ['care', '顧客關心包']],
+  brand: [['member', '會員'], ['promo', '優惠活動'], ['member_plus', '進階會員'], ['multistore', '多店']] };   // 12-25 (12h-36) SQL 116 四項加購各自勾；名稱同報價單
+// 進階會員要跟會員一起、而且送多店管理（12-24 老闆定）→ 沒勾就提醒，不強迫
+function plusHint(el, on) {
+  const miss = [!on('member') && '會員', !on('multistore') && '多店'].filter(Boolean);
+  const show = on('member_plus') && miss.length > 0;
+  el.textContent = show ? '⚠ 有勾進階會員：請一起勾「' + miss.join('」「') + '」（進階會員要有會員才能用，而且送多店管理）' : '';
+  el.classList.toggle('hide', !show);
+}
 let licT = null, licBusy = false;
 function licOpen(tid) {
   licT = tenants.find(t => t.id === tid); if (!licT) return;
@@ -678,7 +706,7 @@ function licForm(key, module, storeId, row, title) {
   const hint = module === 'ordering' ? '<div class="note" style="margin:0">沒勾線上付款＝顧客到店付款（線上點餐照樣能用）</div>' : '';
   return '<div class="subbox" data-lic-box="' + k + '" data-m="' + module + '" data-s="' + esc(storeId || '') + '" data-had="' + (row ? '1' : '') + '">' + head +
     '<div class="lf-body"><div style="font-size:14px;line-height:2;margin-top:6px">選配：' + LIC_ADD_[module].map(([v, n]) =>
-      '<label style="display:inline;color:var(--ink)"><input type="checkbox" class="lf-add" value="' + v + '"' + (add.includes(v) ? ' checked' : '') + ' style="width:auto"> ' + n + '</label>').join('　') + '</div>' + hint +
+      '<label style="display:inline;color:var(--ink)"><input type="checkbox" class="lf-add" value="' + v + '"' + (add.includes(v) ? ' checked' : '') + ' style="width:auto"> ' + n + '</label>').join('　') + '</div>' + hint + (module === 'brand' ? '<div class="note hide lf-plus" style="margin:0;color:var(--amb)"></div>' : '') +
     '<div class="row"><div class="grow"><label>方案</label><input class="lf-plan" maxlength="20" value="' + esc(r.plan || '') + '"></div>' +
     '<div class="grow"><label>到期日（空白＝不限期）</label><input class="lf-exp" type="date" value="' + esc(r.expiresOn || '') + '"></div></div>' +
     '<div class="row st-acts" style="margin-top:6px">續約：<button data-lic-plus="6">＋6 個月</button><button data-lic-plus="12">＋12 個月</button><button data-lic-plus="24">＋24 個月</button><button data-lic-plus="0">清成不限期</button></div>' +
@@ -699,6 +727,8 @@ function licPaint(box) {
     st.className = 'badge lf-st' + (on && had ? ' ok' : had || on ? ' amb' : '');
   }
   box.querySelector('[data-lic-save]').classList.toggle('hide', !on && !had);
+  const ph = box.querySelector('.lf-plus');
+  if (ph) plusHint(ph, v => on && box.querySelector('.lf-add[value="' + v + '"]').checked);
 }
 function licRender() {
   const t = licT, direct = t.kind === 'direct';
@@ -764,7 +794,7 @@ $('lic-body').addEventListener('click', async e => {
     if (!/^\d{1,3}$/.test(gd) || Number(gd) > 365) return say('m-lic', '寬限天數要 0～365');
     const license = { plan: box.querySelector('.lf-plan').value.trim(), expiresOn: box.querySelector('.lf-exp').value, graceEnabled: box.querySelector('.lf-ge').checked,
       graceDays: Number(gd), suspended: box.querySelector('.lf-sus').checked, note: box.querySelector('.lf-note').value.trim(),
-      addons: [...box.querySelectorAll('.lf-add:checked')].map(x => x.value) };
+      addons: [...box.querySelectorAll('.lf-add:checked')].map(x => x.value), knownAddons: LIC_ADD_[module].map(x => x[0]) };   // knownAddons：這個畫面認得的；不認得的資料庫保留
     const stop = license.suspended ? '勾了暫停' : (license.expiresOn && license.expiresOn < todayStr() ? '到期日在今天以前' : '');
     if (!licConfirmDirect(stop)) return;
     licBusy = true; say('m-lic', '');
@@ -772,7 +802,7 @@ $('lic-body').addEventListener('click', async e => {
     return licAfter(d, '✅ 已儲存「' + label + '」授權' + (license.suspended ? '（暫停中）' : ''));
   }
 });
-$('lic-body').addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('lf-on')) licPaint(e.target.closest('[data-lic-box]')); });
+$('lic-body').addEventListener('change', e => { if (e.target.classList && (e.target.classList.contains('lf-on') || e.target.classList.contains('lf-add'))) licPaint(e.target.closest('[data-lic-box]')); });
 $('b-lic-close').onclick = () => { $('v-lic').classList.add('hide'); };
 
 // ---------- 改密碼 ----------
