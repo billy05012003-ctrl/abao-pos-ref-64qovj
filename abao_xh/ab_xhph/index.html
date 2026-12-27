@@ -5093,6 +5093,11 @@ function wizBuildUpgradeSteps_() {
   wizSyncX1Steps_();
 }
 function wizUpgrade_() {
+  // 12-26 (12h-41) 第一頁必選沒選就先停在這頁（跟「加入購物車」同一句提醒、同一個框），不要等走到確認頁才跳；一定要在切成套餐價之前檢查
+  for (const gk of currentModal.wiz.steps[0].gkeys) {
+    const g = OPTION_GROUPS[gk];
+    if (g && g.required && !(currentModal.groups[gk] || []).length) { alert('請選擇「' + g.label.replace('*必選', '') + '」'); flagMissingGroup_(gk); return; }
+  }
   const r = document.querySelector('#item-modal-size input[name="setform"][value="set"]');
   if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change')); }
   wizBuildUpgradeSteps_();
