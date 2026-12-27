@@ -120,6 +120,15 @@
   :is(#pos-item-modal-groups, #pos-drink-modal-body) label.pos-opt input, .pos-size-select label input { position:absolute; left:8px; top:50%; transform:translateY(-50%); width:20px; height:20px; margin:0; accent-color:var(--brand); }
   :is(#pos-item-modal-groups, #pos-drink-modal-body) label.pos-opt:has(input:checked), .pos-size-select label:has(input:checked) { border-color:var(--brand); background:#fff3ec; font-weight:700; }
   .pos-size-select { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 8px; }
+  /* 12-27 (37b) 套餐飲料的分類標籤：打勾放在角落、「已選」固定佔一行，點了版面不會跳 */
+  .pos-dk-picked { min-height:1.5em; line-height:1.5; margin:0 0 6px; font-size:0.86rem; color:var(--muted); }
+  .pos-dk-picked.on { color:var(--brand); font-weight:700; }
+  .pos-dk-tabs { display:grid; grid-template-columns:repeat(auto-fill, minmax(72px, 1fr)); gap:6px; margin-bottom:8px; }
+  .pos-dk-tab { position:relative; min-height:44px; padding:4px; border:1px solid var(--border); border-radius:8px; background:#fff; color:#333; font-size:0.82rem; line-height:1.25; cursor:pointer; }
+  .pos-dk-tab.active { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  .pos-dk-tab.has { border-color:var(--brand); }
+  .pos-dk-tab.has::after { content:'✓'; position:absolute; top:1px; right:4px; font-size:0.7rem; font-weight:700; color:var(--brand); }
+  .pos-dk-tab.has.active::after { color:#fff; }
   .pos-grid-card.quick-added { animation: posQuickAdd 0.5s ease; }
   @keyframes posQuickAdd { 0% { background:#ffe0cc; } 100% { background:#fff; } }
   .pos-empty-cart { color:var(--muted); text-align:center; padding:20px 0; }
@@ -934,7 +943,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.65.0","b":129};
+const POS_VERSION_ = {"v":"1.66.0","b":130};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3759,7 +3768,7 @@ function posPairMoreMsg_(type) { return `「${type}」一張要配 ${Number(VOUC
 // 按了灰色按鈕：除了「先點什麼」，再說明兩份要一樣到什麼程度、限哪些選項
 function posPairWhy_(type) {
   const b = VOUCHER_BEHAVIOR[type] || {}, out = [];
-  if (posPairStrict_(b)) out.push('兩份的冰塊、甜度、加料、大小都要相同（套餐附的飲料也要一樣）。');
+  if (posPairStrict_(b)) out.push('兩份的冰塊、甜度、加料、大小都要相同（' + (b.targetCat === POS_ALL_DRINKS_ ? '套餐附的飲料不算' : '套餐附的飲料也要一樣') + '）。');   // 12-27 (36f-2)
   if ((b.effect === 'addOne' || posPairNeed_(b)) && !b.requireItem && !b.requireCat && b.reqOpts && b.reqOpts.length) out.push('只限有選「' + b.reqOpts.join('／') + '」的。');
   return out.length ? '\n\n' + out.join('\n') : '';
 }
@@ -4792,7 +4801,8 @@ function renderPosMenu() {
   manageBtn.textContent = '⚙ 上下架管理';
   manageBtn.onclick = openPosLocalItemStatusManager;
   // 12-09 老闆（SQL 86）：後台有勾「單品」的分類＝左邊改成「單品」「飲品」兩個大標籤＋其他分類照舊；
-  //   上下架管理、優惠券凍結在左邊最上面（往下捲不會被捲走）。沒勾任何單品＝版面照舊
+  //   上下架管理、優惠券凍結在左邊最上面（往下捲不會被捲走）。
+  //   12-27 (37a)：只勾「飲料」也出現「飲品」；兩種都沒勾、或整份菜單都是飲料＝版面照舊
   const grouped = posGroupedLayout_();
   let topBox = catCol;
   if (grouped) {
@@ -5251,8 +5261,12 @@ function updateMobileCartBar() {
   document.getElementById('pos-mobile-cart-total').textContent = '$' + total;
 }
 
-// 12-09 SQL 86：分類屬於哪個大標籤（'single'／'drink'／null）；只有後台勾了單品才分組（沒勾＝版面照舊，飲料也照舊一類一格）
-function posGroupedLayout_() { return POS_SINGLE_CATS_.some(c => Object.prototype.hasOwnProperty.call(CATALOG, c)); }
+// 12-09 SQL 86：分類屬於哪個大標籤（'single'／'drink'／null）；後台勾了單品、或勾了飲料而且還有別的分類，才分組
+// 12-27 (37a)：原本一個單品都沒勾時，連「飲品」都不出現（Excel 匯入的新客戶會這樣）；整份都是飲料就不收，不然左邊只剩一格
+function posGroupedLayout_() {
+  const cats = Object.keys(CATALOG);
+  return cats.some(c => POS_SINGLE_CATS_.includes(c)) || (cats.some(c => POS_DRINK_CATS_.includes(c)) && cats.some(c => !POS_DRINK_CATS_.includes(c)));
+}
 function posCatGroupOf_(cat) {
   if (!posGroupedLayout_()) return null;
   if (POS_DRINK_CATS_.includes(cat)) return 'drink';
@@ -5650,6 +5664,49 @@ function renderPosOptionGroup(container, gKey) {
     inputs.forEach(i => i.addEventListener('change', wrap._applyMax));
     wrap._applyMax();
   }
+  if (isComboDrink_(gKey) && visibleOptions.length > 12) posDrinkTabs_(wrap, optWrap, gKey);
+}
+// 12-27 (37b) 套餐飲料 55 種要一直滑：上面加分類標籤（名稱、順序跟左邊「飲品」一樣），點了只列那一類；預設「全部」＝跟以前一樣。
+//   選項全部照樣產生、只是藏起來，算價、送單不變；分不出兩類以上就不加標籤
+function posDrinkTabs_(wrap, optWrap, gKey) {
+  const ALL = '全部', OTHER = '其他';
+  const rows = [...optWrap.children].map(label => { const inp = label.querySelector('input'); return { label, inp, cat: DRINK_ITEM_CATEGORY[inp.value] || OTHER }; });
+  const cats = Object.keys(CATALOG_ALL_ || {}).filter(c => rows.some(r => r.cat === c));
+  if (cats.length < 2) return;
+  if (rows.some(r => r.cat === OTHER)) cats.push(OTHER);   // 對不到分類的飲料也找得到
+  const picked = document.createElement('div'); picked.className = 'pos-dk-picked';
+  const bar = document.createElement('div'); bar.className = 'pos-dk-tabs';
+  let cur = ALL, last = null;
+  const tabs = [ALL, ...cats].map(c => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'pos-dk-tab'; t.innerHTML = shortCatName(c).split(' ').map(x => /[&<>"']/.test(x) ? escapeHtml_(x) : chunkNameForWrap(x)).join(' ');   // 兩個字一組換行，不會斷出單一個字
+    t.onclick = () => { cur = c; paint(); };
+    bar.appendChild(t);
+    return { c, t };
+  });
+  const paint = () => {
+    const name = ((currentPosModal && currentPosModal.groups[gKey]) || [])[0] || '';
+    const hit = rows.find(r => r.inp.value === name);
+    picked.textContent = name ? '已選：' + name : '還沒選';
+    picked.classList.toggle('on', !!name);
+    tabs.forEach(({ c, t }) => { t.classList.toggle('active', c === cur); t.classList.toggle('has', !!hit && hit.cat === c); });
+    // 選項樣式寫死 display:block !important，要一樣用 important 才藏得起來
+    rows.forEach(r => { if (cur === ALL || r.cat === cur) r.label.style.removeProperty('display'); else r.label.style.setProperty('display', 'none', 'important'); });
+  };
+  // 每次算價都會叫（選、取消、小視窗取消、變更訂單、飲品升級）：看實際存的那一杯，換了才跳到它那一類
+  wrap._drinkSync = () => {
+    const name = ((currentPosModal && currentPosModal.groups[gKey]) || [])[0] || '';
+    if (name !== last) {
+      last = name;
+      const hit = rows.find(r => r.inp.value === name);
+      if (hit) { cur = hit.cat; hit.inp.checked = true; }   // 小視窗裡升級換了飲料，圓點也跟著換
+    }
+    paint();
+  };
+  wrap.dataset.drinkTabs = '1';
+  wrap.insertBefore(picked, optWrap);
+  wrap.insertBefore(bar, optWrap);
+  paint();
 }
 
 function refreshPosDrinkToppingIfPresent() {
@@ -5863,6 +5920,7 @@ function calcPosModalUnitPrice() {
 
 function updatePosItemModalTotal() {
   document.querySelectorAll('[data-max-select]').forEach(w => { if (w._applyMax) w._applyMax(); });   // 12-01 程式改勾選（購物車變更還原）後也重算「選滿變灰」
+  document.querySelectorAll('[data-drink-tabs]').forEach(w => { if (w._drinkSync) w._drinkSync(); });   // 12-27 (37b)
   if (!currentPosModal) return;
   const unit = calcPosModalUnitPrice();
   document.getElementById('pos-item-modal-total').textContent = '$' + (unit * currentPosModal.qty);
