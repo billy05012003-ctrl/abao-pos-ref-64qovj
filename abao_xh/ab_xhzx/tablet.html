@@ -156,6 +156,11 @@
     .pos-col-cart, .pos-col-detail, .pos-col-items, .pos-col-categories { padding-bottom:70px; }
   }
   #member-info { margin-top:10px; font-size:0.88rem; }
+  /* 12-28 (37d) 清除會員：有會員資料才出現；結帳完成的畫面不出現（那張單已經成立） */
+  .pos-mem-head { display:flex; align-items:center; justify-content:space-between; min-height:40px; margin-bottom:8px; }
+  #member-clear-btn { display:none; min-height:40px; padding:6px 12px; border:1px solid #e0b4ac; border-radius:8px; background:#fff; color:#c0392b; font-size:0.85rem; font-weight:600; cursor:pointer; }
+  .pos-col-cart:has(#member-info:not(:empty)) #member-clear-btn { display:inline-block; }
+  body:has(#pos-confirm-panel[style*="block"]) #member-clear-btn { display:none !important; }
   #member-info .member-card { background:#fff8f2; border:1px solid #ffd699; border-radius:8px; padding:10px; }
   #member-info input { padding:6px 8px; border:1px solid #ddd; border-radius:6px; font-size:0.85rem; margin-right:6px; }
   .status-banner { padding:10px 16px; font-size:0.9rem; font-weight:600; text-align:center; }
@@ -424,7 +429,7 @@
   </div>
   <div class="pos-col pos-col-cart">
     <button type="button" class="pos-back-btn" onclick="setPosStep('items')">← 返回點餐</button>
-    <div class="pos-col-title">會員</div>
+    <div class="pos-mem-head"><div class="pos-col-title">會員</div><button type="button" id="member-clear-btn" onclick="posClearMember_()">✕ 清除會員</button></div>
     <div id="member-phone-wrap" style="position:relative;">
     <div class="row">
       <input type="tel" id="member-phone-input" placeholder="顧客電話，或掃會員 QR" maxlength="10" inputmode="none" readonly autocomplete="off" style="flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:0.85rem;background:#fff;" onfocus="posAutoNewOrder_(); posNumpadShow_()" onclick="posNumpadShow_()" onkeydown="posPhoneKey_(event)" oninput="onMemberPhoneInput_()">
@@ -941,7 +946,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.66.0","b":130};
+const POS_VERSION_ = {"v":"1.68.0","b":133};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3097,6 +3102,11 @@ function posPhoneKey_(e) {
 }
 function posNumpadKey_(k) {
   const inp = document.getElementById('member-phone-input');
+  if ((k === 'clear' || k === 'back') && posMemberOn_()) {   // 12-28 (37d)：已經選了會員＝真的清掉，不是只清畫面
+    const v = inp.value;
+    if (posClearMember_()) inp.value = k === 'back' ? v.slice(0, -1) : '';
+    inp.focus(); return;
+  }
   if (k === 'clear') inp.value = '';
   else if (k === 'back') inp.value = inp.value.slice(0, -1);
   else if (inp.value.length < 10) inp.value += k;
@@ -3111,37 +3121,96 @@ document.addEventListener('pointerdown', e => {
   if (pad && pad.style.display !== 'none' && !e.target.closest('#member-phone-wrap')) posNumpadHide_(false);
 }, true);
 
+// 12-28 (37d) 清除／更換會員（老闆：打錯只能重新整理；數字鍵「清除」以前只清畫面，結帳還是記給原本那位）
+//   換人或清除＝前一位的會員、券、聯絡電話一起拿掉，餐點和門市活動留著；晚回來的查詢結果不採用（memberSeq_）
+let memberSeq_ = 0, memberLooking_ = false, posMemberBusy_ = 0;   // 查詢序號／查詢還沒回來／換點數、送券處理中
+function posMemberOn_() { return !!(selectedMember || posContactPhone_ || memberLooking_); }
+// 現在能不能換人：送出中、換點數中不行；剛才結帳送出失敗的單可能其實有成立，先請夥伴查
+function posMemberGate_() {
+  const b = document.getElementById('pos-submit-order-btn');
+  if (posMemberBusy_ > 0 || (b && b.disabled)) { posToast_('正在處理，等一下再換會員'); return false; }
+  if (posFail_.key && posCheckoutKey_ && posFail_.key === posCheckoutKey_.key
+    && !confirm('剛才結帳送出失敗，這張單有可能其實已經成立。\n\n請先看「今日訂單」有沒有這張單，沒有才換會員，不然會變成兩張單。\n\n確定要換會員嗎？')) return false;
+  return true;
+}
+// 拿掉目前的會員；回傳被拿掉的券（給提醒用）。不重畫，叫的人自己畫
+function posMemberDrop_() {
+  const lost = appliedVouchers.map(v => v.type);
+  memberSeq_++; memberLooking_ = false;
+  selectedMember = null; posContactPhone_ = ''; memberVouchers = [];
+  appliedVouchers = []; posVoucherStaff_ = null; pendingVoucherForItemPick = null; memberPanelOpen_ = false;
+  return lost;
+}
+// 換完人重算金額；拿掉的東西合併成一個提醒，不要連跳好幾個
+function posMemberSettle_(lost) {
+  lost = (lost || []).slice();
+  if (!selectedMember) {
+    const only = directDiscounts.filter(d => posMemberOnlyToday_(d.type));
+    if (only.length) { directDiscounts = directDiscounts.filter(d => !posMemberOnlyToday_(d.type)); lost.push(...only.map(d => d.type)); }
+    if (ggPick_) { lost.push('贈品 ' + ggPick_.name); ggPick_ = null; }
+  }
+  renderPosCart();
+  try { refreshPosCheckoutInfo_(); } catch (e) {}
+  if (lost.length) setTimeout(() => alert('會員換了，已拿掉「' + [...new Set(lost)].join('、') + '」，總金額已重算。\n\n訂單上的餐點不會自動刪，如果有因為優惠多加的，請自己刪掉。'), 0);
+}
+function posClearMember_() {
+  if (posConfirmShown_()) { posAutoNewOrder_(); return true; }
+  if (!posMemberGate_()) return false;
+  const lose = [...appliedVouchers.map(v => v.type), ...directDiscounts.filter(d => posMemberOnlyToday_(d.type)).map(d => d.type), ...(ggPick_ ? ['贈品 ' + ggPick_.name] : [])];
+  if (lose.length && !confirm('要清除會員嗎？\n\n餐點會留著；「' + [...new Set(lose)].join('、') + '」會拿掉，總金額重算。')) return false;
+  posMemberDrop_();
+  document.getElementById('member-phone-input').value = '';
+  document.getElementById('member-info').innerHTML = '';
+  directDiscounts = directDiscounts.filter(d => !posMemberOnlyToday_(d.type)); ggPick_ = null;   // 上面問過了，不再跳提醒
+  posMemberSettle_([]);
+  posToast_('已清除會員，餐點還在');
+  return true;
+}
+
 function lookupMember() {
   posNumpadHide_(true);   // 11-16 (2o) 開始查詢就收起大數字鍵
   const phone = document.getElementById('member-phone-input').value.trim();
   if (!phone) return;
+  // 12-28 (37d)：換另一支電話＝先拿掉前一位（查詢失敗也不會記給前一位）；同一支重查＝留著已套用的券
+  const cur = selectedMember ? String(selectedMember.phone || '') : posContactPhone_;
+  let lost = [];
+  if (posMemberOn_() && phone !== cur) {
+    if (!posMemberGate_()) { document.getElementById('member-phone-input').value = cur; return; }
+    lost = posMemberDrop_();
+  }
+  const seq = ++memberSeq_;
+  memberLooking_ = false;
   if (!isValidPhone_(phone)) {
     // 11-29 (9m) 市話：不查會員，記成這張單的聯絡電話（沒打區碼自動補門市區碼）
     const cp = custPhone_(phone);
     if (!cp || cp.mobile) {
       document.getElementById('member-info').innerHTML = '<div style="color:#a30000;font-size:0.85rem;">電話格式不正確：手機 09 開頭 10 碼；市話可以只打號碼（自動補區碼 ' + storeAreaCode_() + '）</div>';
+      posMemberSettle_(lost);
       return;
     }
-    selectedMember = null; posContactPhone_ = cp.digits; renderPosCart();
+    selectedMember = null; posContactPhone_ = cp.digits; posMemberSettle_(lost);
     document.getElementById('member-info').innerHTML = `<div class="member-card">📞 已記下聯絡電話 <b>${escapeHtml_(cp.display)}</b><br><span style="font-size:0.8rem;color:var(--muted);">市話不查會員；售後服務會用這支電話</span></div>`;
     try { refreshPosCheckoutInfo_(); } catch (e) {}
     return;
   }
   posContactPhone_ = '';
-  if (posOffline_()) { offlineMember_(phone); return; }   // 10-13 離線收銀：記下電話就好
+  if (posOffline_()) { offlineMember_(phone); posMemberSettle_(lost); return; }   // 10-13 離線收銀：記下電話就好
   const el = document.getElementById('member-info');
   el.textContent = '查詢中...';
+  memberLooking_ = true;
   apiGet({ action: 'getMember', phone: phone }).then(data => {
+    if (seq !== memberSeq_) return;   // 12-28 (37d) 查的時候又換人／清掉了
+    memberLooking_ = false;
     if (data.status === 'not_found') { posContactPhone_ = phone; try { refreshPosCheckoutInfo_(); } catch (e) {} }   // 11-29 (9m) 不是會員的手機也記成聯絡電話
     if (data.status === 'ok') {
       selectedMember = data.member;
       memberPanelOpen_ = false;
       el.innerHTML = `<div class="member-card"><strong>${escapeHtml_(data.member.name)}</strong>（${escapeHtml_(data.member.tier)}）<br>當期消費 $${escapeHtml_(data.member.periodSpend)}　累計點數 ${escapeHtml_(data.member.points)}${Number(data.member.points) < 0 ? '<span style="color:#c0392b;font-size:0.85em;">（退款扣回，之後消費先補回）</span>' : ''}</div><div id="member-voucher-panel"></div>`;   // 11-20 R5 資安：會員姓名是顧客自己填的，一定要跳脫
       loadMemberVouchers();
-      renderPosCart(); // 會員等級權益依等級自動套用
+      posMemberSettle_(lost); // 會員等級權益依等級自動套用
     } else if (data.status === 'not_found' && LINE_MEMBER_REGISTER && lineRegisterUrl_()) {   // 11-16 (15c)：這間店沒填 LIFF 就退回門市直接建會員
       selectedMember = null;
-      renderPosCart();
+      posMemberSettle_(lost);
       el.innerHTML = `
         <div>查無此會員。請顧客用手機掃下面的 QR，用 <b>LINE</b> 註冊會員（免費），註冊好再重新查詢。</div>
         <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">📞 這支手機已先記成這張單的聯絡電話（售後服務用）</div>
@@ -3149,7 +3218,7 @@ function lookupMember() {
       showLineRegisterQr_();
     } else if (data.status === 'not_found') {
       selectedMember = null;
-      renderPosCart();
+      posMemberSettle_(lost);
       el.innerHTML = `
         <div>查無此會員，是否建立新會員？</div>
         <div class="row" style="margin-top:6px;">
@@ -3160,11 +3229,15 @@ function lookupMember() {
     } else {
       selectedMember = null;
       el.textContent = data.message || '查詢失敗';
-      renderPosCart();   // 第四波 4-1：沒有會員了，會員限定的活動優惠要拿掉
+      posMemberSettle_([...lost, ...posMemberDrop_()]);   // 第四波 4-1：沒有會員了，會員限定的活動優惠要拿掉
     }
   }).catch(() => {
+    if (seq !== memberSeq_) return;
+    memberLooking_ = false;
+    lost = [...lost, ...posMemberDrop_()];   // 12-28 (37d) 沒查到就不能留著前一位
     if (posOffline_()) offlineMember_(phone);
-    else el.textContent = '查詢失敗（網路不穩），請再按一次查詢';
+    else el.textContent = '查詢失敗（網路不穩），請再按一次查詢。現在沒有選會員';
+    posMemberSettle_(lost);
   });
 }
 
@@ -3213,7 +3286,9 @@ function registerMemberSubmit_(phone, name, birthday, staffName, staffPin) {
 // ---------------------------------------------------------------
 function loadMemberVouchers() {
   if (!selectedMember) return;
-  apiGet({ action: 'getMemberVouchers', phone: selectedMember.phone }).then(data => {
+  const who = selectedMember.phone;
+  apiGet({ action: 'getMemberVouchers', phone: who }).then(data => {
+    if (!selectedMember || selectedMember.phone !== who) return;   // 12-28 (37d) 已經換人
     memberVouchers = (data.status === 'ok') ? data.vouchers : [];
     renderMemberVoucherPanel();
   });
@@ -3394,6 +3469,7 @@ function grantVoucherToMember(btn, type) {
   if (!confirm(`確定要贈送「${type}」給${selectedMember.name}嗎？這是店家成本，不會扣會員點數。`)) return;
   withPosPerm_('grantVoucher', '贈送兌換券', (staffName, staffPin) => {
     btn.disabled = true;
+    posMemberBusy_++;   // 12-28 (37d) 處理中不能換會員
     apiPost({ action: 'grantVoucher', phone: selectedMember.phone, type: type, staffName, staffPin, storeId: STORE_ID }).then(data => {
       if (data.status !== 'ok') { alert(data.message || '贈送失敗'); return; }
       alert(`已贈送「${type}」給${selectedMember.name}`);
@@ -3401,6 +3477,7 @@ function grantVoucherToMember(btn, type) {
     }).catch(() => {
       alert('網路異常，贈送失敗，請重試');
     }).finally(() => {
+      posMemberBusy_--;
       btn.disabled = false;
     });
   });
@@ -3414,6 +3491,7 @@ function redeemPointsForVoucher(btn, voucherType) {
 function redeemPointsSubmit_(btn, voucherType, staffName, staffPin) {
   btn.disabled = true;
   const shownPoints = ((POINT_REDEMPTION_CATALOG || []).find(g => g.voucherType === voucherType) || {}).points;   // 12-21 (31b) 帶畫面看到的點數，老闆剛改過會擋、請重新整理
+  posMemberBusy_++;   // 12-28 (37d) 處理中不能換會員（不然回來會誤報失敗，再按會重複扣點）
   apiPost({ action: 'redeemPoints', phone: selectedMember.phone, voucherType: voucherType, points: shownPoints, staffName, staffPin }).then(data => {
     if (data.status !== 'ok') { alert(data.message || '兌換失敗'); return; }
     selectedMember.points = data.remainingPoints;
@@ -3422,6 +3500,7 @@ function redeemPointsSubmit_(btn, voucherType, staffName, staffPin) {
   }).catch(() => {
     alert('網路異常，兌換失敗，請重試');
   }).finally(() => {
+    posMemberBusy_--;
     btn.disabled = false;
   });
 }
@@ -6250,6 +6329,7 @@ function closePosCartAll() {
   document.getElementById('member-info').innerHTML = '';
   selectedMember = null;
   posContactPhone_ = '';   // 11-29 (9m)
+  memberSeq_++; memberLooking_ = false;   // 12-28 (37d) 上一張單的查詢晚回來不能算到新單
   document.getElementById('pos-confirm-panel').style.display = 'none';
   document.getElementById('pos-offline-reprint-btn').style.display = 'none';
   document.getElementById('pos-checkout-btn').style.display = 'block';
@@ -6458,6 +6538,7 @@ function submitPosOrder() {
   }
   const btn = document.getElementById('pos-submit-order-btn');
   if (btn.disabled) return;
+  if (memberLooking_) { alert('會員還在查詢，等一下再按「確認結帳」；不要會員請按「✕ 清除會員」'); return; }   // 12-28 (37d)
   if (posRegRemind_()) return;   // 11-17 (2q) 今天還沒開帳：提醒不擋
   const einvErr = posEinvCheck_();   // 11-20 (3e) 發票：載具／統編／捐贈碼格式
   if (einvErr) { alert(einvErr); document.getElementById('pos-einv-value').focus(); return; }
