@@ -1287,10 +1287,17 @@ const STORE_MODE_ = (function () {
 })();
 var STORE_ORDER_CFG_ = null;   // 後端 storeScheduleSettings 的 storeOrder（沒帶＝這間店沒開門市點餐）
 var soDine_ = '', soPagerNo_ = null, soPagerSkip_ = false, soPagerFree_ = null, soDupChoice_ = null;
+// 12-28 (37e) 還沒開放的門市（部署門市清單.json 的 soon）：從 LINE 選單進來先選店，這幾間灰色不能點。空的＝這個客戶沒有預告，全部照舊
+const SOON_STORES_ = [{"storeId":"ab_xhzx","name":"溪湖忠孝店","text":"即將開放線上點餐"},{"storeId":"ab_xhph","name":"溪湖平和店","text":"即將開放線上點餐"},{"storeId":"ab_ptzs","name":"埤頭彰水店","text":"即將開放線上點餐"}];   // @@部署寫入預告門市@@
+const RM_JOIN_KEY_ = 'abao_rm_join' + TENANT_SFX_;
+let rmJoining_ = false;   // 選店畫面按「只要加入會員」：註冊好再回來選店，這段時間不算選了這間
+try { const t = Number(sessionStorage.getItem(RM_JOIN_KEY_) || 0); rmJoining_ = SOON_STORES_.length > 0 && t > 0 && Date.now() - t < 3600000; } catch (e) {}
+// 以前只有一間店，從選單進來會自動記成這間，不是顧客自己選的 → 清掉一次，重新問
+try { if (SOON_STORES_.length && !localStorage.getItem('abao_last_reset_1228' + TENANT_SFX_)) { localStorage.removeItem(LAST_STORE_KEY_); localStorage.setItem('abao_last_reset_1228' + TENANT_SFX_, '1'); } } catch (e) {}
 let PREV_LAST_STORE_ = '';
 try { PREV_LAST_STORE_ = localStorage.getItem(LAST_STORE_KEY_) || ''; } catch (e) {}
 function rememberStore_() { try { if (STORE_ID && (STORE_ID_FIXED_ || /\/abao_xh\/[A-Za-z0-9_]+\//.test(location.pathname))) localStorage.setItem(LAST_STORE_KEY_, STORE_ID); } catch (e) {} }
-if (!FROM_RICHMENU_ && !STORE_MODE_) rememberStore_();   // 12-23 (35b) 門市點餐不記「上次選的店」（人剛好在那間，不代表下次在家也要點那間）
+if (!FROM_RICHMENU_ && !STORE_MODE_ && !rmJoining_) rememberStore_();   // 12-23 (35b) 門市點餐不記「上次選的店」（人剛好在那間，不代表下次在家也要點那間）
 //   // 從圖文選單來的等 richMenuRoute_ 決定留不留下再記
 var ONLINE_STORES_ = (function () { try { const c = JSON.parse(localStorage.getItem(STORE_LIST_KEY_) || 'null'); return c && Array.isArray(c.stores) ? c.stores : null; } catch (e) { return null; } })();
 function storeShortName_(id) { const s = (ONLINE_STORES_ || []).find(x => x.storeId === id); return s ? (s.shortName || s.displayName) : '其他門市'; }
@@ -1307,7 +1314,11 @@ function loadOnlineStores_() {
     if (typeof myOrdersData_ !== 'undefined' && myOrdersData_ && typeof renderMyOrdersPane_ === 'function') renderMyOrdersPane_();
   }).catch(() => {});
 }
-async function richMenuRoute_() {
+async function richMenuRoute_(asked) {
+  if (SOON_STORES_.length && FROM_RICHMENU_ && !STORE_MODE_ && !asked) {   // 12-28 (37e)
+    if (rmJoining_ || RM_PARAMS_.get('tab') === 'mine') return;   // 看我的訂單不算選店
+    if (PREV_LAST_STORE_ !== STORE_ID) { rmPickOpen_(''); return; }
+  }
   if (!FROM_RICHMENU_ || STORE_MODE_) return;   // 12-23 (35b) 門市點餐自己問人在哪間店，不自動換到上次選的店
   let list = ONLINE_STORES_;
   if (!list || !list.length) {   // 手機沒存過清單：問一次（最多等 3 秒，問不到就留在這間）
@@ -1322,6 +1333,61 @@ async function richMenuRoute_() {
   if (last && last.storeId === STORE_ID) { rememberStore_(); return; }
   if (last && last.liffId) { location.replace('https://liff.line.me/' + encodeURIComponent(last.liffId)); return; }
   location.replace('../stores.html?go=order&change=1');   // 兩間以上、還沒選過：先選
+}
+// 12-28 (37e) 蓋在點餐頁上的選店畫面（樣式跟門市點餐的 soPickOpen_ 共用；不跳頁＝不用重新登入、LINE 不會多一層）
+function rmPickOpen_(note) {
+  let el = document.getElementById('so-pick');
+  if (!el) { el = document.createElement('div'); el.id = 'so-pick'; document.body.appendChild(el); }
+  const seq = rmPickOpen_.n = (rmPickOpen_.n || 0) + 1;
+  const show = h => { el.innerHTML = '<div class="sp-in"><h2>要在哪一間店取餐？</h2>' + (note ? '<div class="sp-tip" style="color:#1e7e34;font-weight:700;">' + escapeHtml_(note) + '</div>' : '') + h + '</div>'; el.style.display = 'block'; };
+  const join = '<button type="button" id="rm-join" class="btn-secondary" style="margin-top:4px;" onclick="rmJoin_()">先加入會員就好（免費）</button>';
+  show('<div class="sp-tip">讀取門市中…</div>');
+  // 一定重新問後端：手機存的舊清單可能還沒有剛開放的店；讀不到也不能寫「即將開放」
+  Promise.race([apiGet_({ action: 'onlineStores' }), new Promise(r => setTimeout(() => r(null), 6000))]).catch(() => null).then(d => {
+    if (seq !== rmPickOpen_.n) return;
+    const list = d && d.status === 'ok' && Array.isArray(d.stores) ? d.stores : [];
+    if (!list.some(s => s.storeId === STORE_ID)) {
+      show('<div class="sp-tip">讀不到門市，可能是網路不穩。</div><button type="button" class="btn-primary" style="margin:0 0 6px;" onclick="rmPickOpen_(\'\')">再試一次</button><button type="button" class="sp-link" onclick="rmPicked_()">直接進' + escapeHtml_(soStoreName_()) + '點餐</button>');
+      return;
+    }
+    ONLINE_STORES_ = list;
+    try { localStorage.setItem(STORE_LIST_KEY_, JSON.stringify({ at: Date.now(), stores: list })); } catch (e) {}
+    refreshStoreSwitch_();
+    if (list.length >= 2) {   // 已經有別間開放：走原本的路（記得就直接進，沒記得去選門市頁）
+      if (FROM_RICHMENU_) richMenuRoute_(true); else location.replace('../stores.html?go=order&change=1');
+      return;
+    }
+    const me = list[0], soon = SOON_STORES_.filter(x => !list.some(s => s.storeId === x.storeId));
+    if (!soon.length) { rmPicked_(); return; }
+    show('<button type="button" class="sp-st" onclick="rmPicked_()"><b>' + escapeHtml_(me.shortName || me.displayName) + '</b><span>' + escapeHtml_(me.address || '') + '</span></button>'
+      + soon.map(s => '<button type="button" class="sp-st" disabled><b>' + escapeHtml_(s.name) + '</b><span>' + escapeHtml_(s.text) + '</span></button>').join('')
+      + '<div class="sp-tip">灰色的門市還不能線上點餐，請直接到店裡點餐</div>' + join);
+  });
+}
+function rmPicked_() {   // 顧客自己選了這間：記住，下次不再問
+  rmPickOpen_.n = (rmPickOpen_.n || 0) + 1; rmJoining_ = false;
+  try { sessionStorage.removeItem(RM_JOIN_KEY_); } catch (e) {}
+  rememberStore_(); PREV_LAST_STORE_ = STORE_ID;
+  try { const u = new URL(location.href); if (!u.searchParams.has('liff.state') && u.searchParams.has('rm')) { u.searchParams.delete('rm'); navReplaceUrl_(u.toString()); } } catch (e) {}
+  const el = document.getElementById('so-pick'); if (el) el.style.display = 'none';
+}
+function rmJoin_() {
+  if (lineSession_ && !lineRegPending_ && document.getElementById('cust-phone').value) { rmPickOpen_('✅ 您已經是會員了'); return; }
+  if (lineDown_) { alert(lineNotReadyText_()); return; }
+  rmJoining_ = true;
+  try { sessionStorage.setItem(RM_JOIN_KEY_, String(Date.now())); } catch (e) {}
+  const el = document.getElementById('so-pick'); if (el) el.style.display = 'none';
+  if (lineRegPending_) openLineRegister_();
+  else if (lineInited_ && window.liff && !liff.isLoggedIn()) lineLoginRedirect_('member');
+  // 還在登入中：登入好會自己跳出註冊視窗
+}
+function rmJoinDone_(ok) {   // 註冊好、或按「稍後再說」→ 回選店畫面
+  if (!rmJoining_) return;
+  rmJoining_ = false;
+  try { sessionStorage.removeItem(RM_JOIN_KEY_); } catch (e) {}
+  const wel = document.getElementById('welcome-overlay');
+  const go = () => { if (wel && wel.classList.contains('open')) setTimeout(go, 300); else rmPickOpen_(ok ? '✅ 已經是會員了' : ''); };   // 剛註冊：先看完「歡迎」拿到哪些券
+  setTimeout(go, 50);
 }
 function switchStore_() { location.href = '../stores.html?go=' + (typeof homeTab_ !== 'undefined' && homeTab_ === 'mine' ? 'mine' : 'order') + '&change=1'; }
 const STORE_PROFILE_KEY_ = 'abao_store_profile_' + STORE_ID;
@@ -1585,6 +1651,7 @@ async function initLineLogin_() {
     // 10-16 老闆：先點餐、結帳才登入——不再一打開就自動跳 LINE 登入(原本第一次整頁跳走、2 分鐘內再開只顯示登入列，
     // 顧客看到的畫面不一致)。想先登入的按上方登入列；沒登入按「前往付款」才帶去登入，跳走前先存好購物車(saveLoginResume_)
     renderLineLoginButton_();
+    rmJoinDone_(false);   // 12-28 (37e) 從「只要加入會員」去登入、沒登入就回來
     return;
   }
   try { localStorage.removeItem('abao_line_autologin'); } catch (e) {}
@@ -1700,6 +1767,7 @@ function applyLineMember_(member) {
   setTimeout(mailRender_, 0);   // 12-24 (35a-4) 購物車開著時才登入好的
   loadCheckoutVouchers();
   if (GIFT_TOKEN_FROM_URL) openGiftClaim_();
+  rmJoinDone_(true);   // 12-28 (37e)
 }
 // 11-09 老闆選方式一「登入就彈窗」：LINE 登入回來還不是會員 → 馬上跳小視窗(reg-overlay)，姓名先帶取餐資訊填的或 LINE 名字，通常只要填手機；
 // 按「稍後再說」關掉的，首頁上方留一條提示、購物車裡留一顆按鈕，點了再跳出來；結帳途中登入的，建好會員直接接著付款
@@ -1748,6 +1816,7 @@ function openLineRegister_(keep) {
   setTimeout(() => { const p = document.getElementById('line-reg-phone'); if (p) p.focus(); }, 300);
 }
 function closeLineRegister_() {
+  if (lineRegPending_) rmJoinDone_(false);   // 12-28 (37e) 稍後再說 → 回選店
   regThenPay_ = false;   // 自己關掉的就不自動接著付款，之後在購物車按付款會再跳出來
   smsStopCountdown_();
   document.getElementById('reg-overlay').classList.remove('open');
