@@ -953,7 +953,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.69.0","b":134};
+const POS_VERSION_ = {"v":"1.69.1","b":135};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -8072,8 +8072,9 @@ function buildTicketLines_(r, printCount) {
   if (printCount > 1) lines.push(ESC_.invOn + ESC_.tallOn + padRight_(' 補印（第' + printCount + '次）', W) + ESC_.tallOff + ESC_.invOff);   // 11-24 同 ticket.js：補印黑底白字加高
   if (status === '待收款') lines.push(ESC_.invOn + ESC_.tallOn + padRight_(' 待付款 $' + total, W) + ESC_.tallOff + ESC_.invOff);
   // 12-28 同 ticket.js：有約時間的單（斷網只會是電話預約）多一行大字取餐時間
-  if ((channel === '線上' ? String(r[39] || '') !== '1' : tailSrc.length === 3) && pickupTime) lines.push(ESC_.invOn + ESC_.bigOn + ('取餐 ' + dateShort + ' ' + pickupTime).trim().replace(/ +/g, ' ') + ESC_.tallOff + ESC_.invOff);
-  lines.push('== ' + storeName + ' ==');
+  var bigPick = (channel === '線上' ? String(r[39] || '') !== '1' : tailSrc.length === 3) && pickupTime;   // 大字前後各走紙 2mm，不跟待付款、店名黏在一起
+  if (bigPick) lines.push((lines.length ? ESC_.noteGap : '') + ESC_.invOn + ESC_.bigOn + ('取餐 ' + dateShort + ' ' + pickupTime).trim().replace(/ +/g, ' ') + ESC_.tallOff + ESC_.invOff);
+  lines.push((bigPick ? ESC_.noteGap : '') + '== ' + storeName + ' ==');
   lines.push('訂單 ' + r[1] + (tail ? '  末3碼 ' + tail : ''));
   lines.push('取餐 ' + dateShort + ' ' + pickupTime + '  [' + (channel || '') + ']' + (dine ? ' ' + dine : ''));
   if (status !== '待收款') lines.push(payLine);
