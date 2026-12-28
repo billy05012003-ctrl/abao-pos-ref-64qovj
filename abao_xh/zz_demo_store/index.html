@@ -945,6 +945,7 @@
       <div class="order-no" id="order-no"></div>
       <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。</p>
       <p id="confirm-wait-tip" style="font-size:0.85rem;color:#a3620a;margin:-4px 0 8px;font-weight:600;">店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。</p>
+      <p id="confirm-pager" style="display:none;margin:0 0 12px;padding:12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:1.15rem;font-weight:700;line-height:1.5;"></p>
       <div id="confirm-store" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fffaf5;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <div id="confirm-gg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e7f5ea;color:#1e6b34;font-size:0.95rem;line-height:1.6;text-align:left;font-weight:600;"></div>
       <div id="confirm-spg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
@@ -1289,10 +1290,17 @@ const STORE_MODE_ = (function () {
 })();
 var STORE_ORDER_CFG_ = null;   // 後端 storeScheduleSettings 的 storeOrder（沒帶＝這間店沒開門市點餐）
 var soDine_ = '', soPagerNo_ = null, soPagerSkip_ = false, soPagerFree_ = null, soDupChoice_ = null;
+// 12-28 (37e) 還沒開放的門市（部署門市清單.json 的 soon）：從 LINE 選單進來先選店，這幾間灰色不能點。空的＝這個客戶沒有預告，全部照舊
+const SOON_STORES_ = [{"storeId":"ab_xhzx","name":"溪湖忠孝店","text":"即將開放線上點餐"},{"storeId":"ab_xhph","name":"溪湖平和店","text":"即將開放線上點餐"},{"storeId":"ab_ptzs","name":"埤頭彰水店","text":"即將開放線上點餐"}];   // @@部署寫入預告門市@@
+const RM_JOIN_KEY_ = 'abao_rm_join' + TENANT_SFX_;
+let rmJoining_ = false;   // 選店畫面按「只要加入會員」：註冊好再回來選店，這段時間不算選了這間
+try { const t = Number(sessionStorage.getItem(RM_JOIN_KEY_) || 0); rmJoining_ = SOON_STORES_.length > 0 && t > 0 && Date.now() - t < 3600000; } catch (e) {}
+// 以前只有一間店，從選單進來會自動記成這間，不是顧客自己選的 → 清掉一次，重新問
+try { if (SOON_STORES_.length && !localStorage.getItem('abao_last_reset_1228' + TENANT_SFX_)) { localStorage.removeItem(LAST_STORE_KEY_); localStorage.setItem('abao_last_reset_1228' + TENANT_SFX_, '1'); } } catch (e) {}
 let PREV_LAST_STORE_ = '';
 try { PREV_LAST_STORE_ = localStorage.getItem(LAST_STORE_KEY_) || ''; } catch (e) {}
 function rememberStore_() { try { if (STORE_ID && (STORE_ID_FIXED_ || /\/abao_xh\/[A-Za-z0-9_]+\//.test(location.pathname))) localStorage.setItem(LAST_STORE_KEY_, STORE_ID); } catch (e) {} }
-if (!FROM_RICHMENU_ && !STORE_MODE_) rememberStore_();   // 12-23 (35b) 門市點餐不記「上次選的店」（人剛好在那間，不代表下次在家也要點那間）
+if (!FROM_RICHMENU_ && !STORE_MODE_ && !rmJoining_) rememberStore_();   // 12-23 (35b) 門市點餐不記「上次選的店」（人剛好在那間，不代表下次在家也要點那間）
 //   // 從圖文選單來的等 richMenuRoute_ 決定留不留下再記
 var ONLINE_STORES_ = (function () { try { const c = JSON.parse(localStorage.getItem(STORE_LIST_KEY_) || 'null'); return c && Array.isArray(c.stores) ? c.stores : null; } catch (e) { return null; } })();
 function storeShortName_(id) { const s = (ONLINE_STORES_ || []).find(x => x.storeId === id); return s ? (s.shortName || s.displayName) : '其他門市'; }
@@ -1309,7 +1317,11 @@ function loadOnlineStores_() {
     if (typeof myOrdersData_ !== 'undefined' && myOrdersData_ && typeof renderMyOrdersPane_ === 'function') renderMyOrdersPane_();
   }).catch(() => {});
 }
-async function richMenuRoute_() {
+async function richMenuRoute_(asked) {
+  if (SOON_STORES_.length && FROM_RICHMENU_ && !STORE_MODE_ && !asked) {   // 12-28 (37e)
+    if (rmJoining_ || RM_PARAMS_.get('tab') === 'mine') return;   // 看我的訂單不算選店
+    if (PREV_LAST_STORE_ !== STORE_ID) { rmPickOpen_(''); return; }
+  }
   if (!FROM_RICHMENU_ || STORE_MODE_) return;   // 12-23 (35b) 門市點餐自己問人在哪間店，不自動換到上次選的店
   let list = ONLINE_STORES_;
   if (!list || !list.length) {   // 手機沒存過清單：問一次（最多等 3 秒，問不到就留在這間）
@@ -1324,6 +1336,61 @@ async function richMenuRoute_() {
   if (last && last.storeId === STORE_ID) { rememberStore_(); return; }
   if (last && last.liffId) { location.replace('https://liff.line.me/' + encodeURIComponent(last.liffId)); return; }
   location.replace('../stores.html?go=order&change=1');   // 兩間以上、還沒選過：先選
+}
+// 12-28 (37e) 蓋在點餐頁上的選店畫面（樣式跟門市點餐的 soPickOpen_ 共用；不跳頁＝不用重新登入、LINE 不會多一層）
+function rmPickOpen_(note) {
+  let el = document.getElementById('so-pick');
+  if (!el) { el = document.createElement('div'); el.id = 'so-pick'; document.body.appendChild(el); }
+  const seq = rmPickOpen_.n = (rmPickOpen_.n || 0) + 1;
+  const show = h => { el.innerHTML = '<div class="sp-in"><h2>要在哪一間店取餐？</h2>' + (note ? '<div class="sp-tip" style="color:#1e7e34;font-weight:700;">' + escapeHtml_(note) + '</div>' : '') + h + '</div>'; el.style.display = 'block'; };
+  const join = '<button type="button" id="rm-join" class="btn-secondary" style="margin-top:4px;" onclick="rmJoin_()">先加入會員就好（免費）</button>';
+  show('<div class="sp-tip">讀取門市中…</div>');
+  // 一定重新問後端：手機存的舊清單可能還沒有剛開放的店；讀不到也不能寫「即將開放」
+  Promise.race([apiGet_({ action: 'onlineStores' }), new Promise(r => setTimeout(() => r(null), 6000))]).catch(() => null).then(d => {
+    if (seq !== rmPickOpen_.n) return;
+    const list = d && d.status === 'ok' && Array.isArray(d.stores) ? d.stores : [];
+    if (!list.some(s => s.storeId === STORE_ID)) {
+      show('<div class="sp-tip">讀不到門市，可能是網路不穩。</div><button type="button" class="btn-primary" style="margin:0 0 6px;" onclick="rmPickOpen_(\'\')">再試一次</button><button type="button" class="sp-link" onclick="rmPicked_()">直接進' + escapeHtml_(soStoreName_()) + '點餐</button>');
+      return;
+    }
+    ONLINE_STORES_ = list;
+    try { localStorage.setItem(STORE_LIST_KEY_, JSON.stringify({ at: Date.now(), stores: list })); } catch (e) {}
+    refreshStoreSwitch_();
+    if (list.length >= 2) {   // 已經有別間開放：走原本的路（記得就直接進，沒記得去選門市頁）
+      if (FROM_RICHMENU_) richMenuRoute_(true); else location.replace('../stores.html?go=order&change=1');
+      return;
+    }
+    const me = list[0], soon = SOON_STORES_.filter(x => !list.some(s => s.storeId === x.storeId));
+    if (!soon.length) { rmPicked_(); return; }
+    show('<button type="button" class="sp-st" onclick="rmPicked_()"><b>' + escapeHtml_(me.shortName || me.displayName) + '</b><span>' + escapeHtml_(me.address || '') + '</span></button>'
+      + soon.map(s => '<button type="button" class="sp-st" disabled><b>' + escapeHtml_(s.name) + '</b><span>' + escapeHtml_(s.text) + '</span></button>').join('')
+      + '<div class="sp-tip">灰色的門市還不能線上點餐，請直接到店裡點餐</div>' + join);
+  });
+}
+function rmPicked_() {   // 顧客自己選了這間：記住，下次不再問
+  rmPickOpen_.n = (rmPickOpen_.n || 0) + 1; rmJoining_ = false;
+  try { sessionStorage.removeItem(RM_JOIN_KEY_); } catch (e) {}
+  rememberStore_(); PREV_LAST_STORE_ = STORE_ID;
+  try { const u = new URL(location.href); if (!u.searchParams.has('liff.state') && u.searchParams.has('rm')) { u.searchParams.delete('rm'); navReplaceUrl_(u.toString()); } } catch (e) {}
+  const el = document.getElementById('so-pick'); if (el) el.style.display = 'none';
+}
+function rmJoin_() {
+  if (lineSession_ && !lineRegPending_ && document.getElementById('cust-phone').value) { rmPickOpen_('✅ 您已經是會員了'); return; }
+  if (lineDown_) { alert(lineNotReadyText_()); return; }
+  rmJoining_ = true;
+  try { sessionStorage.setItem(RM_JOIN_KEY_, String(Date.now())); } catch (e) {}
+  const el = document.getElementById('so-pick'); if (el) el.style.display = 'none';
+  if (lineRegPending_) openLineRegister_();
+  else if (lineInited_ && window.liff && !liff.isLoggedIn()) lineLoginRedirect_('member');
+  // 還在登入中：登入好會自己跳出註冊視窗
+}
+function rmJoinDone_(ok) {   // 註冊好、或按「稍後再說」→ 回選店畫面
+  if (!rmJoining_) return;
+  rmJoining_ = false;
+  try { sessionStorage.removeItem(RM_JOIN_KEY_); } catch (e) {}
+  const wel = document.getElementById('welcome-overlay');
+  const go = () => { if (wel && wel.classList.contains('open')) setTimeout(go, 300); else rmPickOpen_(ok ? '✅ 已經是會員了' : ''); };   // 剛註冊：先看完「歡迎」拿到哪些券
+  setTimeout(go, 50);
 }
 function switchStore_() { location.href = '../stores.html?go=' + (typeof homeTab_ !== 'undefined' && homeTab_ === 'mine' ? 'mine' : 'order') + '&change=1'; }
 const STORE_PROFILE_KEY_ = 'abao_store_profile_' + STORE_ID;
@@ -1587,6 +1654,7 @@ async function initLineLogin_() {
     // 10-16 老闆：先點餐、結帳才登入——不再一打開就自動跳 LINE 登入(原本第一次整頁跳走、2 分鐘內再開只顯示登入列，
     // 顧客看到的畫面不一致)。想先登入的按上方登入列；沒登入按「前往付款」才帶去登入，跳走前先存好購物車(saveLoginResume_)
     renderLineLoginButton_();
+    rmJoinDone_(false);   // 12-28 (37e) 從「只要加入會員」去登入、沒登入就回來
     return;
   }
   try { localStorage.removeItem('abao_line_autologin'); } catch (e) {}
@@ -1634,8 +1702,20 @@ function soConfirmDone_(msg, note) {
   if (m) m.textContent = msg;
   if (n) n.textContent = n.textContent.split(SO_PAY_NOTE_).join(note);
 }
+// 12-28 老闆（培英第一天）：確認接單後，完成畫面直接看得到取餐器號碼（以前只有「我的訂單」有）。
+//   給法 A 選好號碼、C 夥伴給：確認接單那一刻顧客手上還沒有 → 請到櫃台領；B 自己拿的、到櫃台付款當場給的 → 已經在手上
+function soPagerTxt_(o, inHand) {
+  const no = Math.round(Number(o && o.pagerNo));
+  if (!(no >= 1) || o.status !== '未取餐' || o.readyAt) return '';
+  return inHand || (STORE_ORDER_CFG_ && STORE_ORDER_CFG_.pagerTpl === 'B') ? '🔔 你的取餐器 ' + no + ' 號，響了請到櫃台取餐' : '🔔 請到櫃台領 ' + no + ' 號取餐器，響了來取餐';
+}
+function setConfirmPager_(text) {
+  const el = document.getElementById('confirm-pager');
+  if (el) { el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; }
+}
 function startConfirmWatch_() {
   stopConfirmWatch_();
+  setConfirmPager_('');
   const counter = cwCounter_; cwCounter_ = false;
   const tip = document.getElementById('confirm-wait-tip');
   const id = String((document.getElementById('order-no') || {}).textContent || '').trim();
@@ -1661,8 +1741,10 @@ function startConfirmWatch_() {
           soConfirmDone_('這張單已結束。', '（這張單已結束）');
           setTip('已經在櫃台付過款請放心；有問題請問櫃台夥伴。', '#a3620a');
         } else {
-          soConfirmDone_('付款完成，餐點做好會叫號。', '（已在櫃台付款）');
+          const pg = soPagerTxt_(o, true);
+          soConfirmDone_(pg ? '付款完成，取餐器響了就能取餐。' : '付款完成，餐點做好會叫號。', '（已在櫃台付款）');
           setTip('✅ 已收到付款，開始準備您的餐點！', '#2e7d32');
+          setConfirmPager_(pg);
         }
         return;
       }
@@ -1670,6 +1752,7 @@ function startConfirmWatch_() {
         stopConfirmWatch_(); myOrdersAt_ = 0; setTip('這張訂單已取消，詳情請看「我的訂單」或來電門市。', '#c62828');
       } else if (!o.waitConfirm && o.status !== '待付款') {
         stopConfirmWatch_(); myOrdersAt_ = 0; setTip('✅ 店家已確認接單，開始準備您的餐點！', '#2e7d32');
+        setConfirmPager_(soPagerTxt_(o, false));
       }
     }).catch(() => {});
   };
@@ -1702,6 +1785,7 @@ function applyLineMember_(member) {
   setTimeout(mailRender_, 0);   // 12-24 (35a-4) 購物車開著時才登入好的
   loadCheckoutVouchers();
   if (GIFT_TOKEN_FROM_URL) openGiftClaim_();
+  rmJoinDone_(true);   // 12-28 (37e)
 }
 // 11-09 老闆選方式一「登入就彈窗」：LINE 登入回來還不是會員 → 馬上跳小視窗(reg-overlay)，姓名先帶取餐資訊填的或 LINE 名字，通常只要填手機；
 // 按「稍後再說」關掉的，首頁上方留一條提示、購物車裡留一顆按鈕，點了再跳出來；結帳途中登入的，建好會員直接接著付款
@@ -1750,6 +1834,7 @@ function openLineRegister_(keep) {
   setTimeout(() => { const p = document.getElementById('line-reg-phone'); if (p) p.focus(); }, 300);
 }
 function closeLineRegister_() {
+  if (lineRegPending_) rmJoinDone_(false);   // 12-28 (37e) 稍後再說 → 回選店
   regThenPay_ = false;   // 自己關掉的就不自動接著付款，之後在購物車按付款會再跳出來
   smsStopCountdown_();
   document.getElementById('reg-overlay').classList.remove('open');
@@ -3114,13 +3199,18 @@ function promoOptsOk_(promo, full) {
   const parts = s.slice(i + 1, j).split('、').map(x => x.trim());
   return String(promo.requireOpts).split('、').some(t => t && parts.indexOf(t.trim()) !== -1);
 }
+// 12-28「要相同」只看選了什麼，不看先後（選項庫換順序、再點一次的舊單、複選點的先後都算一樣）；後端 discount.js fullKey、平板 posOptsKey_ 同一套
+function fullKey_(full) {
+  const n = String(full || ''), i = n.indexOf('（'), j = n.lastIndexOf('）');
+  return i < 0 || j < i ? n : n.slice(0, i) + '|' + n.slice(i + 1, j).split(/[、\/]/).map(x => x.trim()).filter(Boolean).sort().join('、');
+}
 function samePairBest_(promo, pool) {
   const targets = [promo.targetItem, promo.targetItem2].filter(x => x);
   const groups = {};
   pool.forEach(x => {
     const hit = targets.length ? targets.indexOf(x.name) !== -1 : (promo.targetCat ? (x.cats || []).indexOf(promo.targetCat) !== -1 : false);
     if (!hit || (promo.targetSize && x.size !== promo.targetSize) || !promoOptsOk_(promo, x.full)) return;
-    const key = (promo.pairMode === '同款同客製化' ? x.full : x.name) + '|' + x.size;
+    const key = (promo.pairMode === '同款同客製化' ? fullKey_(x.full) : x.name) + '|' + x.size;
     (groups[key] = groups[key] || []).push(x);
   });
   let best = null;
@@ -5025,7 +5115,7 @@ function wizX1SauceNone_(group, on) {
 // 加入購物車/出單用：每組一段「雞塊醬料：甜辣醬包/蜂蜜芥末醬包」，勾無須的組寫「不要」，廚房一看就知道
 function wizX1SauceParts_(a) {
   return (a.sauceGroups || []).map(g => {
-    const picks = (currentModal.x1Sauces || {})[g.name] || [];
+    const had = (currentModal.x1Sauces || {})[g.name] || [], picks = (g.options || []).filter(x => had.includes(x)).concat(had.filter(x => !(g.options || []).includes(x)));   // 12-28 照設定的順序，不照點的先後
     return g.name + '：' + (picks.length ? picks.join('/') : '不要');
   });
 }
@@ -5376,17 +5466,28 @@ function closeItemModal() {
 // 品名後面括號的選項順序＝出單的配料順序(2026-09-29 老闆定案，跟套餐流程的頁面順序一致)：
 // 飲料之前的頁(餐點特製、升級套餐的點心) → 飲料(冰塊甜度等併進同一段「飲料：中杯紅茶（正常冰、正常糖）」) →
 // 飲料之後的頁(嚴選限定/豪華升級；加價購、醬料由 confirmAddToCart 接在最後)。出單依「飲料：」分三層縮排，只拆最外層的「、」
+// 12-28 老闆：單子的順序要等同後台「客製化選項庫」由上到下（炸物 → 餐點客製化 → 加購 → 飲料）。
+//   以前套餐才有的組（點心、美味加選、雞塊）固定排在一般客製化後面、同一組複選照點的先後 → 都改照選項庫。平板同一套
+function sortByLibrary_(gks) {
+  const pos = {}; Object.keys(OPTION_GROUPS).forEach((c, i) => { pos[c] = i; });
+  const at = c => (c in pos ? pos[c] : 9999);
+  return gks.slice().sort((a, b) => at(a) - at(b));   // 同分照原本先後（sort 是穩定的）
+}
+function sortPicks_(gk, picks) {
+  const names = ((OPTION_GROUPS[gk] || {}).options || []).map(x => x.name), at = v => { const i = names.indexOf(v); return i < 0 ? 9999 : i; };
+  return (picks || []).slice().sort((a, b) => at(a) - at(b));
+}
 function comboOptionParts_(m) {
   const drinkKey = m.activeDrinkGroupKey;
-  const extras = m.comboDrinkExtraGroups || [];
+  const extras = sortByLibrary_(m.comboDrinkExtraGroups || []);
   const has = gk => m.groups[gk] && m.groups[gk].length;
   const isDrinkPart = gk => gk === drinkKey || (drinkKey && extras.includes(gk));
-  const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : m.groups[gk].join('/');
-  const keys = Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk));
+  const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : sortPicks_(gk, m.groups[gk]).join('/');
+  const keys = sortByLibrary_(Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk)));
   const parts = keys.filter(gk => !isUpsellGroup_(gk)).map(plain);
   if (drinkKey && has(drinkKey)) {
     const drink = m.groups[drinkKey][0] + (isComboDrink_(drinkKey) && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '');
-    const ex = extras.filter(has).map(gk => m.groups[gk].join('/'));
+    const ex = extras.filter(has).map(gk => sortPicks_(gk, m.groups[gk]).join('/'));
     parts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
   return parts.concat(keys.filter(isUpsellGroup_).map(plain));
@@ -6995,10 +7096,10 @@ function soDupGo_(choice) {
 // 我的訂單每張門市點餐單多一行說明
 function soMyNote_(o) {
   if (!o || !o.storeOrder) return '';
-  const tplA = STORE_ORDER_CFG_ && STORE_ORDER_CFG_.pagerTpl === 'A';
+  const toGet = STORE_ORDER_CFG_ && (STORE_ORDER_CFG_.pagerTpl === 'A' || STORE_ORDER_CFG_.pagerTpl === 'C') && !o.counterPay;   // 12-28 C（夥伴給）確認接單時也還沒拿到，跟完成畫面同一句；到櫃台付款的當場就給了
   let t = '';
   if (o.status === '待收款' && o.counterPay) t = '🧾 請到櫃台付款，30 分鐘內沒付款會自動取消';
-  else if ((o.status === '未取餐' || o.status === '待收款') && o.pagerNo) t = tplA && !o.readyAt ? '🔔 請到櫃台領取餐器 ' + o.pagerNo + ' 號' : '🔔 你的取餐器 ' + o.pagerNo + ' 號，響了請到櫃台取餐';
+  else if ((o.status === '未取餐' || o.status === '待收款') && o.pagerNo) t = toGet && !o.readyAt ? '🔔 請到櫃台領 ' + o.pagerNo + ' 號取餐器，響了來取餐' : '🔔 你的取餐器 ' + o.pagerNo + ' 號，響了請到櫃台取餐';
   return t ? `<div class="mo-note" style="color:#b35c00;margin:2px 0 4px;">${escapeHtml_(t)}</div>` : '';
 }
 function checkOrderWindow() {
