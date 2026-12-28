@@ -943,6 +943,7 @@
       <div class="order-no" id="order-no"></div>
       <p id="confirm-msg">付款已完成，取餐時請出示此訂單編號或本畫面。</p>
       <p id="confirm-wait-tip" style="font-size:0.85rem;color:#a3620a;margin:-4px 0 8px;font-weight:600;">店家確認接單後就會開始準備，可到「我的訂單」查看是否已確認。</p>
+      <p id="confirm-pager" style="display:none;margin:0 0 12px;padding:12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:1.15rem;font-weight:700;line-height:1.5;"></p>
       <div id="confirm-store" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fffaf5;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <div id="confirm-gg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e7f5ea;color:#1e6b34;font-size:0.95rem;line-height:1.6;text-align:left;font-weight:600;"></div>
       <div id="confirm-spg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
@@ -1699,8 +1700,20 @@ function soConfirmDone_(msg, note) {
   if (m) m.textContent = msg;
   if (n) n.textContent = n.textContent.split(SO_PAY_NOTE_).join(note);
 }
+// 12-28 老闆（培英第一天）：確認接單後，完成畫面直接看得到取餐器號碼（以前只有「我的訂單」有）。
+//   給法 A 選好號碼、C 夥伴給：確認接單那一刻顧客手上還沒有 → 請到櫃台領；B 自己拿的、到櫃台付款當場給的 → 已經在手上
+function soPagerTxt_(o, inHand) {
+  const no = Math.round(Number(o && o.pagerNo));
+  if (!(no >= 1) || o.status !== '未取餐' || o.readyAt) return '';
+  return inHand || (STORE_ORDER_CFG_ && STORE_ORDER_CFG_.pagerTpl === 'B') ? '🔔 你的取餐器 ' + no + ' 號，響了請到櫃台取餐' : '🔔 請到櫃台領 ' + no + ' 號取餐器，響了來取餐';
+}
+function setConfirmPager_(text) {
+  const el = document.getElementById('confirm-pager');
+  if (el) { el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; }
+}
 function startConfirmWatch_() {
   stopConfirmWatch_();
+  setConfirmPager_('');
   const counter = cwCounter_; cwCounter_ = false;
   const tip = document.getElementById('confirm-wait-tip');
   const id = String((document.getElementById('order-no') || {}).textContent || '').trim();
@@ -1726,8 +1739,10 @@ function startConfirmWatch_() {
           soConfirmDone_('這張單已結束。', '（這張單已結束）');
           setTip('已經在櫃台付過款請放心；有問題請問櫃台夥伴。', '#a3620a');
         } else {
-          soConfirmDone_('付款完成，餐點做好會叫號。', '（已在櫃台付款）');
+          const pg = soPagerTxt_(o, true);
+          soConfirmDone_(pg ? '付款完成，取餐器響了就能取餐。' : '付款完成，餐點做好會叫號。', '（已在櫃台付款）');
           setTip('✅ 已收到付款，開始準備您的餐點！', '#2e7d32');
+          setConfirmPager_(pg);
         }
         return;
       }
@@ -1735,6 +1750,7 @@ function startConfirmWatch_() {
         stopConfirmWatch_(); myOrdersAt_ = 0; setTip('這張訂單已取消，詳情請看「我的訂單」或來電門市。', '#c62828');
       } else if (!o.waitConfirm && o.status !== '待付款') {
         stopConfirmWatch_(); myOrdersAt_ = 0; setTip('✅ 店家已確認接單，開始準備您的餐點！', '#2e7d32');
+        setConfirmPager_(soPagerTxt_(o, false));
       }
     }).catch(() => {});
   };
@@ -3181,13 +3197,18 @@ function promoOptsOk_(promo, full) {
   const parts = s.slice(i + 1, j).split('、').map(x => x.trim());
   return String(promo.requireOpts).split('、').some(t => t && parts.indexOf(t.trim()) !== -1);
 }
+// 12-28「要相同」只看選了什麼，不看先後（選項庫換順序、再點一次的舊單、複選點的先後都算一樣）；後端 discount.js fullKey、平板 posOptsKey_ 同一套
+function fullKey_(full) {
+  const n = String(full || ''), i = n.indexOf('（'), j = n.lastIndexOf('）');
+  return i < 0 || j < i ? n : n.slice(0, i) + '|' + n.slice(i + 1, j).split(/[、\/]/).map(x => x.trim()).filter(Boolean).sort().join('、');
+}
 function samePairBest_(promo, pool) {
   const targets = [promo.targetItem, promo.targetItem2].filter(x => x);
   const groups = {};
   pool.forEach(x => {
     const hit = targets.length ? targets.indexOf(x.name) !== -1 : (promo.targetCat ? (x.cats || []).indexOf(promo.targetCat) !== -1 : false);
     if (!hit || (promo.targetSize && x.size !== promo.targetSize) || !promoOptsOk_(promo, x.full)) return;
-    const key = (promo.pairMode === '同款同客製化' ? x.full : x.name) + '|' + x.size;
+    const key = (promo.pairMode === '同款同客製化' ? fullKey_(x.full) : x.name) + '|' + x.size;
     (groups[key] = groups[key] || []).push(x);
   });
   let best = null;
@@ -5092,7 +5113,7 @@ function wizX1SauceNone_(group, on) {
 // 加入購物車/出單用：每組一段「雞塊醬料：甜辣醬包/蜂蜜芥末醬包」，勾無須的組寫「不要」，廚房一看就知道
 function wizX1SauceParts_(a) {
   return (a.sauceGroups || []).map(g => {
-    const picks = (currentModal.x1Sauces || {})[g.name] || [];
+    const had = (currentModal.x1Sauces || {})[g.name] || [], picks = (g.options || []).filter(x => had.includes(x)).concat(had.filter(x => !(g.options || []).includes(x)));   // 12-28 照設定的順序，不照點的先後
     return g.name + '：' + (picks.length ? picks.join('/') : '不要');
   });
 }
@@ -5443,17 +5464,28 @@ function closeItemModal() {
 // 品名後面括號的選項順序＝出單的配料順序(2026-09-29 老闆定案，跟套餐流程的頁面順序一致)：
 // 飲料之前的頁(餐點特製、升級套餐的點心) → 飲料(冰塊甜度等併進同一段「飲料：中杯紅茶（正常冰、正常糖）」) →
 // 飲料之後的頁(嚴選限定/豪華升級；加價購、醬料由 confirmAddToCart 接在最後)。出單依「飲料：」分三層縮排，只拆最外層的「、」
+// 12-28 老闆：單子的順序要等同後台「客製化選項庫」由上到下（炸物 → 餐點客製化 → 加購 → 飲料）。
+//   以前套餐才有的組（點心、美味加選、雞塊）固定排在一般客製化後面、同一組複選照點的先後 → 都改照選項庫。平板同一套
+function sortByLibrary_(gks) {
+  const pos = {}; Object.keys(OPTION_GROUPS).forEach((c, i) => { pos[c] = i; });
+  const at = c => (c in pos ? pos[c] : 9999);
+  return gks.slice().sort((a, b) => at(a) - at(b));   // 同分照原本先後（sort 是穩定的）
+}
+function sortPicks_(gk, picks) {
+  const names = ((OPTION_GROUPS[gk] || {}).options || []).map(x => x.name), at = v => { const i = names.indexOf(v); return i < 0 ? 9999 : i; };
+  return (picks || []).slice().sort((a, b) => at(a) - at(b));
+}
 function comboOptionParts_(m) {
   const drinkKey = m.activeDrinkGroupKey;
-  const extras = m.comboDrinkExtraGroups || [];
+  const extras = sortByLibrary_(m.comboDrinkExtraGroups || []);
   const has = gk => m.groups[gk] && m.groups[gk].length;
   const isDrinkPart = gk => gk === drinkKey || (drinkKey && extras.includes(gk));
-  const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : m.groups[gk].join('/');
-  const keys = Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk));
+  const plain = gk => (isComboDrink_(gk) && m.comboDrinkSize) ? m.groups[gk][0] + ' ' + m.comboDrinkSize.toUpperCase() : sortPicks_(gk, m.groups[gk]).join('/');
+  const keys = sortByLibrary_(Object.keys(m.groups).filter(gk => has(gk) && !isDrinkPart(gk)));
   const parts = keys.filter(gk => !isUpsellGroup_(gk)).map(plain);
   if (drinkKey && has(drinkKey)) {
     const drink = m.groups[drinkKey][0] + (isComboDrink_(drinkKey) && m.comboDrinkSize ? ' ' + m.comboDrinkSize.toUpperCase() : '');
-    const ex = extras.filter(has).map(gk => m.groups[gk].join('/'));
+    const ex = extras.filter(has).map(gk => sortPicks_(gk, m.groups[gk]).join('/'));
     parts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
   return parts.concat(keys.filter(isUpsellGroup_).map(plain));
@@ -7062,10 +7094,10 @@ function soDupGo_(choice) {
 // 我的訂單每張門市點餐單多一行說明
 function soMyNote_(o) {
   if (!o || !o.storeOrder) return '';
-  const tplA = STORE_ORDER_CFG_ && STORE_ORDER_CFG_.pagerTpl === 'A';
+  const toGet = STORE_ORDER_CFG_ && (STORE_ORDER_CFG_.pagerTpl === 'A' || STORE_ORDER_CFG_.pagerTpl === 'C') && !o.counterPay;   // 12-28 C（夥伴給）確認接單時也還沒拿到，跟完成畫面同一句；到櫃台付款的當場就給了
   let t = '';
   if (o.status === '待收款' && o.counterPay) t = '🧾 請到櫃台付款，30 分鐘內沒付款會自動取消';
-  else if ((o.status === '未取餐' || o.status === '待收款') && o.pagerNo) t = tplA && !o.readyAt ? '🔔 請到櫃台領取餐器 ' + o.pagerNo + ' 號' : '🔔 你的取餐器 ' + o.pagerNo + ' 號，響了請到櫃台取餐';
+  else if ((o.status === '未取餐' || o.status === '待收款') && o.pagerNo) t = toGet && !o.readyAt ? '🔔 請到櫃台領 ' + o.pagerNo + ' 號取餐器，響了來取餐' : '🔔 你的取餐器 ' + o.pagerNo + ' 號，響了請到櫃台取餐';
   return t ? `<div class="mo-note" style="color:#b35c00;margin:2px 0 4px;">${escapeHtml_(t)}</div>` : '';
 }
 function checkOrderWindow() {

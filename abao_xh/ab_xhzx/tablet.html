@@ -200,6 +200,10 @@
   .revenue-num { font-size:1.6rem; font-weight:700; color:var(--brand); }
   .order-card { display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid #eee; border-radius:8px; margin-bottom:8px; }
   .order-card .meta { font-size:0.85rem; color:#666; }
+  /* 12-28 退款清單：框內往下拉、拉到底自動接更早的單 */
+  #refund-list.rf-on { max-height:62vh; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:8px; padding:8px 8px 0; }
+  #refund-list .rf-no { font-size:1.05rem; }
+  #refund-find { display:none; width:100%; max-width:320px; box-sizing:border-box; font-size:1rem; padding:10px 12px; border:1px solid var(--border); border-radius:8px; margin:0 0 8px; }
   .item-cat { font-weight:600; margin:14px 0 6px; font-size:0.9rem; color:var(--brand); }
   .item-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:0.88rem; }
   .item-row select { font-size:0.85rem; padding:4px 6px; border-radius:6px; border:1px solid #ddd; }
@@ -661,7 +665,8 @@
         列出近3天已收款、尚未退款的訂單。退款需要<b>店長以上</b>輸入PIN。線上信用卡單會直接向藍新退回顧客的卡（系統先取消授權，已請款則改請退款）；
         <b>LINE Pay</b>（線上、線下）的單會直接退回顧客的 LINE Pay；其他現場單（現金／LINEPay mini）只記錄「現場退還」，請夥伴當場退給顧客。退款後會一併<b>扣回點數與消費</b>、<b>退回這張單用掉的兌換券</b>，並取消還沒印出的單。
       </div>
-      <div id="refund-list"><div class="empty-hint">按上方「載入」查看可退款訂單</div></div>
+      <input type="search" id="refund-find" inputmode="numeric" autocomplete="off" placeholder="🔍 找單號，例如 0002" oninput="refundRender_(true)">
+      <div id="refund-list" onscroll="refundScroll_()"><div class="empty-hint">按上方「載入」查看可退款訂單</div></div>
     </section>
 
     <hr style="margin:16px 0;border:none;border-top:1px solid var(--border);">
@@ -946,7 +951,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.68.0","b":133};
+const POS_VERSION_ = {"v":"1.69.1","b":135};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1462,30 +1467,65 @@ function lpStuckVoid_(orderId, btn) {
 }
 
 // ---- 訂單退款(2026-09-19新增)：店長以上PIN，後端refundOrder統一處理金流退款+點數/消費回沖+券退回 ----
-function loadRefundableOrders() {
-  const box = document.getElementById('refund-list');
-  box.innerHTML = '<div class="empty-hint">載入中...</div>';
-  apiGet({ action: 'refundableOrders', storeId: STORE_ID }).then(data => {
-    if (data.status !== 'ok') { box.innerHTML = '<div class="empty-hint">載入失敗，請稍後再試</div>'; return; }
-    // 退款受理制(2026-09-20)：剛付款的信用卡單要等藍新請款完成才能退，系統先受理、之後自動退，這裡列出還在等的單
-    const pend = data.pendingRefunds || [];
-    const pendHtml = pend.length
-      ? '<div class="meta" style="margin-top:10px;">⏳ 退款處理中（等藍新請款完成後自動退款，不用再操作）：<br>' +
-        pend.map(p => p.orderId + '　$' + p.totalAmount + '　(' + p.requestedAt + ' 受理)').join('<br>') + '</div>'
-      : '';
-    if (!data.orders.length) { box.innerHTML = '<div class="empty-hint">近3天沒有可退款的訂單</div>' + pendHtml; return; }
-    box.innerHTML = data.orders.map(o => `
+// 12-28 老闆（培英第一天）：清單只有最新 60 張、前面的單退不了 → SQL 121 近3天全部給；畫面先畫 60 張，拉到底再接；單號每天重編，標出日期、可以找單號
+const REFUND_PAGE_ = 60;
+let refundAll_ = null, refundPendHtml_ = '', refundShow_ = REFUND_PAGE_;
+function refundNo_(orderId) {   // 「20261228-0002」→ { day:'12/28', seq:'0002' }；別的格式照原樣
+  const m = /^\d{4}(\d{2})(\d{2})-(\d+)$/.exec(String(orderId || ''));
+  return m ? { day: m[1] + '/' + m[2], seq: m[3] } : { day: '', seq: String(orderId || '') };
+}
+function refundMatch_(orderId, q) {   // 4 碼以內＝比單號後面那段；更長＝比整串數字
+  const d = String(q || '').replace(/\D/g, '');
+  if (!d) return true;
+  return d.length <= 4 ? refundNo_(orderId).seq.endsWith(d) : String(orderId).replace(/\D/g, '').indexOf(d) >= 0;
+}
+function refundCard_(o) {
+  const n = refundNo_(o.orderId);
+  return `
       <div class="order-card">
         <div>
-          <div><strong>${o.orderId}</strong> <span class="meta">[${o.channel}] ${o.status}</span>${o.printed ? '<span class="tag-printed">🖨已出單</span>' : ''}</div>
-          <div class="meta">$${o.totalAmount}　${o.needsManual ? '<span style="color:#c0392b;">無藍新交易序號：先到藍新後台查這張，再按「人工處理完成」</span>' : (o.linePay ? 'LINE Pay(退回顧客的 LINE Pay)' : o.twqr ? 'TWQR(退回顧客的手機錢包)' : o.gateway ? '信用卡(退回顧客的卡)' : '現場退還')}</div>
+          <div><strong class="rf-no">${n.day ? n.day + '　' : ''}${n.seq}</strong> <span class="meta">[${o.channel}] ${o.status}</span>${o.printed ? '<span class="tag-printed">🖨已出單</span>' : ''}</div>
+          <div class="meta">$${o.totalAmount}　${o.pickupTime ? escapeHtml_(o.pickupTime) + ' 取餐　' : ''}${o.needsManual ? '<span style="color:#c0392b;">無藍新交易序號：先到藍新後台查這張，再按「人工處理完成」</span>' : (o.linePay ? 'LINE Pay(退回顧客的 LINE Pay)' : o.twqr ? 'TWQR(退回顧客的手機錢包)' : o.gateway ? '信用卡(退回顧客的卡)' : '現場退還')}</div>
           ${refundNegPts_(o) !== null ? `<div class="meta" style="color:#c0392b;">⚠ 這張單給的 ${o.pointsEarned} 點已經用掉，退款後會員點數會變 ${refundNegPts_(o)}</div>` : ''}
         </div>
         ${o.needsManual
           ? `<button class="btn btn-danger" onclick="openManualRefund_('${o.orderId}', ${Number(o.totalAmount) || 0})">人工處理完成</button>`
           : `<button class="btn btn-danger" onclick="doRefund('${o.orderId}', ${Number(o.totalAmount) || 0}, ${o.linePay ? "'linepay'" : o.twqr ? "'twqr'" : o.gateway ? 'true' : 'false'}, ${refundNegPts_(o)})">退款</button>`}
       </div>
-    `).join('') + pendHtml;
+    `;
+}
+function refundRender_(fromStart) {
+  const box = document.getElementById('refund-list'), q = document.getElementById('refund-find').value;
+  if (!refundAll_) return;
+  if (fromStart) { refundShow_ = REFUND_PAGE_; box.scrollTop = 0; }
+  const list = refundAll_.filter(o => refundMatch_(o.orderId, q)), show = list.slice(0, refundShow_);
+  const days = new Set(show.map(o => refundNo_(o.orderId).day)), full = String(q).replace(/\D/g, '').length === 4;
+  box.innerHTML = (full && show.length > 1 && days.size > 1 ? '<div class="meta" style="color:#c0392b;margin:0 0 8px;">⚠ 不同天有一樣的號碼，請看清楚日期和金額再退</div>' : '')
+    + (show.length ? show.map(refundCard_).join('') : '<div class="empty-hint">近3天可退款的訂單裡，找不到這個單號</div>')
+    + (list.length > show.length ? '<div class="empty-hint">往下拉看更早的單（還有 ' + (list.length - show.length) + ' 張）</div>' : show.length && !q ? '<div class="empty-hint">近3天的單都在這裡了</div>' : '')
+    + refundPendHtml_;
+}
+function refundScroll_() {
+  const box = document.getElementById('refund-list');
+  if (!refundAll_ || box.scrollTop + box.clientHeight < box.scrollHeight - 120) return;
+  const n = refundAll_.filter(o => refundMatch_(o.orderId, document.getElementById('refund-find').value)).length;
+  if (n > refundShow_) { refundShow_ += REFUND_PAGE_; refundRender_(false); }
+}
+function loadRefundableOrders() {
+  const box = document.getElementById('refund-list'), find = document.getElementById('refund-find');
+  refundAll_ = null; box.classList.remove('rf-on'); find.style.display = 'none';
+  box.innerHTML = '<div class="empty-hint">載入中...</div>';
+  apiGet({ action: 'refundableOrders', storeId: STORE_ID }).then(data => {
+    if (data.status !== 'ok') { box.innerHTML = '<div class="empty-hint">載入失敗，請稍後再試</div>'; return; }
+    // 退款受理制(2026-09-20)：剛付款的信用卡單要等藍新請款完成才能退，系統先受理、之後自動退，這裡列出還在等的單
+    const pend = data.pendingRefunds || [];
+    refundPendHtml_ = pend.length
+      ? '<div class="meta" style="margin-top:10px;">⏳ 退款處理中（等藍新請款完成後自動退款，不用再操作）：<br>' +
+        pend.map(p => p.orderId + '　$' + p.totalAmount + '　(' + p.requestedAt + ' 受理)').join('<br>') + '</div>'
+      : '';
+    if (!data.orders.length) { find.value = ''; box.innerHTML = '<div class="empty-hint">近3天沒有可退款的訂單</div>' + refundPendHtml_; return; }
+    refundAll_ = data.orders; box.classList.add('rf-on'); find.style.display = 'block';
+    refundRender_(true);
   }).catch(() => { box.innerHTML = '<div class="empty-hint">網路異常，請稍後再試</div>'; });
 }
 
@@ -5612,6 +5652,17 @@ function openPosItemModal(cat, key, item) {
   setPosStep('detail');
 }
 
+// 12-28 老闆：單子的順序要等同後台「客製化選項庫」由上到下（炸物 → 餐點客製化 → 加購 → 飲料）。
+//   以前套餐才有的組（點心、美味加選、雞塊）固定排在一般客製化後面、同一組複選照點的先後 → 都改照選項庫。點餐頁 comboOptionParts_ 同一套
+function sortByLibrary_(gks) {
+  const pos = {}; Object.keys(OPTION_GROUPS).forEach((c, i) => { pos[c] = i; });
+  const at = c => (c in pos ? pos[c] : 9999);
+  return gks.slice().sort((a, b) => at(a) - at(b));   // 同分照原本先後（sort 是穩定的）
+}
+function sortPicks_(gk, picks) {
+  const names = ((OPTION_GROUPS[gk] || {}).options || []).map(x => x.name), at = v => { const i = names.indexOf(v); return i < 0 ? 9999 : i; };
+  return (picks || []).slice().sort((a, b) => at(a) - at(b));
+}
 // 多欄格線的選項名稱以2字一組包成不可拆的nowrap區塊，避免CJK預設逐字斷行在空間不夠時
 // 斷出"不醬只"+孤字"胡"這種難看的斷點；同時不強制整個名稱nowrap，短名稱仍可整行顯示，
 // 真的空間不夠需要換行時也只會斷在區塊之間，不會撐爆grid欄寬（跟強制nowrap相比不會溢出容器）
@@ -6080,14 +6131,14 @@ function confirmAddToPosCart() {
   const unit = calcPosModalUnitPrice();
   // 2026-09-29 老闆定案出單配料順序(同線上點餐 comboOptionParts_)：餐點選項 → 飲料(冰塊甜度併進同一段) → 嚴選限定/豪華升級
   const posDrinkKey = currentPosModal.activeDrinkGroupKey;
-  const posDrinkExtras = currentPosModal.comboDrinkExtraGroups || [];
+  const posDrinkExtras = sortByLibrary_(currentPosModal.comboDrinkExtraGroups || []);
   const posHas = gk => currentPosModal.groups[gk] && currentPosModal.groups[gk].length;
-  const posPlain = gk => (isComboDrink_(gk) && currentPosModal.comboDrinkSize) ? currentPosModal.groups[gk][0] + ' ' + currentPosModal.comboDrinkSize.toUpperCase() : currentPosModal.groups[gk].join('/');
-  const posKeys = Object.keys(currentPosModal.groups).filter(gk => posHas(gk) && gk !== posDrinkKey && !(posDrinkKey && posDrinkExtras.includes(gk)));
+  const posPlain = gk => (isComboDrink_(gk) && currentPosModal.comboDrinkSize) ? currentPosModal.groups[gk][0] + ' ' + currentPosModal.comboDrinkSize.toUpperCase() : sortPicks_(gk, currentPosModal.groups[gk]).join('/');
+  const posKeys = sortByLibrary_(Object.keys(currentPosModal.groups).filter(gk => posHas(gk) && gk !== posDrinkKey && !(posDrinkKey && posDrinkExtras.includes(gk))));
   const optionParts = posKeys.filter(gk => !isUpsellGroup_(gk)).map(posPlain);
   if (posDrinkKey && posHas(posDrinkKey)) {
     const drink = currentPosModal.groups[posDrinkKey][0] + (isComboDrink_(posDrinkKey) && currentPosModal.comboDrinkSize ? ' ' + currentPosModal.comboDrinkSize.toUpperCase() : '');
-    const ex = posDrinkExtras.filter(posHas).map(gk => currentPosModal.groups[gk].join('/'));
+    const ex = posDrinkExtras.filter(posHas).map(gk => sortPicks_(gk, currentPosModal.groups[gk]).join('/'));
     optionParts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
   optionParts.push(...posKeys.filter(isUpsellGroup_).map(posPlain));
@@ -8010,7 +8061,7 @@ function buildTicketLines_(r, printCount) {
   else payLine = '付款：' + (r[10] || '') + '（已付款）';
 
   // 11-21 老闆（參考大麥）：跟雲端 ticket.js 同一套新樣式——待付款黑底白字、備註框、品名加高、末三碼、內用外帶（出單機指令直接放在文字行裡）
-  var ESC_ = { tallOn: '\x1D\x21\x01\x1C\x21\x08', tallOff: '\x1D\x21\x00\x1C\x21\x00', invOn: '\x1D\x42\x01', invOff: '\x1D\x42\x00', gapOn: '\x1B\x32', gapOff: '\x1B\x4A\x18', noteGap: '\x1B\x4A\x10', optGap: '\x1B\x4A\x08' };   // 11-24 同 ticket.js：品項之間空一行、品名下一行先往下走紙 24 點（≈3mm）
+  var ESC_ = { bigOn: '\x1D\x21\x11\x1C\x21\x0C', tallOn: '\x1D\x21\x01\x1C\x21\x08', tallOff: '\x1D\x21\x00\x1C\x21\x00', invOn: '\x1D\x42\x01', invOff: '\x1D\x42\x00', gapOn: '\x1B\x32', gapOff: '\x1B\x4A\x18', noteGap: '\x1B\x4A\x10', optGap: '\x1B\x4A\x08' };   // 11-24 同 ticket.js：品項之間空一行、品名下一行先往下走紙 24 點（≈3mm）
   var tall_ = function (t) { return ESC_.tallOn + t + ESC_.tallOff; };
   var tailSrc = String(r[38] || '').replace(/\D/g, ''), memSrc = String(r[11] || '').replace(/\D/g, '');
   var tail = tailSrc.length === 3 ? tailSrc : (memSrc.length >= 3 ? memSrc.slice(-3) : '');
@@ -8018,7 +8069,10 @@ function buildTicketLines_(r, printCount) {
   var lines = [];
   if (printCount > 1) lines.push(ESC_.invOn + ESC_.tallOn + padRight_(' 補印（第' + printCount + '次）', W) + ESC_.tallOff + ESC_.invOff);   // 11-24 同 ticket.js：補印黑底白字加高
   if (status === '待收款') lines.push(ESC_.invOn + ESC_.tallOn + padRight_(' 待付款 $' + total, W) + ESC_.tallOff + ESC_.invOff);
-  lines.push('== ' + storeName + ' ==');
+  // 12-28 同 ticket.js：有約時間的單（斷網只會是電話預約）多一行大字取餐時間
+  var bigPick = (channel === '線上' ? String(r[39] || '') !== '1' : tailSrc.length === 3) && pickupTime;   // 大字前後各走紙 2mm，不跟待付款、店名黏在一起
+  if (bigPick) lines.push((lines.length ? ESC_.noteGap : '') + ESC_.invOn + ESC_.bigOn + ('取餐 ' + dateShort + ' ' + pickupTime).trim().replace(/ +/g, ' ') + ESC_.tallOff + ESC_.invOff);
+  lines.push((bigPick ? ESC_.noteGap : '') + '== ' + storeName + ' ==');
   lines.push('訂單 ' + r[1] + (tail ? '  末3碼 ' + tail : ''));
   lines.push('取餐 ' + dateShort + ' ' + pickupTime + '  [' + (channel || '') + ']' + (dine ? ' ' + dine : ''));
   if (status !== '待收款') lines.push(payLine);
