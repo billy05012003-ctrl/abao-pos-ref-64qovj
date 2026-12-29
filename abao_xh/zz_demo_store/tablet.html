@@ -955,7 +955,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.71.0","b":140};
+const POS_VERSION_ = {"v":"1.71.1","b":141};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -8276,7 +8276,7 @@ function buildCupLabels_(r, isDrinkName) {
   });
 }
   // ---- 從 Code.gs 搬來 END ----
-  function bar_(t) { return '\x1B\x4A\x10\x1D\x42\x01' + padRight_(t, 32) + '\x1D\x42\x00'; }   // 12-29 (37c) 走紙 2mm＋整行黑底
+  function bar_(t) { return '\x1B\x4A\x10\x1D\x42\x01\x1D\x21\x01\x1C\x21\x08' + padRight_(t, 32) + '\x1D\x21\x00\x1C\x21\x00\x1D\x42\x00'; }   // 12-29 (37c) 走紙 2mm＋整行黑底高字（同「待付款」）
   return { bar: bar_, lines: buildTicketLines_, labels: buildCupLabels_, drinkCats: COMBO_DRINK_CATEGORY_SOURCE_ };
 })();
 const offlineBuildTicketLines_ = offlineTicketKit_.lines, offlineBuildCupLabels_ = offlineTicketKit_.labels;
