@@ -375,7 +375,7 @@
       <h2 style="margin:0;font-size:1.1rem">📴 離線單（還沒上傳到雲端）</h2>
       <button type="button" class="btn btn-secondary" onclick="closeOfflineList_()">關閉</button>
     </div>
-    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">網路恢復後會自動上傳。取餐付款的單，顧客來付錢時按「已收款」。</div>
+    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">恢復後會自動上傳。取餐付款的單，顧客來付錢時按「已收款」。</div>
     <div id="offline-list"></div>
   </div>
 </div>
@@ -952,7 +952,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.70.1","b":139};
+const POS_VERSION_ = {"v":"1.72.0","b":142};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1066,6 +1066,7 @@ function withPosPerm_(code, label, fn, onCancel) {
   openPosStaffPinPrompt_(label + '需要' + role + '以上權限確認', (name, pin) => {
     if (!name) { fn('', ''); return; }   // 這間店還沒建夥伴清單：後端放行，這裡也不擋
     apiPost({ action: 'verifyPosStaffPin', name, pin, storeId: STORE_ID }).then(v => {
+      if (code === 'checkout' && dbBusy_(v) && confirm('系統忙碌，現在驗不了 PIN。\n\n要先照常結帳嗎？')) { fn(name, pin); return; }   // 12-29 (37c)
       if (v.status !== 'ok') { alert(v.message || 'PIN碼錯誤'); if (onCancel) onCancel(); return; }
       if ((POS_ROLE_RANK_[v.role] || 0) < POS_ROLE_RANK_[role]) { alert('這個動作需要「' + role + '」以上權限'); if (onCancel) onCancel(); return; }
       if (!POS_PERM_ALWAYS_ASK_.includes(code)) posPermSession_ = { name, pin, role: v.role, until: Date.now() + POS_PERM_SESSION_MS_ };
@@ -1308,7 +1309,7 @@ function loadUpcomingOrders_() {
 // ---- 11-24 (2s) 補印廚房單：待取餐卡片上的按鈕；不用 PIN（同補印杯貼）；單上最上面印黑底白字「補印（第N次）」----
 //   後端擋：線上單還沒按確認接單、還在排隊／列印中、已作廢、待付款、沒進過出單佇列（快速出單）
 function reprintKitchen_(orderId) {
-  if (posOffline_()) { alert('現在斷網，雲端的單補印不了；離線單請點上方紅條→離線單→「重印這張離線單」'); return; }
+  if (posOffline_()) { alert('現在' + offWhy_() + '，雲端的單補印不了；離線單請點上方紅條→離線單→「重印這張離線單」'); return; }
   if (!confirm('確定要補印「' + orderId + '」的廚房單嗎？\n（單子最上面會印「補印」）')) return;
   apiPost({ action: 'reprint', orderId, storeId: STORE_ID }).then(d => {
     alert(d && d.status === 'ok' ? '已排進出單機，等一下就會印出來（單子最上面印「補印」）' : ((d && d.message) || '補印失敗'));
@@ -1834,7 +1835,7 @@ function acPhoneShow_(ph) {
 }
 function loadAftercare_() {
   const box = document.getElementById('aftercare-box');
-  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">現在斷網，網路恢復後再看售後名單</div>'; return; }
+  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">現在' + offWhy_() + '，恢復後再看售後名單</div>'; return; }
   box.innerHTML = '<div class="empty-hint">載入中...</div>';
   apiGet({ action: 'aftercareList', storeId: STORE_ID }).then(d => {
     if (d.status !== 'ok') { box.innerHTML = '<div class="empty-hint">' + escapeHtml_(d.message || '讀取失敗') + '</div>'; return; }
@@ -1873,7 +1874,7 @@ function renderAftercare_() {
   box.innerHTML = head + body + foot;
 }
 function aftercareMark_(id, result, note) {
-  if (posOffline_()) { alert('現在斷網，網路恢復後再按'); return; }
+  if (posOffline_()) { alert('現在' + offWhy_() + '，恢復後再按'); return; }
   const r = (aftercare_.rows || []).find(x => x.id === id);
   const staff = acStaff_();
   apiPost({ action: 'aftercareMark', storeId: STORE_ID, id, result, note: note !== undefined ? note : (r && r.note) || '', staffName: staff || '平板' }).then(d => {
@@ -1889,7 +1890,7 @@ function aftercareNote_(id) {
   aftercareMark_(id, r && r.status !== '待打' ? r.status : '已打電話', v.slice(0, 200));
 }
 function aftercarePickNow_(btn) {
-  if (posOffline_()) { alert('現在斷網，網路恢復後再按'); return; }
+  if (posOffline_()) { alert('現在' + offWhy_() + '，恢復後再按'); return; }
   btn.disabled = true;
   const staff = acStaff_();
   apiPost({ action: 'aftercarePickNow', storeId: STORE_ID, staffName: staff || '平板' }).then(d => {
@@ -1904,7 +1905,7 @@ function aftercarePickNow_(btn) {
 // 手機：是會員→掛會員＋補點數（不補折扣；待收款的單收款時入帳）；不是會員→記聯絡電話。市話→記聯絡電話（沒打區碼自動補門市區碼）
 let contactOrder_ = null, contactAfter_ = null;   // contactAfter_：補完（或取消）之後要做的事（收款視窗用來回到收款）
 function openContactSet_(orderId, after) {
-  if (posOffline_()) { alert('現在斷網，網路恢復後再補'); if (after) after(); return; }
+  if (posOffline_()) { alert('現在' + offWhy_() + '，恢復後再補'); if (after) after(); return; }
   contactOrder_ = orderId; contactAfter_ = after || null;
   document.getElementById('pos-contact-order-id').textContent = orderId;
   const inp = document.getElementById('pos-contact-phone'); inp.value = '';
@@ -3428,7 +3429,7 @@ let memberPanelOpen_ = false;   // 會員兌換券/集點/贈送區是否展開(
 let qpFound_ = null;
 function qpOpen_() {
   if (!selectedMember) { alert('請先查詢/選擇會員'); return; }
-  if (posOffline_()) { alert('網路中斷時不能快速發點，網路恢復後再補'); return; }
+  if (posOffline_()) { alert(offWhy_() + '時不能快速發點，恢復後再補'); return; }
   qpFound_ = null;
   const days = Array.from({ length: 8 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i);
     const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -3817,7 +3818,7 @@ async function posActQuotaOk_(type) {
   // 10-13 離線收銀：用平板記住的剩餘名額扣掉之後的離線單用量(老闆接受可能超賣一兩份)
   const off = actQuotaOfflineLeft_(a.id);
   if (off && off.left - inCart <= 0) {
-    alert(`「${type}」今天的名額已經滿了（限量 ${off.limit} 組；網路中斷，依這台平板的紀錄判斷）`);
+    alert(`「${type}」今天的名額已經滿了（限量 ${off.limit} 組；${offWhy_()}，依這台平板的紀錄判斷）`);
     return false;
   }
   return true;
@@ -4609,7 +4610,7 @@ function ggAmount_(g) { return g.basis === '實際付款' ? getPosCartFinalTotal
 // 不能送的原因：short＝按鈕小字、msg＝按了跳的說明；可以送回 null
 function ggWhy_(g) {
   const name = '「' + g.goodsName + '」', short = Number(g.minTotal) - ggAmount_(g);
-  if (posOffline_()) return { short: '斷網不能送', msg: '斷網時沒辦法記數量，' + name + '先不要送' };
+  if (posOffline_()) return { short: '現在不能送', msg: offWhy_() + '時沒辦法記數量，' + name + '先不要送' };
   if (g.left !== null && g.left !== undefined && g.left < g.perOrder) return { short: '送完了', msg: name + '這間店已經送完了' };
   if (short > 0) return { short: '還差 $' + short, msg: name + '要' + g.basis + '滿 $' + g.minTotal + '，還差 $' + short };
   if (!selectedMember || selectedMember.offline) return { short: '請先查會員', msg: name + '限會員，請先在上方查詢會員' };
@@ -4836,7 +4837,7 @@ function catHoursMsg_(names, b) {
 }
 // 放行：用平板現有的 PIN 視窗（openPosStaffPinPrompt_）＋後端 verifyPosStaffPin（跟 withPosPerm_ 同一套），店長以上；每次都要輸、不沿用 5 分鐘
 function catHoursAskPin_(title, ok) {
-  if (posOffline_()) { alert(title.replace(/。要放行.*$/, '。') + '\n目前斷網，沒辦法驗證店長 PIN，網路恢復後才能放行。'); return; }
+  if (posOffline_()) { alert(title.replace(/。要放行.*$/, '。') + '\n目前' + offWhy_() + '，沒辦法驗證店長 PIN，恢復後才能放行。'); return; }
   openPosStaffPinPrompt_(title, (name, pin) => {
     if (!name) { ok(); return; }   // 這間店還沒建夥伴清單：跟 withPosPerm_ 一樣不擋
     apiPost({ action: 'verifyPosStaffPin', name, pin, storeId: STORE_ID }).then(v => {
@@ -6357,7 +6358,7 @@ function refreshPosCheckoutInfo_() {
   if (document.getElementById('pos-checkout-panel').style.display === 'none') return;
   const total = getPosCartFinalTotal();
   document.getElementById('pos-checkout-member').textContent = selectedMember && selectedMember.offline
-    ? `已記下會員電話 ${selectedMember.phone}（離線，網路恢復上傳時補點數）`
+    ? `已記下會員電話 ${selectedMember.phone}（離線，恢復上傳時補點數）`
     : selectedMember
     ? `已選會員：${selectedMember.name}（${selectedMember.tier}，本次預估可得 ${posPointsPreview_(total, selectedMember)} 點）`
     : posContactPhone_ ? `未選會員（聯絡電話 ${(custPhone_(posContactPhone_) || {}).display || posContactPhone_}，不累計點數）`   // 11-29 (9m)
@@ -6663,21 +6664,21 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   const restoreBtn = () => { btn.disabled = false; btn.textContent = btnOriginalText; };
   // 10-22 LINE Pay 掃碼(反掃)：開掃碼視窗，掃到付款碼才送(斷網不能用)
   if (paymentMethod === LP_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 LINE Pay 掃碼，' + offlineCashHint_()); restoreBtn(); return; }
+    if (posOffline_()) { alert(offWhy_() + '時不能用 LINE Pay 掃碼，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     lpOpenScan_({ payload });
     return;
   }
   // 11-18 (3d) 線下TWQR：開 QR 視窗(斷網不能用)
   if (paymentMethod === TQ_POS_METHOD_) {
-    if (posOffline_()) { alert('網路中斷時不能用 TWQR，' + offlineCashHint_()); restoreBtn(); return; }
+    if (posOffline_()) { alert(offWhy_() + '時不能用 TWQR，' + offlineCashHint_()); restoreBtn(); return; }
     restoreBtn();
     tqOpen_({ payload });
     return;
   }
   // 10-13 離線收銀：已判定離線就直接存平板＋直接印(兌換券要雲端核銷，離線不能用)
   if (posOffline_()) {
-    if (appliedVouchers.length) { alert('網路中斷時不能用兌換券，請先拿掉兌換券再結帳'); restoreBtn(); return; }
+    if (appliedVouchers.length) { alert(offWhy_() + '時不能用兌換券，請先拿掉兌換券再結帳'); restoreBtn(); return; }
     if (!offlinePayGuard_(paymentMethod)) { restoreBtn(); return; }   // 12-19 斷網收款
     offlineCheckout_(payload, payload.clientKey).finally(restoreBtn);
     return;
@@ -6695,8 +6696,8 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
   };
   const send = (pagerNo, pagerNote) => {
   let again = false;
-  btn.disabled = true; btn.textContent = '送出中...';
-  apiPost(pagerNo ? Object.assign({}, payload, { pagerNo }) : payload).then(data => {
+  const body = pagerNo ? Object.assign({}, payload, { pagerNo }) : payload;
+  const paid = data => {
     if (data.status !== 'ok') {
       if (pagerNo && /^pager_/.test(String(data.code || ''))) {   // 號碼剛被選走／關閉：整張單沒有成立，重新選
         soPicked_ = null;
@@ -6723,11 +6724,34 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     document.getElementById('pos-checkout-panel').style.display = 'none';
     document.getElementById('pos-confirm-panel').style.display = 'block';
     loadRevenue();
+  };
+  // 12-29 (37c) 網路正常、資料庫掛掉（後端回「系統忙碌中」）：同一張第二次還是這樣才問要不要離線結帳（同 19w）
+  const busy = async () => {
+    posFail_ = posFail_.key === payload.clientKey ? { key: payload.clientKey, n: posFail_.n + 1 } : { key: payload.clientKey, n: 1 };
+    if (posFail_.n < 2) { alert('系統忙碌中，這張單還沒有結帳成功。\n\n請再按一次「確認結帳」（內容不要改）'); return; }
+    if (appliedVouchers.length) { alert('系統還是忙碌中。\n\n有用兌換券不能離線結帳：先拿掉兌換券再結帳，或等一下再試。'); return; }
+    if (!confirm('系統忙碌中，又送不出去（網路是好的）。\n\n要改用「離線結帳」嗎？照常出單，恢復後自動上傳。\n（按「取消」可以再試一次）')) return;
+    btn.textContent = '確認中...';
+    if (await dbPing_(5000)) {
+      let d = null;
+      try { d = await apiPost(body); } catch (e) { d = null; }
+      if (d && !dbBusy_(d)) { paid(d); return; }
+    }
+    posFail_ = { key: '', n: 0 };
+    dbEnter_();
+    if (!offlinePayGuard_(paymentMethod)) return;
+    await offlineCheckout_(payload, payload.clientKey, true);
+    soOfflineNote_(pagerNo);
+  };
+  btn.disabled = true; btn.textContent = '送出中...';
+  apiPost(body).then(data => {
+    if (dbBusy_(data)) return busy();   // 12-29 (37c) 網路正常、資料庫掛掉
+    return paid(data);
   }).catch(() => {
     // 10-13：卡頓只請店員再按一次(同一把結帳鍵，第一次其實有送到也不會重複)；已經判定離線才改走離線結帳
     if (posOffline_() && !appliedVouchers.length && confirm('網路中斷了，要改用「離線結帳」嗎？\n（照常出單，網路恢復後自動上傳）')) {
       if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
-      offlineCheckout_(payload, payload.clientKey).then(() => soOfflineNote_(pagerNo));
+      offlineCheckout_(payload, payload.clientKey, true).then(() => soOfflineNote_(pagerNo));
       return;
     }
     // 11-22 (19w)：同一張單連續第二次送不出去（還沒被判定斷網）→ 直接問要不要改離線結帳，不用等網路燈變紅
@@ -6735,7 +6759,7 @@ function submitPosOrderAfterPerm_(btn, total, items, paymentMethod, pickupDate, 
     if (posFail_.n >= 2 && !appliedVouchers.length && confirm('又送不出去（網路不穩）。\n\n要改用「離線結帳」嗎？照常出單，網路恢復後自動上傳。\n（按「取消」可以再試一次）')) {
       posFail_ = { key: '', n: 0 };
       if (!offlinePayGuard_(paymentMethod)) return;   // 12-19 斷網收款
-      offlineCheckout_(payload, payload.clientKey).then(() => soOfflineNote_(pagerNo));
+      offlineCheckout_(payload, payload.clientKey, true).then(() => soOfflineNote_(pagerNo));
       return;
     }
     alert('送出失敗（網路不穩），請再按一次「確認結帳」' + (posFail_.n >= 2 && appliedVouchers.length ? '\n（有用兌換券不能離線結帳，要先拿掉兌換券）' : ''));
@@ -7050,7 +7074,7 @@ function soRender_() {
   const b = document.getElementById('so-banner'), n = soOrders_.length;
   if (document.getElementById('so-overlay').classList.contains('open')) soRenderList_();
   if (!n) { b.style.display = 'none'; return; }
-  b.textContent = '🧾 門市點餐・等付款 ' + n + ' 張：' + soOrders_.slice(0, 3).map(o => o.orderId.slice(-4) + ' $' + o.total).join('｜') + (n > 3 ? '…' : '') + (posOffline_() ? '　（斷網：請改用離線結帳）' : '　按這裡收款');
+  b.textContent = '🧾 門市點餐・等付款 ' + n + ' 張：' + soOrders_.slice(0, 3).map(o => o.orderId.slice(-4) + ' $' + o.total).join('｜') + (n > 3 ? '…' : '') + (posOffline_() ? '　（' + offWhy_() + '：請改用離線結帳）' : '　按這裡收款');
   b.style.display = 'block';
 }
 function soOpen_() { soRenderList_(); document.getElementById('so-overlay').classList.add('open'); soLoad_(); }
@@ -7078,7 +7102,7 @@ function soRenderList_() {
           : `<button type="button" class="btn btn-primary" style="background:#1565c0;border-color:#1565c0" onclick="soCollect_('${escapeHtml_(o.orderId)}')">💵 收款並出單</button>`}
       </div>
     </div>`;
-  }).join('') + (off ? '<div style="font-size:0.8rem;color:#c62828">網路中斷：請照這張卡用「離線結帳」重新點一次、收錢出單，再按「已改用離線結帳重做」；網路回來會自動把原單作廢（不算作廢金額）。</div>' : '');
+  }).join('') + (off ? '<div style="font-size:0.8rem;color:#c62828">' + offWhy_() + '：請照這張卡用「離線結帳」重新點一次、收錢出單，再按「已改用離線結帳重做」；恢復後會自動把原單作廢（不算作廢金額）。</div>' : '');
 }
 // 收款並出單：收款方式（發票）→ 權限同「標記已收款」→ 內用選取餐器號碼 → 後端同一個交易收款＋排廚房單＋配號
 function soCollect_(orderId, amount) {
@@ -7162,7 +7186,7 @@ function soPagerSync_(orders) {
 function soBoardLoad_() {
   const tile = document.getElementById('pmg-pager-tile'), box = document.getElementById('so-board');
   if (!tile || !box) return;
-  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">斷網中，看不到取餐器。結帳時會自動略過選號，請口頭或手寫號碼。</div>'; return; }
+  if (posOffline_()) { box.innerHTML = '<div class="empty-hint">現在' + offWhy_() + '，看不到取餐器。結帳時會自動略過選號，請口頭或手寫號碼。</div>'; return; }
   apiGet({ action: 'pagerBoard', storeId: STORE_ID }).then(d => {
     if (!d || d.status !== 'ok') throw new Error((d && d.message) || '');
     tile.disabled = !d.on; document.getElementById('pmg-pager-soon').style.display = d.on ? 'none' : '';
@@ -7410,7 +7434,7 @@ function lpScanBtnRefresh_() {
   b.style.display = lpScanEnabled_ ? '' : 'none';
   b.disabled = off;
   b.style.opacity = off ? '0.4' : '';
-  b.title = off ? '網路中斷時不能用 LINE Pay 掃碼' : '';
+  b.title = off ? offWhy_() + '時不能用 LINE Pay 掃碼' : '';
   if ((!lpScanEnabled_ || off) && document.getElementById('pos-payment-method').value === LP_POS_METHOD_) setPosPaymentMethod_(posDefaultPayMethod_());
   try { tqBtnRefresh_(); } catch (e) {}   // 11-18 (3d) TWQR 按鈕跟著一起(斷網反灰)
 }
@@ -7696,7 +7720,7 @@ function tqBtnRefresh_() {
   b.style.display = tqEnabled_ ? '' : 'none';
   b.disabled = off;
   b.style.opacity = off ? '0.4' : '';
-  b.title = off ? '網路中斷時不能用 TWQR' : '';
+  b.title = off ? offWhy_() + '時不能用 TWQR' : '';
   if ((!tqEnabled_ || off) && document.getElementById('pos-payment-method').value === TQ_POS_METHOD_) setPosPaymentMethod_(posDefaultPayMethod_());
   if (tqEnabled_ && !off) tqLoadLib_().catch(() => {});   // 先載好畫 QR 的程式，結帳時不用等
 }
@@ -8249,7 +8273,8 @@ function buildCupLabels_(r, isDrinkName) {
   });
 }
   // ---- 從 Code.gs 搬來 END ----
-  return { lines: buildTicketLines_, labels: buildCupLabels_, drinkCats: COMBO_DRINK_CATEGORY_SOURCE_ };
+  function bar_(t) { return '\x1B\x4A\x10\x1D\x42\x01\x1D\x21\x01\x1C\x21\x08' + padRight_(t, 32) + '\x1D\x21\x00\x1C\x21\x00\x1D\x42\x00'; }   // 12-29 (37c) 走紙 2mm＋整行黑底高字（同「待付款」）
+  return { bar: bar_, lines: buildTicketLines_, labels: buildCupLabels_, drinkCats: COMBO_DRINK_CATEGORY_SOURCE_ };
 })();
 const offlineBuildTicketLines_ = offlineTicketKit_.lines, offlineBuildCupLabels_ = offlineTicketKit_.labels;
 
@@ -8260,7 +8285,32 @@ const NET_OFFLINE_AFTER_MS_ = 30000, NET_PROBE_MS_ = 10000, OFFLINE_SYNC_MS_ = 1
 const OFFLINE_Q_KEY_ = 'abao_pos_offline_q_' + STORE_ID, OFFLINE_SEQ_KEY_ = 'abao_pos_offline_seq_' + STORE_ID;
 // 11-16 (2f)：頁面是斷網時從平板存的那份打開的(pos_offline_sw.js 會標記)→當作從沒連上過，開機讀資料失敗 2 次就直接進離線，不用等 30 秒
 let netLastOk_ = window.__ABAO_PAGE_FROM_CACHE__ ? 0 : Date.now(), netFails_ = 0, netOffline_ = false, offlineSyncing_ = false;
-function posOffline_() { return netOffline_; }
+function posOffline_() { return netOffline_ || dbDown_; }
+// 12-29 (37c) 系統忙碌模式：網路和後端都活著、只有資料庫掛掉（後端回 200＋code db／internal，以前當成連線正常，夥伴收不了單）。
+//   夥伴答應離線結帳才進；每 10 秒問一次 cfgVersion，連 2 次正常就開始補傳，真的傳成功一張（或沒有單要傳）才離開；
+//   10 分鐘內又進來＝至少待 5 分鐘（資料庫時好時壞、或只有結帳壞掉時，不要每張都要按兩次）；重開頁面先當正常
+let dbDown_ = false, dbOkN_ = 0, dbSent_ = false, dbHold_ = 0, dbLeft_ = 0;
+function dbBusy_(d) { return !!d && d.status !== 'ok' && (d.code === 'db' || d.code === 'internal'); }
+function offWhy_() { return dbDown_ && !netOffline_ ? '系統忙碌' : '網路中斷'; }
+function dbPing_(ms) {   // 資料庫好了沒（最多等 ms）
+  return Promise.race([apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).then(d => !!d && d.status === 'ok', () => false),
+    new Promise(r => setTimeout(() => r(false), ms))]);
+}
+function dbEnter_() {
+  if (dbDown_) return;
+  dbDown_ = true; dbOkN_ = 0; dbSent_ = false; dbHold_ = Date.now() - dbLeft_ < 600000 ? Date.now() + 300000 : 0;
+  offlineRender_();
+}
+function dbProbe_(good) {
+  if (!dbDown_) return;
+  dbOkN_ = good ? dbOkN_ + 1 : 0;
+  if (dbOkN_ >= 2) { if (offlinePending_().length) offlineSync_(); else dbTryLeave_(); }
+}
+function dbTryLeave_() {
+  if (!dbDown_ || netOffline_ || dbOkN_ < 2 || Date.now() < dbHold_ || !(dbSent_ || !offlinePending_().length)) return;
+  dbDown_ = false; dbLeft_ = Date.now();
+  offlineRender_(); posToast_('✅ 系統恢復了，可以照常結帳');
+}
 let posFail_ = { key: '', n: 0 };   // 11-22 (19w) 同一把結帳鍵連續送不出去幾次
 // 11-22 (19w)：畫面下方小提示（幾秒後自己消失）
 function posToast_(msg, ms) {
@@ -8282,10 +8332,10 @@ function netEval_() {
   if (!off) setTimeout(offlineSync_, 0);
 }
 // 成功/失敗由 apiGet 記；帶跟 checkCfgVersion_ 一樣的版本／出單方式，後台「資料版本」才不會被這個探測蓋成錯的
-function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).catch(() => {}); }
+function netProbe_() { apiGet({ action: 'cfgVersion', storeId: STORE_ID, myVer: cfgMyVer_(), pm: prnReport_() + posVerTail_() }).then(d => dbProbe_(!!d && d.status === 'ok'), () => { dbOkN_ = 0; }); }
 window.addEventListener('offline', netEval_);
 window.addEventListener('online', netProbe_);
-setInterval(() => { if (netOffline_ || netFails_) netProbe_(); else netEval_(); }, NET_PROBE_MS_);
+setInterval(() => { if (netOffline_ || netFails_ || dbDown_) netProbe_(); else netEval_(); }, NET_PROBE_MS_);
 
 // 離線單存在這台平板：[{orderId, clientKey, createdAt, items, totalAmount, paymentMethod, pickupDate, pickupTime, memberPhone, discounts,
 //   staffName, printed, syncedAt, cloudId, failed}]；上傳完的留到隔天(初一名額要算)
@@ -8325,6 +8375,7 @@ function labelName_(name, e) {
   const m = String(name).match(/^([^（]*)(（.*）\s*)$/);
   const base = (m ? m[1] : String(name)).trim(), rest = m ? m[2] : '';
   if (!base) return name;
+  if (Array.isArray(e.skip) && e.skip.some(w => w && base.includes(w))) return name;   // 12-29 (40a) SQL 125：後台填的「品名有這些字就不加」（只看括號前面的品名）
   if (e.pos === '前') return base.startsWith(L) ? name : L + base + rest;
   return base.endsWith(L) ? name : base + L + rest;
 }
@@ -8352,7 +8403,7 @@ function offlineTicketLines_(o) {
   r[11] = o.memberPhone || ''; r[37] = o.dineMode || ''; r[38] = o.phoneTail || '';   // 11-21 末三碼、內用外帶（同雲端出單）
   r[32] = (o.discounts || []).length ? JSON.stringify(o.discounts) : '';
   r[33] = '';
-  return ['【離線單】網路恢復後自動上傳'].concat(offlineBuildTicketLines_(r, 1));
+  return [o.sys ? '【離線單】系統恢復後自動上傳' : '【離線單】網路恢復後自動上傳'].concat(offlineBuildTicketLines_(r, 1), o.dup ? [offlineTicketKit_.bar(' 已有同樣的單就不用做')] : []);
 }
 // 杯貼(10-13)：跟雲端同一套 buildCupLabels_；哪些品名算飲料看菜單裡的飲料分類
 function offlineDrinkTest_() {
@@ -8379,6 +8430,8 @@ async function offlinePrint_(o) {
 // LINEPay QR 等其他非現金 → 要夥伴確認收到錢才離線結帳；取餐付款（還沒收錢）不擋
 function offlinePayGuard_(m) {
   if (!m || m === '現金' || m === '取餐付款') return true;
+  // 12-29 (37c) 系統忙碌時網路是好的，收款手機收得到通知 → 看到收款成功就可以收
+  if (dbDown_ && !netOffline_) return confirm('你選的是「' + m + '」：這張會先存在平板裡，系統不會幫忙對帳。\n\n收款的手機已經看到「收款成功」了嗎？\n（顧客手機畫面不算；按「取消」回去改收現金）');
   if (m === 'LINEPay mini') { alert('網路中斷時 LINEPay mini 收不到收款通知，請改收現金。\n（斷網、停電原則只收現金）'); return false; }
   const lp = /LINE ?Pay/i.test(m);
   return confirm('網路中斷：原則只收現金。\n\n你選的是「' + m + '」' + (lp
@@ -8386,9 +8439,10 @@ function offlinePayGuard_(m) {
     : '：要確定錢已經收到。') + '\n\n確定已經收到錢了嗎？（按「取消」回去改收現金）');
 }
 function offlineCashHint_() {
+  if (dbDown_ && !netOffline_) return '請改收現金' + (posPayEnabled_('LINEPay QR') || posPayEnabled_('LINEPay mini') ? '，或用店裡的 LINE Pay（收款手機要看到「收款成功」）。' : '。');
   return '請改收現金。' + (posPayEnabled_('LINEPay QR') ? '\n店裡 LINE Pay 立牌（LINEPay QR）要用行動網路的手機收到 LINE Pay 商家 App「收款成功」才可以收，顧客手機畫面不算。' : '');
 }
-async function offlineCheckout_(p, clientKey) {
+async function offlineCheckout_(p, clientKey, tried) {
   const q = offlineLoad_();
   const same = q.find(o => o.clientKey === clientKey);   // 同一張已經離線結過(例如按兩下)
   if (same) { offlineShowDone_(same); return; }
@@ -8396,6 +8450,7 @@ async function offlineCheckout_(p, clientKey) {
     orderId: offlineNextId_(), clientKey, createdAt: new Date().toISOString(), storeId: STORE_ID,
     items: p.items, totalAmount: p.totalAmount, paymentMethod: p.paymentMethod, pickupDate: p.pickupDate, pickupTime: p.pickupTime,
     memberPhone: p.memberPhone, discounts: p.discounts, staffName: p.staffName, printed: false, syncedAt: null,
+    ...(tried ? { dup: true } : {}), ...(dbDown_ && !netOffline_ ? { sys: true } : {}),   // 12-29 (37c) dup＝剛剛送過一次，雲端可能已經有同一張
     dineMode: p.dineMode || '', phoneTail: p.phoneTail || '',   // 11-21 內用外帶、電話預約末三碼（補傳時後端補記）
     ...(p.invoiceType ? { invoiceType: p.invoiceType, invoiceNo: p.invoiceNo || '' } : {}),   // 11-21 (3e) 發票選擇一起存，補傳時照這個開
     ...(p.memberCarrier ? { memberCarrier: true } : {})   // 11-21 (3f) 會員載具：補傳時後端照會員電話補上條碼
@@ -8407,15 +8462,16 @@ async function offlineCheckout_(p, clientKey) {
   const q2 = offlineLoad_(), it = q2.find(x => x.clientKey === clientKey);
   if (it) { it.printed = o.printed; offlineSaveAll_(q2); }
   offlineShowDone_(o);
-  if (p.goodsGift) document.getElementById('pos-confirm-points').textContent += '　🎁 斷網中，贈品沒有記到：有送的話請手寫單號';   // 12-26
+  if (p.goodsGift) document.getElementById('pos-confirm-points').textContent += '　🎁 離線單沒有記到贈品：有送的話請手寫單號';   // 12-26
 }
 function offlineShowDone_(o) {
   ggDone_();
   document.getElementById('pos-confirm-order-no').textContent = o.orderId;
   posConfirmChangeShow_(o.paymentMethod);   // 11-22 (19q)
-  const notes = ['📴 離線單：網路恢復後自動上傳'];
+  const notes = ['📴 離線單：恢復後自動上傳'];
+  if (o.dup) notes.push('⚠️廚房如果已經有同樣的單，這張不用做');   // 12-29 (37c)
   if (o.memberPhone) notes.push('會員點數上傳時補發');
-  if (o.invoiceType) notes.push('🧾 電子發票網路恢復後才開' + (o.invoiceType === '有手機載具' ? '（存進手機載具）' : o.invoiceType === '捐贈' ? '（捐贈）' : '（證明聯到時出單機會補印，請顧客稍後再拿或留電話）'));   // 11-21 (3e)
+  if (o.invoiceType) notes.push('🧾 電子發票恢復後才開' + (o.invoiceType === '有手機載具' ? '（存進手機載具）' : o.invoiceType === '捐贈' ? '（捐贈）' : '（證明聯到時出單機會補印，請顧客稍後再拿或留電話）'));   // 11-21 (3e)
   if (o.paymentMethod === '取餐付款') notes.push('⚠️顧客尚未付款：來付錢時點上方紅條→離線單→按「已收款」');
   if (!o.printed) notes.push('⚠️出單機沒有印出來：按下面「重印」，或手寫這張單給廚房');
   document.getElementById('pos-confirm-points').textContent = notes.join('　');
@@ -8428,7 +8484,7 @@ function offlineShowDone_(o) {
 
 // 網路恢復：一張張補傳。網路錯誤就停下等下一輪；後端拒絕(資料錯誤)的標起來不再自動重送、紅條提醒(絕不刪單)
 async function offlineSync_() {
-  if (offlineSyncing_ || netOffline_ || !offlinePending_().length) { offlineRender_(); return; }
+  if (offlineSyncing_ || netOffline_ || (dbDown_ && dbOkN_ < 2) || !offlinePending_().length) { offlineRender_(); return; }
   offlineSyncing_ = true; offlineRender_();
   let synced = 0;
   try {
@@ -8436,19 +8492,25 @@ async function offlineSync_() {
       let d;
       try { d = await apiPost({ action: 'posSyncOffline', storeId: STORE_ID, order: o }); } catch (e) { break; }
       if (d && d.code === 'pos_device') break;   // 平板通行證失效：啟用提示會出來，啟用後再傳
+      if (d && d.code === 'rate_limited') break;   // 12-29 (37c) 送太快：等下一輪，不算失敗
+      // 12-29 (37c) 系統忙碌：整個都忙＝停下等下一輪；別的都正常、只有這張連 3 輪不行＝標上傳失敗，不擋後面的單和出單機
+      const sick = dbBusy_(d);
+      if (sick && !(await dbPing_(5000))) { dbOkN_ = 0; break; }
       const q = offlineLoad_(), it = q.find(x => x.clientKey === o.clientKey);
       if (!it) continue;
       if (d && d.status === 'ok') {
-        it.syncedAt = Date.now(); it.cloudId = d.orderId; synced++;
+        it.syncedAt = Date.now(); it.cloudId = d.orderId; synced++; dbSent_ = true;
         // 上傳途中店員才按已收款：雲端那張還是待收款 → 補按雲端的「已收款」(失敗就留給店員在待取餐訂單按)
         if (it.collected && !o.collected && !d.duplicate) apiPost({ action: 'markOrderCollected', orderId: d.orderId, collectMethod: it.collectMethod, storeId: STORE_ID }).catch(() => {});
       }
+      else if (sick && (it.tries = (it.tries || 0) + 1) < 3) { /* 留著下一輪再傳 */ }
       else it.failed = (d && d.message) || '上傳失敗';
       offlineSaveAll_(q);
       offlineRender_();
     }
   } finally {
     offlineSyncing_ = false;
+    dbTryLeave_();
     offlineRender_();
     if (synced) { loadRevenue(); posToast_('✅ 離線單 ' + synced + ' 張已上傳' + (offlinePending_().length ? '（還有 ' + offlinePending_().length + ' 張等一下再傳）' : '')); }
   }
@@ -8461,7 +8523,7 @@ function offlineRetryFailed_() {
   if (!f.length) return;
   if (!confirm('這些離線單上傳被雲端拒絕：\n' + f.map(o => o.orderId + '：' + o.failed).join('\n') + '\n\n要再試一次嗎？（還是不行請截圖給老闆）')) return;
   const q = offlineLoad_();
-  q.forEach(o => { if (!o.syncedAt) delete o.failed; });
+  q.forEach(o => { if (!o.syncedAt) { delete o.failed; o.tries = 0; } });
   offlineSaveAll_(q);
   offlineSync_();
   offlineRenderList_();
@@ -8524,9 +8586,12 @@ function offlineRender_() {
   if (netOffline_) {
     b.style.background = '#b71c1c';
     b.textContent = '📴 網路中斷・離線收銀中：照常點餐出單，原則只收現金（不能用兌換券、會員折扣），網路恢復後自動上傳' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '') + (typeof posStale_ === 'object' && posStale_.menu && posAtText_('menu') ? '｜菜單是 ' + posAtText_('menu') + ' 存的' : '') + '｜平板請保持連店裡 Wi-Fi';
+  } else if (dbDown_) {
+    b.style.background = '#b71c1c';
+    b.textContent = '⚙️ 系統忙碌・離線收銀中：照常點餐出單（不能用兌換券、會員折扣），恢復後自動上傳。網路是好的，不用動路由器' + (pend ? `｜待上傳 ${pend} 張（按這裡看）` : '');
   } else if (pend) {
     b.style.background = '#e65100';
-    b.textContent = `⏳ 網路已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
+    b.textContent = `⏳ 已恢復，離線單補傳中（剩 ${pend} 張），補傳完出單機才會繼續印線上單`;
   } else if (fail.length) {
     b.style.background = '#6a1b9a';
     b.textContent = `⚠️ 有 ${fail.length} 張離線單上傳失敗（${fail.map(o => o.orderId).join('、')}）：按這裡再試一次，還是不行請截圖給老闆`;
@@ -8539,7 +8604,7 @@ function offlineMember_(phone) {
   selectedMember = { phone, name: '會員 ' + phone, tier: '', points: 0, offline: true };
   memberVouchers = [];
   memberPanelOpen_ = false;
-  document.getElementById('member-info').innerHTML = `<div class="member-card">📴 離線中：已記下會員電話 <b>${escapeHtml_(phone)}</b><br>網路恢復上傳時自動補點數（這張單不套會員折扣、不能用兌換券）</div>`;
+  document.getElementById('member-info').innerHTML = `<div class="member-card">📴 離線中：已記下會員電話 <b>${escapeHtml_(phone)}</b><br>恢復上傳時自動補點數（這張單不套會員折扣、不能用兌換券）</div>`;
   renderPosCart();
 }
 

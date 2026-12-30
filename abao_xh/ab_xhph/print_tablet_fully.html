@@ -710,6 +710,7 @@ $('btnToggle').onclick = async () => {
   });
 });
 
+let claimBadAt_ = 0;   // 12-29 (37c) 從什麼時候開始領不到單（0＝正常）
 async function tick() {
   if (!running || busy) return;
   busy = true; tickStartedAt = Date.now();
@@ -722,7 +723,17 @@ async function tick() {
     const key = getKey();
     const claim = await apiPost({ action: 'claimPrint', storeId: STORE_ID, printKey: key, limit: 3 });
     setState('stPoll', new Date().toLocaleTimeString('zh-TW', { hour12: false }));
-    if (claim.status !== 'ok') { log('領單被拒：' + (claim.message || ''), 'e'); setState('stRun', '出單密碼有誤？', 'bad'); alarm(true); return; }
+    if (claim.status !== 'ok') {
+      log('領單被拒：' + (claim.message || ''), 'e');
+      if (!claimBadAt_) claimBadAt_ = Date.now();
+      if (claim.code === 'db' || claim.code === 'internal') {   // 系統忙碌：不是密碼的問題，自動再試；超過 1 分鐘才變紅提醒
+        setState('stPoll', '系統忙碌，自動再試');
+        if (Date.now() - claimBadAt_ >= 60000) { setState('stRun', '系統忙碌，領不到線上單', 'bad'); alarm(true); }
+        return;
+      }
+      setState('stRun', '出單密碼有誤？', 'bad'); alarm(true); return;
+    }
+    if (claimBadAt_) { claimBadAt_ = 0; setState('stRun', '執行中', 'ok'); alarm(false); }   // 恢復了：清掉舊字
     const invs = Array.isArray(claim.invoices) ? claim.invoices : [];   // 11-20 (3e) 電子發票證明聯（這間店沒開電子發票＝沒有這欄）
     if (!claim.orders.length && !invs.length) { alarm(false); return; }
     gap = 0;
