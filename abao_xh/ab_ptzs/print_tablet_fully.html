@@ -470,7 +470,7 @@ function refreshLabelState(msg, ok) {
   else if (!isNet()) setState('stLabel', '出單機要先改網路才能用藍牙', 'bad');
   else setState('stLabel', '藍牙 ' + getLabelBt(), labelLinkUp ? 'ok' : '');
 }
-// 一張杯貼的版面：①單號 取餐時間｜第幾杯 ②品名＋份量(太長自動縮小) ③冰塊甜度加料、※備註 ④【揪團名字】　價格
+// 一張杯貼的版面：①單號 取餐時間｜內用／外帶／線上自取（12-30）｜第幾杯 ②品名＋份量(太長自動縮小) ③冰塊甜度加料、※備註 ④【揪團名字】　價格
 function labelWrap(g, text, x, y, maxW, lh, maxLines) {
   const lines = [];
   let cur = '';
@@ -517,6 +517,20 @@ function labelCharLines(g, text, maxW, maxLines) {
   if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + '…'; }
   return lines;
 }
+// 12-30 老闆：第一行中間印 內用（黑底白字）／外帶／線上自取。兩邊各要空 8 點，放不下：線上自取縮成「自取」，再放不下就不印（不能疊到單號、杯數）
+function labelDine(g, dine, x0, x1) {
+  const inv = dine === '內用';
+  for (const t of dine === '線上自取' ? [dine, '自取'] : [dine]) {
+    const w = g.measureText(t).width, pad = inv ? 5 : 0;
+    if (x1 - x0 < w + 2 * pad + 16) continue;
+    const x = Math.round((x0 + x1 - w) / 2);
+    if (inv) { g.fillRect(x - pad, 3, Math.ceil(w) + 2 * pad, 28); g.fillStyle = '#fff'; }
+    g.fillText(t, x, inv ? 5 : 6);
+    g.fillStyle = '#000';
+    return t;
+  }
+  return '';
+}
 function drawLabel(lb) {
   const W = LABEL_W_MM * LABEL_DPMM, H = LABEL_H_MM * LABEL_DPMM, M = 8;
   const c = document.createElement('canvas');
@@ -529,6 +543,7 @@ function drawLabel(lb) {
   g.fillText(lb.no + '  ' + lb.time, M, 6);
   const cnt = lb.idx + '/' + lb.total;
   g.fillText(cnt, W - M - g.measureText(cnt).width, 6);
+  if (lb.dine) labelDine(g, String(lb.dine), M + g.measureText(lb.no + '  ' + lb.time).width, W - M - g.measureText(cnt).width);
   g.fillRect(M, 36, W - 2 * M, 2);
   let px = 36;
   g.font = font(px, true);
@@ -622,7 +637,7 @@ async function labelProbe() {
   refreshLabelState(labelLinkUp ? '藍牙 ' + getLabelBt() + '（正常）' : '⚠ 標籤機連不上', labelLinkUp);
   return labelLinkUp;
 }
-const LABEL_SAMPLE = { no: '0030', time: '08:30', idx: 2, total: 3, name: '阿薩姆奶茶 L', opts: ['少冰', '半糖', '加茶珠'], note: '', who: '小美', price: '$45' };
+const LABEL_SAMPLE = { no: '0030', time: '08:30', dine: '內用', idx: 2, total: 3, name: '阿薩姆奶茶 L', opts: ['少冰', '半糖', '加茶珠'], note: '', who: '小美', price: '$45' };
 
 // 送印：照這台平板設定的出單方式
 function printerSend(bytes) { return isNet() ? eposPrint(bytes) : fullyPrint(bytes); }
