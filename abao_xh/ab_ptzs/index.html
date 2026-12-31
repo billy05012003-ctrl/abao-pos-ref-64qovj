@@ -2732,7 +2732,7 @@ function rebuildDrinkComboDerivedData_() {
   // 這裡把選項本身的priceM/priceL歸零，避免calcModalUnitPrice()裡「逐一掃過所有已選選項疊加金額」的
   // 通用邏輯又把同一筆飲料加價重複疊加一次(通用邏輯原本是為drink_topping這種選項設計的，combo_drink不該套用)
   Object.keys(COMBO_DRINK_PRICES).forEach(gk => {
-    OPTION_GROUPS[gk].options = OPTION_GROUPS[gk].options.map(opt => ({ name: opt.name, price: 0 }));
+    OPTION_GROUPS[gk].options = OPTION_GROUPS[gk].options.map(opt => opt.onlineVisible === false ? { name: opt.name, price: 0, onlineVisible: false } : { name: opt.name, price: 0 });   // 12-31 (42b) 只給平板的選項（玉米濃湯）線上不顯示
   });
 }
 
