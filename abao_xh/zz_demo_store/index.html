@@ -1291,7 +1291,7 @@ const STORE_MODE_ = (function () {
 var STORE_ORDER_CFG_ = null;   // 後端 storeScheduleSettings 的 storeOrder（沒帶＝這間店沒開門市點餐）
 var soDine_ = '', soPagerNo_ = null, soPagerSkip_ = false, soPagerFree_ = null, soDupChoice_ = null;
 // 12-28 (37e) 還沒開放的門市（部署門市清單.json 的 soon）：從 LINE 選單進來先選店，這幾間灰色不能點。空的＝這個客戶沒有預告，全部照舊
-const SOON_STORES_ = [{"storeId":"ab_xhzx","name":"溪湖忠孝店","text":"即將開放線上點餐"},{"storeId":"ab_xhph","name":"溪湖平和店","text":"即將開放線上點餐"},{"storeId":"ab_ptzs","name":"埤頭彰水店","text":"即將開放線上點餐"}];   // @@部署寫入預告門市@@
+const SOON_STORES_ = [{"storeId":"ab_xhzx","name":"溪湖忠孝店","text":"12/31 14:00 開放線上點餐"},{"storeId":"ab_xhph","name":"溪湖平和店","text":"12/31 14:00 開放線上點餐"},{"storeId":"ab_ptzs","name":"埤頭彰水店","text":"12/31 14:00 開放線上點餐"}];   // @@部署寫入預告門市@@
 const RM_JOIN_KEY_ = 'abao_rm_join' + TENANT_SFX_;
 let rmJoining_ = false;   // 選店畫面按「只要加入會員」：註冊好再回來選店，這段時間不算選了這間
 try { const t = Number(sessionStorage.getItem(RM_JOIN_KEY_) || 0); rmJoining_ = SOON_STORES_.length > 0 && t > 0 && Date.now() - t < 3600000; } catch (e) {}
@@ -2734,7 +2734,7 @@ function rebuildDrinkComboDerivedData_() {
   // 這裡把選項本身的priceM/priceL歸零，避免calcModalUnitPrice()裡「逐一掃過所有已選選項疊加金額」的
   // 通用邏輯又把同一筆飲料加價重複疊加一次(通用邏輯原本是為drink_topping這種選項設計的，combo_drink不該套用)
   Object.keys(COMBO_DRINK_PRICES).forEach(gk => {
-    OPTION_GROUPS[gk].options = OPTION_GROUPS[gk].options.map(opt => ({ name: opt.name, price: 0 }));
+    OPTION_GROUPS[gk].options = OPTION_GROUPS[gk].options.map(opt => opt.onlineVisible === false ? { name: opt.name, price: 0, onlineVisible: false } : { name: opt.name, price: 0 });   // 12-31 (42b) 只給平板的選項（玉米濃湯）線上不顯示
   });
 }
 

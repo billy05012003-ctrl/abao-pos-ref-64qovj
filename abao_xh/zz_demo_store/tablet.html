@@ -955,7 +955,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.73.0","b":143};
+const POS_VERSION_ = {"v":"1.74.0","b":145};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3720,6 +3720,7 @@ function showDrinkUpgradePicker() {
   const options = [];
   posCart.forEach(line => {
     if (line.comboDrinkName) {
+      if (comboFoodOf_(line.comboDrinkName)) return;   // 12-31 (42b) 換成濃湯的套餐沒有飲品可以升級
       // 已經升級成某個目標飲品的話不再列出同一條規則，避免重複點擊重複加價(2026-09-16修正，
       // 比照套餐客製化畫面內建的飲品升級同一套邏輯)
       DRINK_UPGRADE_RULES.filter(r => r.sourceCategory === line.cat && r.targetItem !== line.comboDrinkName).forEach(rule => {
@@ -4512,7 +4513,34 @@ function groupsForCategory(cat, itemName) {
 }
 function drinkGroupsFor(drinkName) {
   const cat = DRINK_ITEM_CATEGORY[drinkName];
+  if (!cat && comboFoodOf_(drinkName)) return [];
   return cat ? groupsForCategory(cat, drinkName) : ['ice_level', 'sweetness'];
+}
+// 12-31 (42b) 老闆：套餐飲品可以換玉米濃湯——選項名字去掉「小杯／中杯／大杯」後，是菜單上「不是飲料」分類的品項 → 回那道品項；飲料回 null
+//   選項建在後台「$25飲品／$20飲品／中杯紅茶」那幾組（每個只填一種杯的加價），不問冰塊甜度、不跳小視窗、不能再「飲品升級」、跟單點那道一起售完
+function comboFoodOf_(name) {
+  const full = String(name || ''), n = full.replace(/^(小杯|中杯|大杯)/, '');
+  if (!n || DRINK_ITEM_CATEGORY[full] || DRINK_ITEM_CATEGORY[n]) return null;
+  const all = CATALOG_ALL_ || {};
+  for (const cat of Object.keys(all)) if (!DRINK_FAMILY.includes(cat) && (all[cat] || []).some(i => i.name === n)) return { cat, name: n };
+  return null;
+}
+// 只有一種杯的「不是飲料」選項 → 那個杯的加價和份量；其他（飲料、兩種杯都有）回 null＝照舊跳小視窗
+function comboFoodOne_(gk, name) {
+  if (!comboFoodOf_(name)) return null;
+  if (!isComboDrink_(gk)) return { size: String(name).includes('大杯') ? 'l' : 'm', price: 0 };   // 小飲料那組：加價在選項自己身上
+  const p = comboDrinkPrices_(gk, name) || {}, a = ['m', 'l'].filter(z => p[z] != null);
+  return p.single != null ? { size: '', price: p.single } : a.length === 1 ? { size: a[0], price: p[a[0]] } : null;
+}
+function pickComboFood_(gk, name) {   // 點了就好，不跳小視窗
+  const one = comboFoodOne_(gk, name);
+  if (!one) return false;
+  clearPosDrinkCustom();
+  currentPosModal.activeDrinkGroupKey = gk;
+  currentPosModal.comboDrinkName = name;
+  currentPosModal.comboDrinkSize = one.size;
+  currentPosModal.comboDrinkBasePrice = currentPosModal.comboDrinkPrice = one.price;
+  return true;
 }
 
 let posCart = [];
@@ -5737,7 +5765,9 @@ function renderPosOptionGroup(container, gKey) {
     const displayName = cols === 1 ? opt.name : chunkNameForWrap(opt.name);
     // 客製化選項本身也可能被登記在ITEM_LIST的「品項上下架」清單裡(例如加起司、茶珠)，
     // 用同一份本機狀態擋掉不能選，跟品項上下架管理清單(渲染自ITEM_LIST)的分類key保持一致
-    const unavailStatus = POS_LOCAL_ADDON_STATUS_NAMES.has(opt.name) ? getPosLocalItemStatus(POS_LOCAL_ADDON_STATUS_CATEGORY, opt.name) : null;
+    const food = isComboDrink_(gKey) || gKey === 'small_drink' ? comboFoodOf_(opt.name) : null;   // 12-31 (42b)
+    const unavailStatus = POS_LOCAL_ADDON_STATUS_NAMES.has(opt.name) ? getPosLocalItemStatus(POS_LOCAL_ADDON_STATUS_CATEGORY, opt.name) : food ? getPosLocalItemStatus(food.cat, food.name) : null;
+    const foodOne = food && isComboDrink_(gKey) ? comboFoodOne_(gKey, opt.name) : null;
     if (unavailStatus) label.style.opacity = '0.5';
     const unavailLabel = unavailStatus ? `<span style="color:#A32D2D;font-size:0.72rem;">（${unavailStatus === '永久下架' ? '已下架' : '本日售完'}）</span>` : '';
     if (opt.priceM != null || opt.priceL != null) {
@@ -5746,7 +5776,7 @@ function renderPosOptionGroup(container, gKey) {
       if (opt.priceL != null) sizeParts.push(`L +$${opt.priceL}`);
       label.innerHTML = `<input type="${inputType}" name="${groupName}" value="${opt.name}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${unavailLabel}<br><span style="margin-left:20px;color:var(--muted);font-size:0.76rem;">${sizeParts.join('　')}</span>`;
     } else {
-      const priceLabel = opt.price ? (opt.price > 0 ? ' +$' + opt.price : ' -$' + Math.abs(opt.price)) : '';
+      const priceLabel = foodOne && foodOne.price ? ' +$' + foodOne.price : opt.price ? (opt.price > 0 ? ' +$' + opt.price : ' -$' + Math.abs(opt.price)) : '';
       label.innerHTML = `<input type="${inputType}" name="${groupName}" value="${opt.name}" id="${id}" autocomplete="off" ${autoCheck ? 'checked' : ''} ${unavailStatus ? 'disabled' : ''}> ${displayName}${priceLabel}${unavailLabel}`;
     }
     optWrap.appendChild(label);
@@ -5777,10 +5807,10 @@ function renderPosOptionGroup(container, gKey) {
         else currentPosModal.groups[gKey] = currentPosModal.groups[gKey].filter(v => v !== inp.value);
       }
       if (isComboDrink_(gKey)) {
-        if (inp.checked) openPosDrinkCustom(inp.value, gKey);
+        if (inp.checked) { if (!pickComboFood_(gKey, inp.value)) openPosDrinkCustom(inp.value, gKey); }
         else clearPosDrinkCustom();
       } else if (gKey === 'small_drink') {
-        if (inp.checked) openPosSmallDrinkCustom(inp.value);
+        if (inp.checked) { if (!pickComboFood_(gKey, inp.value)) openPosSmallDrinkCustom(inp.value); }
         else clearPosDrinkCustom();
       }
       updatePosItemModalTotal();
@@ -5818,7 +5848,9 @@ function renderPosOptionGroup(container, gKey) {
 // 12-27 (37b) 套餐飲料 55 種要一直滑：上面加分類標籤（名稱、順序跟左邊「飲品」一樣），點了只列那一類；預設「全部」＝跟以前一樣。
 //   選項全部照樣產生、只是藏起來，算價、送單不變；分不出兩類以上就不加標籤
 function posDrinkTabs_(wrap, optWrap, gKey) {
-  const ALL = '全部', OTHER = '其他';
+  const ALL = '全部';
+  const foods = [...new Set([...optWrap.querySelectorAll('input')].filter(i => !DRINK_ITEM_CATEGORY[i.value]).map(i => (comboFoodOf_(i.value) || {}).name || ''))];
+  const OTHER = foods.length === 1 && foods[0] ? foods[0] : '其他';   // 12-31 (42b) 例：玉米濃湯
   const rows = [...optWrap.children].map(label => { const inp = label.querySelector('input'); return { label, inp, cat: DRINK_ITEM_CATEGORY[inp.value] || OTHER }; });
   const cats = Object.keys(CATALOG_ALL_ || {}).filter(c => rows.some(r => r.cat === c));
   if (cats.length < 2) return;
@@ -5954,6 +5986,7 @@ function openPosDrinkCustom(drinkName, gk) {
 function renderComboDrinkUpgradeSection() {
   const el = document.getElementById('pos-drink-upgrade-section');
   if (!el || !currentPosModal || !currentPosModal.comboDrinkName) return;
+  if (comboFoodOf_(currentPosModal.comboDrinkName)) { el.innerHTML = ''; return; }
   const cat = currentPosModal.cat;
   // 已經升級成某個目標飲品後，不再顯示同一條「升級成OO」規則——不然重複點會重複加價，
   // 而且已經是該飲品了、再顯示同樣的升級選項邏輯上不合理(2026-09-16修正)
@@ -6154,11 +6187,12 @@ function confirmAddToPosCart() {
   const posDrinkKey = currentPosModal.activeDrinkGroupKey;
   const posDrinkExtras = sortByLibrary_(currentPosModal.comboDrinkExtraGroups || []);
   const posHas = gk => currentPosModal.groups[gk] && currentPosModal.groups[gk].length;
-  const posPlain = gk => (isComboDrink_(gk) && currentPosModal.comboDrinkSize) ? currentPosModal.groups[gk][0] + ' ' + currentPosModal.comboDrinkSize.toUpperCase() : sortPicks_(gk, currentPosModal.groups[gk]).join('/');
+  const posSizeTxt = gk => isComboDrink_(gk) && currentPosModal.comboDrinkSize && !comboFoodOne_(gk, currentPosModal.groups[gk][0]);   // 12-31 (42b) 小杯玉米濃湯：杯已經在名字裡，不加 M／L
+  const posPlain = gk => posSizeTxt(gk) ? currentPosModal.groups[gk][0] + ' ' + currentPosModal.comboDrinkSize.toUpperCase() : sortPicks_(gk, currentPosModal.groups[gk]).join('/');
   const posKeys = sortByLibrary_(Object.keys(currentPosModal.groups).filter(gk => posHas(gk) && gk !== posDrinkKey && !(posDrinkKey && posDrinkExtras.includes(gk))));
   const optionParts = posKeys.filter(gk => !isUpsellGroup_(gk)).map(posPlain);
   if (posDrinkKey && posHas(posDrinkKey)) {
-    const drink = currentPosModal.groups[posDrinkKey][0] + (isComboDrink_(posDrinkKey) && currentPosModal.comboDrinkSize ? ' ' + currentPosModal.comboDrinkSize.toUpperCase() : '');
+    const drink = currentPosModal.groups[posDrinkKey][0] + (posSizeTxt(posDrinkKey) ? ' ' + currentPosModal.comboDrinkSize.toUpperCase() : '');
     const ex = posDrinkExtras.filter(posHas).map(gk => sortPicks_(gk, currentPosModal.groups[gk]).join('/'));
     optionParts.push('飲料：' + drink + (ex.length ? '（' + ex.join('、') + '）' : ''));
   }
