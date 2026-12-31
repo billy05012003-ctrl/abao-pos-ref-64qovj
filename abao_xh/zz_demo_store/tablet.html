@@ -955,7 +955,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.74.0","b":145};
+const POS_VERSION_ = {"v":"1.75.0","b":147};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -3943,12 +3943,14 @@ function posReqTag_(b) { return '先點' + posShortName_(posReqLabel_(b)) + (b.s
 function posGiftCapped_(b) { return posAutoCapped_(b) || !!(b.pairMode === '每份送一份' && (b.requireItem || b.requireCat)); }
 // 12-04 (1A) 老闆：同款配對類活動（八大節氣同款六折、加一元多一件、買一送一）同一張單最多按「每人組數」次——
 //   活動「每人」沒填＝1 組（跟線上 homeActPerPerson_ 一樣）；這張券沒綁今天的門市活動＝不限（照舊）。分兩張單擋不住（老闆選 A）
+// 12-31 (36f-4) 老闆：所有綁活動的券都看「每人限領」——有填 N＝同一張單最多按 N 次；沒填＝不限（同款配對後台規定一定要填，舊資料沒填照舊 1 組）
+//   贈品、每滿額折一份另外還有「不超過點的份數／滿額份數」。點餐頁 isOnceAct_、後端 discount.js actOncePerDay 同一套
 function posPairCap_(type) {
-  const b = VOUCHER_BEHAVIOR[type] || {};
-  if (b.pairMode !== '同款' && b.pairMode !== '同款同客製化') return 0;
-  const acts = posTodayActsOf_(type);
-  return acts.length ? Math.max(...acts.map(a => (Number(a.perPerson) > 0 ? Number(a.perPerson) : 1))) : 0;
+  const b = VOUCHER_BEHAVIOR[type] || {}, pair = b.pairMode === '同款' || b.pairMode === '同款同客製化';
+  const caps = posTodayActsOf_(type).map(a => (Number(a.perPerson) > 0 ? Number(a.perPerson) : pair ? 1 : 0));
+  return caps.length && caps.every(n => n > 0) ? Math.max(...caps) : 0;
 }
+const posCapUnit_ = b => (b.autoAddItem || b.pairMode === '每份送一份' || b.pairMode === '每滿額折一份' || (!b.pairMode && b.requireCat && b.targetItem) ? '份' : '組');
 // 12-04 老闆：加一元多一件按第二次（第 2 組）時，這一列沒有「還沒配對的原價那一份」就自動加「一份原價＋一份 $1」——
 //   一組＝一份原價＋一份 $1；這一列原價份數＝份數−已套用組數，還沒配對的＝份數−2×組數。原本只會多加一份 $1（3 份收 $101）
 function posAddOneUnits_(lineKey, type) {
@@ -4143,7 +4145,7 @@ async function applyDirectDiscount(type) {
   }
   // 12-04 (1A)：同款配對類活動同一張單最多按每人組數
   const pairCap = posPairCap_(type);
-  if (pairCap && sent >= pairCap) { alert(`「${type}」每人每天最多 ${pairCap} 組，這張單已經用了 ${sent} 組`); return; }
+  if (pairCap && sent >= pairCap) { const u = posCapUnit_(behavior); alert(`「${type}」每人每天最多 ${pairCap} ${u}，這張單已經用了 ${sent} ${u}`); return; }
   // 12-04 冬至：每滿額折一份——先要有玉米濃湯，再看以外的餐點滿幾個 $100
   let spendLine = null;
   if (isPosSpend_(behavior)) {

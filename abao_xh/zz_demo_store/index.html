@@ -2066,6 +2066,8 @@ function loadPromoSettings() {
   });
 }
 const promoSettingsReady = loadPromoSettings();
+var promoRetry_ = false;   // 12-31 (36f-4) 金額不符時重讀活動設定（一次）
+function promoSig_() { return JSON.stringify([VOUCHER_BEHAVIOR, (HOME_ACTS || []).map(a => [a.id, a.promo, a.perPerson, a.limit, a.status, a.dates])]); }
 loadShopMemberTiers_();   // 會員等級權益(2026-09-25)
 
 let cart = []; // {key, name, size, price, qty}
@@ -3082,7 +3084,7 @@ function spendActHint_() {
   for (const a of (HOME_ACTS || [])) {
     const b = VOUCHER_BEHAVIOR[a.promo];
     if (!isSpendStep_(b) || a.status === '停用' || (a.channels || []).indexOf('線上') === -1 || (a.dates || []).indexOf(pick) === -1) continue;
-    const want = spendTargetLines_(b).reduce((t, c) => t + c.qty, 0);
+    const want = Math.min(spendTargetLines_(b).reduce((t, c) => t + c.qty, 0), actCapN_(a.id));
     if (!want) continue;
     const spend = spendOf_(b), cups = Math.floor(spend / b.spendStep);
     if (cups >= want) continue;
@@ -3113,7 +3115,7 @@ function openGiftPick_(voucherId) {
   const v = checkoutMemberVouchers.find(x => x.voucherId === voucherId);
   const b = v && VOUCHER_BEHAVIOR[v.type];
   if (!isPickGift_(b)) return;
-  const left = perUnitGiftQty_(b) - giftPicksOf_(voucherId).length;
+  const left = Math.min(perUnitGiftQty_(b), actCapOf_(voucherId)) - giftPicksOf_(voucherId).length;
   if (left <= 0) return;
   let ov = document.getElementById('giftpick-overlay');
   if (!ov) {
@@ -3170,7 +3172,13 @@ function chooseGiftPick_(voucherId, name) {
 }
 function actVouchersForPickup_() {
   const pick = currentPickupISO_();
-  return checkoutMemberVouchers.filter(v => v.actDate && v.actDate === pick && VOUCHER_BEHAVIOR[v.type] && !actFullBlocked_.has(v.voucherId));
+  const seen = new Set();   // 12-31 (36f-4) 一張券管整張單的活動，手上不小心有兩張也只用一張（後端合起來算）
+  return checkoutMemberVouchers.filter(v => {
+    if (!(v.actDate && v.actDate === pick && VOUCHER_BEHAVIOR[v.type] && !actFullBlocked_.has(v.voucherId))) return false;
+    if (!v.actId || !isOnceAct_(VOUCHER_BEHAVIOR[v.type])) return true;
+    if (seen.has(v.actId)) return false;
+    seen.add(v.actId); return true;
+  });
 }
 var actFullBlocked_ = new Set();   // 第三波：送單時後端回「名額已滿」的活動券，這次不再自動套用
 function catalogItemByName_(name) {
@@ -3224,6 +3232,15 @@ function samePairBest_(promo, pool) {
   return best;
 }
 const isSamePair_ = b => b && (b.pairMode === '同款' || b.pairMode === '同款同客製化');
+// 12-31 (36f-4) 老闆：每人限領有填 N＝最多 N 組（份），空白＝不限組數。這幾類一張券管整張單（每人每個活動日 1 張券、1 張單），單內最多 N 組；
+//   同款配對照舊一張券一組、發 N 張。後端 discount.js actOncePerDay、平板 posPairCap_ 同一套，改一邊要改另一邊
+const isOnceAct_ = b => !!b && (b.pairMode === '每份送一份' || b.pairMode === '每滿額折一份' || (!b.pairMode && !!(b.targetCat || (b.requireCat && b.targetItem))));
+function actCapN_(actId) { const a = (HOME_ACTS || []).find(x => x.id === actId); return a && Number(a.perPerson) > 0 ? Number(a.perPerson) : Infinity; }
+function actCapOf_(voucherId) {   // 這張活動券單內最多幾組（份）；不是這幾類或沒填＝不限
+  const v = memberAllVouchers_.find(x => x.voucherId === voucherId) || checkoutMemberVouchers.find(x => x.voucherId === voucherId);
+  return v && v.actId && isOnceAct_(VOUCHER_BEHAVIOR[v.type]) ? actCapN_(v.actId) : Infinity;
+}
+function actCapTxt_(cap, unit) { return cap === Infinity ? '' : `，最多 ${cap} ${unit}`; }
 const isAddOne_ = b => b && b.pairMode === '同款同客製化' && b.effect === 'addOne';
 const lineSize_ = c => String(c.size || '').toUpperCase();
 const lineBase_ = c => (c.basePrice != null ? c.basePrice : c.price);
@@ -3274,7 +3291,7 @@ function syncActGifts_() {
     }
     // 節氣贈品二選一：顧客選好的贈品留到可以送的份數(套餐刪掉/改份數就拿掉多的)，還沒選完的記起來請顧客選
     if (isPickGift_(b)) {
-      const n = perUnitGiftQty_(b), picks = giftPicksOf_(v.voucherId);
+      const n = Math.min(perUnitGiftQty_(b), actCapOf_(v.voucherId)), picks = giftPicksOf_(v.voucherId);
       picks.slice(0, n).forEach(c => want.add(c.lineKey));
       if (picks.length < n && !giftPickPending_) giftPickPending_ = { voucherId: v.voucherId, type: v.type, left: n - picks.length };
       return;
@@ -3284,7 +3301,7 @@ function syncActGifts_() {
     const perUnit = b.pairMode === '每份送一份';
     if (perUnit ? !perUnitGiftQty_(b) : !b.requireCat) return;
     if (actGiftState_(v) !== 'ok') return;
-    const qty = perUnit ? perUnitGiftQty_(b) : Math.max(1, reqCatQty_(b));
+    const qty = Math.min(perUnit ? perUnitGiftQty_(b) : Math.max(1, reqCatQty_(b)), actCapOf_(v.voucherId));
     want.add(key);
     const cur = cart.find(c => c.lineKey === key);
     if (cur) { if (cur.qty !== qty) { cur.qty = qty; changed = true; } return; }
@@ -3314,7 +3331,7 @@ function maybeAutoClaim_() {
       if (!b || a.status === '停用' || (a.channels || []).indexOf('線上') === -1 || (a.dates || []).indexOf(pick) === -1) return false;
       const have = memberAllVouchers_.filter(v => v.actId === a.id && v.actDate === pick).length;
       const key = a.id + '|' + pick + '|' + have;
-      return have < (Number(a.perPerson) > 0 ? Number(a.perPerson) : 1) && !autoClaimTried_.has(key) && actCartMatch_(b);
+      return have < homeActPerPerson_(a) && !autoClaimTried_.has(key) && actCartMatch_(b);
     }).map(a => a.id);
     if (!ids.length) return;
     ids.forEach(id => autoClaimTried_.add(id + '|' + pick + '|' + memberAllVouchers_.filter(v => v.actId === id && v.actDate === pick).length));
@@ -3366,7 +3383,7 @@ function recalcVoucherDiscounts_(dry) {
     if (b.mode === 'fixed') { v.discountAmount = b.amount; return; }
     if (v.spendPick) {
       // 冬至：每滿額折一份，貴的先折(同一件只被一種優惠折)
-      const n = Math.floor(spendOf_(b) / b.spendStep);
+      const n = Math.min(Math.floor(spendOf_(b) / b.spendStep), actCapOf_(v.voucherId));
       let amt = 0, k = 0;
       spendTargetLines_(b).sort((x, y) => lineBase_(y) - lineBase_(x)).forEach(c => {
         while (k < n && (used[c.lineKey] || 0) < c.qty) { used[c.lineKey] = (used[c.lineKey] || 0) + 1; amt += spendUnitDiscount_(b, lineBase_(c)); k++; }
@@ -3435,7 +3452,8 @@ function recalcVoucherDiscounts_(dry) {
     });
     pool.sort((a, b2) => b2.price - a.price);
     let amount = 0;
-    for (let k = 1; k < pool.length; k += 2) {
+    const cap = actCapOf_(v.voucherId);
+    for (let k = 1, g = 0; k < pool.length && g < cap; k += 2, g++) {
       amount += tierPromoUnitDiscount_(b.effect || 'discount50', pool[k].price);
       used[pool[k].c.lineKey] = (used[pool[k].c.lineKey] || 0) + 1;
       used[pool[k - 1].c.lineKey] = (used[pool[k - 1].c.lineKey] || 0) + 1;
@@ -3995,6 +4013,7 @@ function actPairHint_(b) {
   return `同一款「${names}」${opts}點兩份，第二份${eff}`;
 }
 function actVoucherRow_(v, b, pick) {
+  const cap = actCapOf_(v.voucherId);   // 12-31 (36f-4)
   const dateTxt = `${homeMd_(v.actDate)}（${homeWd_(v.actDate)}）`;
   const btn = (label, js) => `<button type="button" class="btn-secondary" style="width:auto;padding:3px 10px;margin-top:0;font-size:0.76rem;flex:none;" onclick="${js}">${label}</button>`;
   let status = '', action = '', on = false;
@@ -4019,14 +4038,14 @@ function actVoucherRow_(v, b, pick) {
     const sel = checkoutSelectedVouchers.find(x => x.voucherId === v.voucherId);
     const names = escapeHtml_(spendTargets_(b).join('或'));
     on = !!(sel && sel.discountAmount);
-    status = on ? `已自動套用，折 $${sel.discountAmount}` : `${names}以外的餐點每滿 $${b.spendStep}，${names}${spendEffText_(b)}一份`;
+    status = on ? `已自動套用，折 $${sel.discountAmount}` : `${names}以外的餐點每滿 $${b.spendStep}，${names}${spendEffText_(b)}一份${actCapTxt_(cap, '份')}`;
     if (!spendTargetLines_(b).length) action = goBtn(catOfItemName_(b.targetItem));
   } else if (isPickGift_(b)) {
     // 節氣升級加碼(10-04)：每份美X加豪華經濟升級餐送一份，贈品二選一
-    const picks = giftPicksOf_(v.voucherId), n = perUnitGiftQty_(b);
+    const picks = giftPicksOf_(v.voucherId), n = Math.min(perUnitGiftQty_(b), cap);
     on = picks.length > 0;
     if (declinedGifts_.has(v.voucherId)) { status = '你已選擇這次不要贈品'; action = btn('加回來', `declinedGifts_.delete('${v.voucherId}');giftPickPromptKey_='';updateCartBar();renderCheckoutVoucherList();if(document.getElementById('cart-overlay').classList.contains('open'))renderCart();`); }
-    else if (!n) { status = `每份「${escapeHtml_(b.requireItem)}」加點豪華經濟升級餐，送一份${escapeHtml_(b.targetItem)}或${escapeHtml_(b.targetItem2)}（二選一）`; action = goBtn(catOfItemName_(b.requireItem)); }
+    else if (!n) { status = `每份「${escapeHtml_(b.requireItem)}」加點豪華經濟升級餐，送一份${escapeHtml_(b.targetItem)}或${escapeHtml_(b.targetItem2)}（二選一）${actCapTxt_(cap, '份')}`; action = goBtn(catOfItemName_(b.requireItem)); }
     else if (picks.length < n) { status = (picks.length ? `已選：${escapeHtml_(picks.map(c => c.baseName).join('、'))}，` : '') + `還有 ${n - picks.length} 份贈品可以選`; action = btn('選贈品', `closeWallet_();openGiftPick_('${v.voucherId}')`); }
     else status = `已自動套用：${escapeHtml_(picks.map(c => c.baseName).join('、'))}`;
   } else if (b.pairMode === '每份送一份') {
@@ -4038,18 +4057,18 @@ function actVoucherRow_(v, b, pick) {
     else if (st === 'soldout') status = `${escapeHtml_(b.targetItem)}今日售完，這次無法贈送`;
     else if (st === 'cathours') status = `${escapeHtml_(b.targetItem)}這個取餐時間不供應，這次無法贈送`;   // 12-17 分類供應時段
     else if (st === 'missing') status = `${escapeHtml_(b.targetItem)}目前沒有供應，請洽門市`;
-    else { status = `每點一份「${escapeHtml_(b.requireItem)}」送一份${escapeHtml_(b.targetItem)}`; action = goBtn(catOfItemName_(b.requireItem)); }
+    else { status = `每點一份「${escapeHtml_(b.requireItem)}」送一份${escapeHtml_(b.targetItem)}${actCapTxt_(cap, '份')}`; action = goBtn(catOfItemName_(b.requireItem)); }
   } else if (b.targetCat) {
     const sel = checkoutSelectedVouchers.find(x => x.voucherId === v.voucherId);
     const n = cart.filter(c => !c.x2 && catOfLine_(c) === b.targetCat).reduce((t, c) => t + c.qty, 0);
     on = !!(sel && sel.discountAmount);
-    status = on ? `已自動套用，折 $${sel.discountAmount}` : `${escapeHtml_(shortCatName(b.targetCat))}每 2 杯一組，較便宜那杯${b.effect === 'discount60' ? '6折' : '半價'}<span style="white-space:nowrap;">（目前 ${n} 杯）</span>`;   // 12-31 (36f-3) 原本「任選兩杯自動半價」像兩杯都半價
+    status = on ? `已自動套用，折 $${sel.discountAmount}${n >= cap * 2 + 2 ? `（最多 ${cap} 組）` : ''}` : `${escapeHtml_(shortCatName(b.targetCat))}每 2 杯一組，較便宜那杯${b.effect === 'discount60' ? '6折' : '半價'}${actCapTxt_(cap, '組')}<span style="white-space:nowrap;">（目前 ${n} 杯）</span>`;   // 12-31 (36f-3) 原本「任選兩杯自動半價」像兩杯都半價
     if (!on) action = btn('去點' + escapeHtml_(shortCatName(b.targetCat)), `goToVoucherCat_('${b.targetCat.replace(/'/g, "\\'")}')`);
   } else {
     const st = actGiftState_(v), gl = cart.find(c => c.lineKey === giftKey_(v.voucherId));
     on = st === 'ok' && !!gl;
     if (on) status = `已自動套用：送 ${gl.qty > 1 ? gl.qty + ' 份 ' : ''}${escapeHtml_(b.targetItem)}`;
-    else if (st === 'needCat') { status = `每點一份「${escapeHtml_(shortCatName(b.requireCat))}」${promoSetOnly_(b) ? '套餐（單點不算）' : ''}，送一份${escapeHtml_(b.targetItem)}`; action = btn('去點' + escapeHtml_(shortCatName(b.requireCat)), `goToVoucherCat_('${b.requireCat.replace(/'/g, "\\'")}')`); }
+    else if (st === 'needCat') { status = `每點一份「${escapeHtml_(shortCatName(b.requireCat))}」${promoSetOnly_(b) ? '套餐（單點不算）' : ''}，送一份${escapeHtml_(b.targetItem)}${actCapTxt_(cap, '份')}`; action = btn('去點' + escapeHtml_(shortCatName(b.requireCat)), `goToVoucherCat_('${b.requireCat.replace(/'/g, "\\'")}')`); }
     else if (st === 'soldout') status = `${escapeHtml_(b.targetItem)}今日售完，這次無法贈送`;
     else if (st === 'cathours') status = `${escapeHtml_(b.targetItem)}這個取餐時間不供應，這次無法贈送`;   // 12-17 分類供應時段
     else if (st === 'missing') status = `${escapeHtml_(b.targetItem)}目前沒有供應，請洽門市`;
@@ -6068,6 +6087,7 @@ function submitOrder(e) {
       cart = cartBackup; saveCartSession(); openCart();
       soAskDup_(data.prevOrder);   // 12-19 (30o) 上一筆 LINE Pay 其實已付款：不建新單，顯示那筆的訂單完成
     } else {
+      const rejected_ = promoChanged => {
       // 後端拒絕(例如該時段剛好被別人搶滿) - 還原購物車讓顧客重新選時段，不能假裝訂單成立
       // 活動限量額滿(第三波)：這次把有限量的活動券拿掉(不然會自動再套上去、一直送不出去)，顧客照原價再送一次
       hidePayBusy_();
@@ -6078,10 +6098,11 @@ function submitOrder(e) {
       const slotFull = /取餐時段已額滿/.test(failMsg);   // 後端 slot_full：這個時段真的不能再收了
       if (full) actVouchersForPickup_().forEach(v => { const a = HOME_ACTS.find(x => x.id === v.actId); if (a && Number(a.limit) > 0) actFullBlocked_.add(v.voucherId); });
       // 11-22 (19e)：「訂單金額異常，請重新整理頁面」照做沒用（購物車價格存在手機，重新整理不會重算）→ 改問要不要清空購物車重點
-      const amountBad = /訂單金額異常/.test(failMsg);
+      const amountBad = /訂單金額異常/.test(failMsg) && !promoChanged;
       const menuChanged = data.code === 'menu_changed';   // 12-22 (31e) 菜單或價錢變了：下面放回購物車後自己重讀菜單、照新價算
       const clearCart = amountBad && confirm('購物車裡的價格跟店家現在的價格對不上（可能剛改過價格或優惠）。\n\n要清空購物車、重新點一次嗎？\n（按「取消」保留購物車，可以自己刪掉有問題的餐點）');
-      if (!amountBad && !recent) alert((failMsg || '訂單送出失敗，請稍後再試一次') + (full ? '\n\n已幫你取消這個活動的優惠，請確認金額後再送出一次。' : ''));
+      if (promoChanged) alert('活動優惠剛剛有更新，金額已經重新計算。\n\n請確認金額後再送出一次。');
+      else if (!amountBad && !recent) alert((failMsg || '訂單送出失敗，請稍後再試一次') + (full ? '\n\n已幫你取消這個活動的優惠，請確認金額後再送出一次。' : ''));
       cart = clearCart ? [] : cartBackup;
       saveCartSession();
       if (clearCart) updateCartBar();
@@ -6101,6 +6122,14 @@ function submitOrder(e) {
       if (!gp && !STORE_MODE_ && (slotFull || moved)) openPickupPicker_();
       if (STORE_MODE_) soRenderPager_();
       if (recent && !moved) setTimeout(() => askRecentPaid_(data.recentOrder), 0);
+      };
+      // 12-31 (36f-4) 頁面開著的時候活動設定改了（例如週二改成每人最多 2 組）→ 金額對不上：先重讀活動設定，真的有變就請顧客看過新金額再送，
+      //   不叫人清空購物車；只做一次，還是不符就照舊問
+      if (/訂單金額異常/.test(data.message || '') && !promoRetry_) {
+        promoRetry_ = true;
+        const sig = promoSig_();
+        loadPromoSettings().then(() => rejected_(sig !== promoSig_()));
+      } else rejected_(false);
     }
   }).catch(err => {
     // 正式版：建單失敗(網路問題)不能讓顧客以為訂單成立，還原購物車並提示重試
@@ -8349,7 +8378,16 @@ function homeActSub_(a) {
 // 第三波(10-02 老闆定案 Y)：線上全部用券但顧客不用按——購物車有符合的餐點時自動領券套用(maybeAutoClaim_)，
 // 看板不再有「領券」按鈕；沒登入的顯示「登入享優惠」，這天的券都用完顯示「已使用」
 function homeActClaimable_(a) { return !!a.promo && (a.channels || []).indexOf('線上') !== -1; }
-function homeActPerPerson_(a) { return Number(a.perPerson) > 0 ? Number(a.perPerson) : 1; }
+// 這個活動日每人發幾張券：一張券管整張單的那幾類固定 1 張（36f-4），其他＝每人限領
+function homeActPerPerson_(a) { return isOnceAct_(VOUCHER_BEHAVIOR[a.promo]) ? 1 : Number(a.perPerson) > 0 ? Number(a.perPerson) : 1; }
+// 活動介紹最下面那句：照綁的券和每人限領寫（36f-4）
+function homeActLimitText_(a) {
+  const b = VOUCHER_BEHAVIOR[a.promo], cap = actCapN_(a.id);
+  if (homeActAnyTwo_(a)) return `每 2 杯一組${cap === Infinity ? '、不限組數' : ''}，每人每個活動日限用在 1 張單${actCapTxt_(cap, '組')}`;
+  if (isSpendStep_(b)) return `每滿 $${b.spendStep} 折一份${actCapTxt_(cap, '份')}，每人每個活動日限用在 1 張單`;
+  if (isOnceAct_(b)) return cap === Infinity ? '點幾份送幾份' : `點幾份送幾份，每人每個活動日限用在 1 張單${actCapTxt_(cap, '份')}`;
+  return `每人每個活動日最多 ${homeActPerPerson_(a)} 組`;
+}
 function homeActClaimBtn_(a, date) {
   if (!homeActClaimable_(a)) return '';
   if (!verifiedMember) return `<button type="button" class="hp-btn" onclick="event.stopPropagation();onHomeMemberLogin_()">登入享優惠</button>`;
@@ -8382,7 +8420,7 @@ function openHomeActDetail_(id) {
     <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">${escapeHtml_(homeActSub_(a))}${a.endDate ? '・活動到 ' + homeMd_(a.endDate) : ''}</div>
     <div style="font-size:0.85rem;font-weight:700;margin-bottom:4px;">接下來的活動日</div>
     <div>${dates.length ? dates.slice(0, 8).map(chip).join('') : '<span style="font-size:0.82rem;color:var(--muted);">日期公布中</span>'}</div>
-    ${homeActClaimable_(a) ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.5;">線上點餐：活動日取餐的訂單，點了符合的餐點結帳時自動套用，不用領券；${(VOUCHER_BEHAVIOR[a.promo] || {}).pairMode === '每份送一份' || isCatGift_(VOUCHER_BEHAVIOR[a.promo]) ? '點幾份送幾份' : homeActAnyTwo_(a) ? `每 2 杯一組、可以多組，每人每個活動日限 ${homeActPerPerson_(a)} 張單` : `每人每個活動日最多 ${homeActPerPerson_(a)} 組`}${Number(a.limit) > 0 ? `，每天限量 ${a.limit} 組，送完為止` : ''}。</div>` : ''}
+    ${homeActClaimable_(a) ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.5;">線上點餐：活動日取餐的訂單，點了符合的餐點結帳時自動套用，不用領券；${homeActLimitText_(a)}${Number(a.limit) > 0 ? `，每天限量 ${a.limit} 組，送完為止` : ''}。</div>` : ''}
     <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;">
       ${claim}
       ${homeActGoBtn_(a, 'background:#fff;color:var(--brand);border:1px solid var(--brand);')}
