@@ -952,7 +952,7 @@ const DEV_QS_ = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::
 const ORDER_BACKEND_URL = DEV_QS_.get('api') === 'new' ? 'https://api.bzhouse.tw/' : BACKEND_URL_SET_;
 const NEW_API_ = /workers\.dev|api\.bzhouse\.tw/.test(ORDER_BACKEND_URL);   // 打新後端才出現的功能(金流告警、照片縮圖、登入頁文字)都看這個
 // 11-30 (13g) 版本號（老闆：像 App 那樣 v1.0.0（Build N））：下面這行部署時由 產生正式部署檔.mjs 換成 { v:'1.0.0', b:12 }；本機預覽是 null（不顯示、不回報）
-const POS_VERSION_ = {"v":"1.75.0","b":147};
+const POS_VERSION_ = {"v":"1.75.1","b":148};
 // App 殼：BZ POS 殼（12k）／Fully／一般瀏覽器；讀不到就算瀏覽器（只拿來顯示，不影響任何功能）
 //   11-30 12k 回覆：殼注入的物件也叫 fully，多 fully.getShellVersion()（殼沒有 getFullyVersion）→ 一定先判斷殼；
 //   殼的 UA 後面接「BZPosShell/0.3.0」；Fully 用 fully.getFullyVersion()（要開 JavaScript Interface，門市已開；版本會帶「-」例 1.61.4-play），不靠 UA 判斷 Fully
@@ -1564,7 +1564,7 @@ function doRefund(orderId, amount, viaGateway, negPts) {
   withPosPerm_('refund', '退款', (staffName, staffPin) => {
     apiPost({ action: 'refundOrder', orderId: orderId, staffName, staffPin, storeId: STORE_ID }).then(data => {
       if (data.status !== 'ok' && data.needManual) { loadRefundableOrders(); openManualRefund_(orderId, amount); return; }   // 11-27 沒有藍新交易序號 → 改走人工處理完成
-      if (data.status !== 'ok') { alert('退款失敗：' + (data.message || '')); loadRefundableOrders(); return; }
+      if (data.status !== 'ok') { alert((data.code === 'refund_book_failed' ? '⚠️ ' : '退款失敗：') + (data.message || '')); loadRefundableOrders(); return; }   // (34g) 錢已送出、只是帳沒記到：不說退款失敗
       if (data.pending) {
         alert('退款已受理（還沒退到顧客的卡）\n\n這是剛付款的信用卡單，藍新要等銀行請款完成才能退款（通常1~3個上班日）。\n系統已先扣回點數與消費、退回兌換券，之後會自動退款，不用再操作，也請勿重複按退款。\n金額：$' + data.amount +
               refundPtsLine_(data) + '　退回兌換券：' + (data.vouchersRestored || 0) + ' 張' + callCustomerNote_(data));
@@ -6949,7 +6949,13 @@ function ocLoad_() {
     if (d && d.status === 'ok') {
       if (d.notify) ocNotify_ = d.notify;   // 11-20 (9g) 後台「訂單通知設定」的平板開關
       if (d.now) ocSrvOffset_ = d.now - Date.now();   // 平板時鐘不準也照伺服器時間算提醒
-      ocOrders_ = d.orders || []; ocRender_(); lpPending_ = d.linePayPending || []; tqPending_ = d.twqrPending || []; lpRender_();
+      ocOrders_ = d.orders || []; ocRender_();
+      // (34g) 清單讀失敗（pendErr）：留著上一次的，不當成 0 張；連續 2 次讀失敗，沒有單也要提醒（剛開機還沒有上一次的）
+      const pe = Array.isArray(d.pendErr) ? d.pendErr : [];
+      pendErrN_ = pe.length ? pendErrN_ + 1 : 0;
+      if (!pe.includes('linepay')) lpPending_ = d.linePayPending || [];
+      if (!pe.includes('twqr')) tqPending_ = d.twqrPending || [];
+      lpRender_();
     }
   }).catch(() => {}).finally(() => { ocLoading_ = false; });
 }
@@ -7280,6 +7286,7 @@ setInterval(soLoad_, OC_POLL_MS_);
 // 後端每一步都會先跟 LINE Pay 確認有沒有扣款，這裡只要照回應顯示；「狀態不明」時不讓店員重掃
 // ---------------------------------------------------------------
 let lpScanEnabled_ = false, lpPending_ = [], lpCtx_ = null;
+var pendErrN_ = 0;   // (34g) 收款未完成清單連續幾次讀失敗
 function loadLinePaySettings_() {
   return apiGet({ action: 'paymentMethodSettings', storeId: STORE_ID }).then(d => {
     if (d && d.status === 'ok') { lpScanEnabled_ = !!d.linePayScanEnabled; tqEnabled_ = !!d.twqrEnabled; lpScanBtnRefresh_(); einvCfg_ = d.einvoice && d.einvoice.enabled ? d.einvoice : null; einvRefresh_(); }
@@ -7995,17 +8002,21 @@ function lpRender_() {
   const b = document.getElementById('lp-banner');
   if (!b) return;
   if (document.getElementById('lp-overlay').classList.contains('open')) lpRenderList_();
-  if (!lpPending_.length && !tqPending_.length) { b.style.display = 'none'; return; }
+  if (!lpPending_.length && !tqPending_.length) {
+    if (pendErrN_ < 2) { b.style.display = 'none'; return; }
+    b.textContent = '⚠️ 讀不到「收款未完成」的清單：掃碼付款的單，先確認畫面顯示收款成功再做餐'; b.style.display = 'block'; return;   // (34g)
+  }
   b.textContent = !tqPending_.length ? `⚠️ 有 ${lpPending_.length} 張 LINE Pay 收款未完成：按這裡處理（先不要做餐）`
     : `⚠️ 有 ${lpPending_.length + tqPending_.length} 張收款未完成（${[lpPending_.length ? 'LINE Pay ' + lpPending_.length + ' 張' : '', 'TWQR ' + tqPending_.length + ' 張'].filter(Boolean).join('、')}）：按這裡處理（先不要做餐）`;
+  if (pendErrN_) b.textContent += '　⚠ 清單讀不到，可能不是最新';   // (34g)
   b.style.display = 'block';
 }
 function lpRenderList_() {
   const el = document.getElementById('lp-list');
   const ttl = document.getElementById('lp-list-title');
   if (ttl) ttl.textContent = tqPending_.length ? '⚠️ 收款未完成' : '⚠️ LINE Pay 收款未完成';
-  if (!lpPending_.length && !tqPending_.length) { el.innerHTML = '<div class="empty-hint">沒有收款未完成的單 ✅</div>'; return; }
-  el.innerHTML = lpPending_.map(o => {
+  if (!lpPending_.length && !tqPending_.length) { el.innerHTML = pendErrN_ ? '<div class="empty-hint">⚠️ 現在讀不到清單，不確定有沒有收款未完成的單，系統會自動再試</div>' : '<div class="empty-hint">沒有收款未完成的單 ✅</div>'; return; }
+  el.innerHTML = (pendErrN_ ? '<div style="background:#fff3cd;color:#7a5300;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:0.9rem;line-height:1.5">⚠ 清單現在讀不到，下面是上一次讀到的，可能不是最新。做餐前先按「重新查詢」。</div>' : '') + lpPending_.map(o => {
     const id = escapeHtml_(o.orderId);
     const t = o.createdAt ? new Date(o.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return `<div style="border:2px solid #e57373;border-radius:10px;padding:10px 12px;margin-bottom:10px">
