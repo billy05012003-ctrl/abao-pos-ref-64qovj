@@ -950,6 +950,7 @@
       <div id="confirm-gg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e7f5ea;color:#1e6b34;font-size:0.95rem;line-height:1.6;text-align:left;font-weight:600;"></div>
       <div id="confirm-spg" style="display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:0.9rem;line-height:1.6;text-align:left;"></div>
       <pre id="order-summary"></pre>
+      <button type="button" id="confirm-login" onclick="confirmRelogin_()" style="display:none;width:100%;margin:0 0 8px;padding:11px;border:none;border-radius:10px;background:#06C755;color:#fff;font-weight:700;">用 LINE 登入，看店家接單進度</button>
       <button class="btn-primary" onclick="closeAll()">完成，關閉視窗</button>
       <button type="button" id="confirm-mine-btn" onclick="closeAll(); openMyOrdersTab_()" style="display:block;width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);background:#fff;border-radius:10px;font-weight:700;color:var(--brand);">查看我的訂單</button>
       <div id="confirm-ikkyu"></div>
@@ -1381,7 +1382,7 @@ function rmJoin_() {
   try { sessionStorage.setItem(RM_JOIN_KEY_, String(Date.now())); } catch (e) {}
   const el = document.getElementById('so-pick'); if (el) el.style.display = 'none';
   if (lineRegPending_) openLineRegister_();
-  else if (lineInited_ && window.liff && !liff.isLoggedIn()) lineLoginRedirect_('member');
+  else if (lineInited_ && window.liff && lineOut_()) lineLoginRedirect_('member');
   // 還在登入中：登入好會自己跳出註冊視窗
 }
 function rmJoinDone_(ok) {   // 註冊好、或按「稍後再說」→ 回選店畫面
@@ -1583,7 +1584,27 @@ const LOGIN_TERMS_HTML_ = '<div style="font-size:0.72rem;color:var(--muted);marg
 function lineLoginRedirect_(reason) {
   if (!lineInited_) { alert(lineNotReadyText_()); return; }   // 12-23 (35c) 還沒準備完就叫登入會壞
   saveLoginResume_(reason || 'login');
+  if (lineStale_) { try { sessionStorage.setItem('abao_line_relogin', '1'); } catch (e) {} try { liff.logout(); } catch (e) {} }
   liff.login({ redirectUri: location.href });
+}
+// 2027-01-02 (35e-2) LINE 憑證 1 小時過期（或後端連不上 LINE 驗證）時，原本一律馬上整頁跳去重新登入：剛付完款的人「訂單完成」閃一下就不見，
+//   回來只剩點餐畫面、沒有訂單編號。改成：正在等付款結果→先等；訂單完成開著→不跳，畫面裡放登入鈕；沒付款成功→照舊跳（網址參數還在，兌換券放得回來）
+var lineStale_ = false, lineHeld_ = false;   // 憑證不能用了／為了付款畫面先不跳
+var payWait_ = false, payDone_ = null;   // 正在等付款結果／剛付好的那張 { id, ctx }
+function lineOut_() { return !liff.isLoggedIn() || lineStale_; }   // 要重新登入（沒登入，或憑證過期）
+function payDoneShown_() {
+  const v = document.getElementById('confirm-view');
+  return !!payDone_ && v.style.display === 'block' && document.getElementById('cart-overlay').classList.contains('open') && document.getElementById('order-no').textContent === payDone_.id;
+}
+function confirmLogin_() { document.getElementById('confirm-login').style.display = lineStale_ && !lineSession_ && payDoneShown_() ? 'block' : 'none'; }
+// 登入回來要看到同一張：網址帶回付款參數、餐點明細重新存一份
+function confirmRelogin_() {
+  if (!payDone_) return;
+  if (payDone_.ctx) { try { localStorage.setItem('abao_mpg_pending_' + payDone_.id, JSON.stringify(payDone_.ctx)); } catch (e) {} }
+  const u = new URL(location.href);
+  u.searchParams.set('mpgreturn', '1'); u.searchParams.set('orderId', payDone_.id);
+  navReplaceUrl_(u.toString());
+  lineLoginRedirect_();
 }
 // 先點餐、結帳才登入(10-16)：跳去 LINE 登入前把購物車／其他需求／備註／取餐時間／姓名存在 localStorage
 // (LINE 登入有時會換分頁，sessionStorage 的購物車會不見)；回來 15 分鐘內自動放回，結帳途中登入的直接打開購物車
@@ -1667,13 +1688,13 @@ async function initLineLogin_() {
     // ID token 過期(LIFF 會沿用上次登入拿到的 token)：自動重新登入一次，還是失敗才顯示按鈕，避免無限重導
     let retried = false;
     try { retried = sessionStorage.getItem('abao_line_relogin') === '1'; } catch (e) {}
+    lineStale_ = true;
     if (!retried) {
-      try { sessionStorage.setItem('abao_line_relogin', '1'); } catch (e) {}
-      liff.logout();
-      lineLoginRedirect_();
-      return;
+      if (!payWait_ && !payDoneShown_()) { lineLoginRedirect_(); return; }
+      lineHeld_ = payWait_;   // (35e-2) 付款畫面開著：先不跳
     }
-    renderLineLoginButton_('LINE 登入驗證失敗，請再登入一次');
+    renderLineLoginButton_(retried ? 'LINE 登入驗證失敗，請再登入一次' : 'LINE 登入過期了，請重新登入');
+    confirmLogin_();
     return;
   }
   try { sessionStorage.removeItem('abao_line_relogin'); } catch (e) {}
@@ -1761,6 +1782,7 @@ function startConfirmWatch_() {
 }
 function showFriendPromo_() {
   startConfirmWatch_();   // 11-20 (9g)：兩個顯示訂單完成的地方都會叫這裡
+  confirmLogin_();   // (35e-2)
   const el = document.getElementById('confirm-friend');
   if (!el) return;
   el.style.display = 'none';
@@ -5872,7 +5894,7 @@ function goToPayment_() {
   if (!verifiedMember || verifiedMember.phone !== currentPhone) {
     // 10-16 先點餐、結帳才登入：還沒登入 LINE → 問一聲就帶去登入(購物車先存好，回來自動打開)；已登入但還沒建會員 → 照舊提醒填表
     const lineReady = LINE_LOGIN_ON && lineInited_;   // 12-23 (35c) 元件載好還不夠，要準備完才能問登入了沒
-    if (lineReady && !liff.isLoggedIn()) {
+    if (lineReady && lineOut_()) {
       if (confirm('結帳前需要用 LINE 登入。\n登入後會自動回到購物車，點好的餐點不會不見。\n\n要前往 LINE 登入嗎？')) lineLoginRedirect_('checkout');
       return;
     }
@@ -6483,6 +6505,7 @@ function checkLinePayReturn_() {
   view.style.display = 'block';
   document.getElementById('cart-overlay').classList.add('open');
   if (mode === 'cancel') { mpgBackToOrder_(orderId, ctx || { linePay: true }); return; }   // 在 LINE Pay 按取消：放回購物車(還是先查一次)
+  payWait_ = true;   // (35e-2)
   apiPost_({ action: 'linePayOnlineConfirm', orderId }).catch(() => ({})).then(() => pollMpgOrderStatus_(orderId, ctx, 0));
 }
 // LINE Pay 的單：查付款狀態前先請後端向 LINE Pay 確認一次(顧客可能同意了卻沒跳回來)
@@ -6567,13 +6590,14 @@ function clearMpgReturnParams_() {
 }
 // 已退款/已作廢/找不到的單：不能卡在「確認付款中」，說明狀況並讓顧客回到點餐
 function showMpgReturnEnded_(orderId, text) {
+  // (35e-2) payWait_ 不關：這段說明也不要被重新登入蓋掉，按「回到點餐」重新載入時再登入
   clearMpgReturnParams_();
   const view = document.getElementById('mpg-waiting-view');
   view.innerHTML = '<h2>訂單 ' + escapeHtml_(orderId) + '</h2><p style="color:#888;font-size:0.9rem;">' + escapeHtml_(text) +
     '</p><button type="button" class="btn-primary" onclick="location.replace(location.href)">回到點餐</button>';
 }
 function pollMpgOrderStatus_(orderId, ctx, attempt) {
-  if (attempt === 0) mpgPollStart_[orderId] = Date.now();
+  if (attempt === 0) { mpgPollStart_[orderId] = Date.now(); payWait_ = true; }
   apiGet_({ action: 'orderStatus', orderId }).then(data => {
     if (data.status === 'ok' && (data.orderStatus === '已退款' || data.orderStatus === '退款處理中' || data.orderStatus === '已作廢')) {
       showMpgReturnEnded_(orderId, data.orderStatus === '已作廢'
@@ -6585,6 +6609,7 @@ function pollMpgOrderStatus_(orderId, ctx, attempt) {
     } else if (data.status === 'ok' && (data.orderStatus === '未取餐' || data.orderStatus === '已取餐')) {
       clearMpgReturnParams_();
       document.getElementById('mpg-waiting-view').style.display = 'none';
+      payWait_ = false; payDone_ = { id: orderId, ctx };   // (35e-2)
       if (ctx) {
         // 藍新付款已由NotifyURL在後端確認過，不能再呼叫confirmPayment(已停用，且不需要)
         completeOrderConfirmation_(ctx, true);
@@ -6630,6 +6655,8 @@ function showMpgNotPaid_(orderId, ctx) {
     '如果你剛剛其實有付款，請先到「我的訂單」看一下，不要重複付款。</p>' +
     '<button type="button" class="btn-primary" id="mpg-back-btn">回到點餐</button>';
   document.getElementById('mpg-back-btn').onclick = () => mpgBackToOrder_(orderId, ctx);
+  payWait_ = false;
+  if (lineHeld_) { lineHeld_ = false; lineLoginRedirect_(); }   // (35e-2) 沒付成功：現在才去重新登入，回來兌換券、餐點都放得回去
 }
 // 10-11(老闆實測：藍新頁按「‹」要按兩下才正常)：瀏覽器「‹」回來不會經過「返回商店」的網址，畫面停在送出付款那一刻
 // (購物車視窗開著但空的，餐點在送出前已清掉)。認得是從藍新退回來的，就直接照「回到點餐」：沒付款→餐點放回購物車
@@ -8358,7 +8385,7 @@ function lineLogout_() {
 }
 function onHomeMemberLogin_() {
   // 已登入 LINE 但還沒建會員：註冊表單在「我的訂單」裡；還沒登入 LINE 就直接去登入
-  if (LINE_LOGIN_ON && lineInited_ && !liff.isLoggedIn()) { lineLoginRedirect_(); return; }
+  if (LINE_LOGIN_ON && lineInited_ && lineOut_()) { lineLoginRedirect_(); return; }
   if (lineRegPending_) { openLineRegister_(); return; }   // 11-09 已登入還沒建會員：直接跳建會員小視窗
   switchHomeTab_('order', true);
   openCart();
